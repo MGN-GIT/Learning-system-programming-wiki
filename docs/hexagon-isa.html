@@ -1,0 +1,1110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>[hidden]{display:none!important} body{margin:0}</style>
+<title>Hexagon Programmer Model</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout concept: a wiki reader. Fixed page tree on the left, one article in the middle, an outline of the current page on the right.
+   Palette: cool graphite neutrals with a single blue accent. Type: Inter for reading, JetBrains Mono for code, file paths and node dumps. */
+:root {
+  --bg: #f7f8fa;
+  --surface: #ffffff;
+  --surface-2: #f0f2f6;
+  --line: #e0e4ea;
+  --fg: #19202b;
+  --muted: #566274;
+  --accent: #2563d6;
+  --accent-soft: #e6eefc;
+  --code-bg: #f1f3f7;
+  --warn-bg: #fff6e0;
+  --syn-kw: #7a3fd0;
+  --syn-type: #0b7a75;
+  --syn-str: #b2400f;
+  --syn-com: #6b7686;
+  --syn-num: #1d6fb8;
+  --syn-fn: #1f4fc2;
+  --font-text: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
+  --header-h: 52px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1218; --surface: #141a22; --surface-2: #1a212b; --line: #26303c; --fg: #e5e9f0; --muted: #9aa5b6;
+    --accent: #6fa2ff; --accent-soft: #15233d; --code-bg: #111720; --warn-bg: #2c2410;
+    --syn-kw: #c19bff; --syn-type: #5fd1c8; --syn-str: #f0a37a; --syn-com: #7f8a9b; --syn-num: #7cc0ff; --syn-fn: #8fb4ff;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1218; --surface: #141a22; --surface-2: #1a212b; --line: #26303c; --fg: #e5e9f0; --muted: #9aa5b6;
+  --accent: #6fa2ff; --accent-soft: #15233d; --code-bg: #111720; --warn-bg: #2c2410;
+  --syn-kw: #c19bff; --syn-type: #5fd1c8; --syn-str: #f0a37a; --syn-com: #7f8a9b; --syn-num: #7cc0ff; --syn-fn: #8fb4ff;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-padding-top: calc(var(--header-h) + env(safe-area-inset-top, 0px) + 12px); }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-text); font-size: 15.5px; line-height: 1.65; margin: 0; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--surface); }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; height: var(--header-h); background: var(--surface); border-bottom: 1px solid var(--line);
+  display: flex; align-items: center; gap: 12px; padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px)); }
+.menu-btn { display: none; background: none; border: 1px solid var(--line); color: var(--fg); border-radius: 8px; height: 34px; width: 38px; cursor: pointer; font: inherit; }
+.brand { font-weight: 650; letter-spacing: -0.01em; font-size: 16px; color: var(--fg); }
+.brand:hover { text-decoration: none; }
+.repo { font-family: var(--font-mono); font-size: 12px; color: var(--muted); background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.spacer { flex: 1; }
+
+.shell { display: grid; grid-template-columns: 296px minmax(0, 1fr); max-width: 1560px; margin-inline: auto;
+  padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px)); gap: 0 36px; }
+.side { position: sticky; top: calc(var(--header-h) + env(safe-area-inset-top, 0px)); align-self: start; max-height: calc(100vh - var(--header-h) - env(safe-area-inset-top, 0px));
+  overflow-y: auto; padding: 20px 8px 40px 0; border-right: 1px solid var(--line); min-width: 0; }
+.side h2 { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px 10px; font-weight: 600; }
+.filter { width: 100%; font: inherit; font-size: 13.5px; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; margin: 0 0 12px; }
+.tree { list-style: none; margin: 0; padding: 0; }
+.tree a { display: grid; grid-template-columns: 2.4em 1fr; gap: 4px; padding: 5px 10px; border-radius: 7px; color: var(--fg); font-size: 14px; line-height: 1.4; }
+.tree a:hover { background: var(--surface-2); text-decoration: none; }
+.tree a .n { color: var(--muted); font-variant-numeric: tabular-nums; }
+.tree li.d1 a { padding-left: 24px; font-size: 13.5px; }
+.tree li.top-lvl a { font-weight: 550; }
+.tree a[aria-current="page"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.tree a[aria-current="page"] .n { color: var(--accent); }
+
+.main { display: grid; grid-template-columns: minmax(0, 1fr) 232px; gap: 40px; min-width: 0; }
+.doc { min-width: 0; max-width: 860px; padding: 28px 0 80px; }
+.toc { position: sticky; top: calc(var(--header-h) + env(safe-area-inset-top, 0px) + 24px); align-self: start; font-size: 13px; padding-top: 28px; max-height: calc(100vh - 100px); overflow-y: auto; min-width: 0; }
+.toc h2 { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; font-weight: 600; }
+.toc ul { list-style: none; margin: 0; padding: 0; border-left: 1px solid var(--line); }
+.toc a { display: block; color: var(--muted); padding: 3px 0 3px 12px; margin-left: -1px; border-left: 2px solid transparent; line-height: 1.4; }
+.toc a:hover { color: var(--fg); text-decoration: none; }
+.toc a.on { color: var(--accent); border-left-color: var(--accent); }
+.toc li.l3 a { padding-left: 24px; font-size: 12.5px; }
+
+/* article */
+.page h1 { font-size: 31px; line-height: 1.2; letter-spacing: -0.02em; margin: 0 0 18px; font-weight: 700; text-wrap: balance; }
+.page h2 { font-size: 22px; line-height: 1.3; letter-spacing: -0.012em; margin: 44px 0 14px; padding-bottom: 8px; border-bottom: 1px solid var(--line); font-weight: 650; text-wrap: balance; }
+.page h3 { font-size: 17.5px; line-height: 1.35; margin: 30px 0 10px; font-weight: 650; text-wrap: balance; }
+.page h4 { font-size: 15.5px; margin: 22px 0 8px; font-weight: 650; }
+.page p { margin: 0 0 14px; }
+.page ul, .page ol { margin: 0 0 16px; padding-left: 1.5em; }
+.page li { margin: 4px 0; }
+.page li > ul, .page li > ol { margin: 4px 0 4px; }
+.page strong { font-weight: 650; }
+.page hr { border: 0; border-top: 1px solid var(--line); margin: 28px 0; }
+.page code { font-family: var(--font-mono); font-size: 0.86em; background: var(--code-bg); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; overflow-wrap: anywhere; }
+.page pre { margin: 0 0 18px; }
+.page .hl, .page pre:not(.mermaid) { background: var(--code-bg); border: 1px solid var(--line); border-radius: 9px; overflow-x: auto; }
+.page .hl pre, .page > pre:not(.mermaid) { margin: 0; padding: 14px 16px; font-family: var(--font-mono); font-size: 12.9px; line-height: 1.55; background: transparent; border: 0; }
+.page pre code { background: none; border: 0; padding: 0; font-size: inherit; overflow-wrap: normal; }
+.page pre, .page code { font-variant-ligatures: none; }
+.page blockquote { margin: 0 0 16px; padding: 10px 16px; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 0 8px 8px 0; }
+.page blockquote p:last-child { margin-bottom: 0; }
+.table-wrap { overflow-x: auto; margin: 0 0 20px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); }
+.page table { border-collapse: collapse; width: 100%; font-size: 13.8px; line-height: 1.5; }
+.page th { text-align: left; background: var(--surface-2); font-weight: 600; white-space: nowrap; }
+.page th, .page td { padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.page tr:last-child td { border-bottom: 0; }
+.page td code, .page th code { font-size: 0.84em; }
+pre.mermaid { display: block; text-align: center; overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px 12px; margin: 0 0 20px; font-family: var(--font-text); font-size: 13px; color: var(--fg); white-space: pre; }
+pre.mermaid.mermaid-raw { text-align: left; font-family: var(--font-mono); font-size: 12.5px; background: var(--code-bg); color: var(--fg); }
+pre.mermaid.mermaid-raw::before { content: "Diagram source (the diagram did not render in this viewer)"; display: block; font-family: var(--font-text); font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+a.src { font-family: var(--font-mono); font-size: 12px; word-break: break-all; }
+p.sources { font-size: 13px; color: var(--muted); border-left: 3px solid var(--line); padding: 2px 0 2px 12px; margin: 0 0 22px; }
+p.sources strong { color: var(--muted); font-weight: 600; margin-right: 4px; }
+details.relsrc { margin: 0 0 22px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); }
+details.relsrc summary { cursor: pointer; padding: 9px 14px; font-size: 13.5px; font-weight: 600; color: var(--muted); list-style-position: inside; }
+details.relsrc p { margin: 0; padding: 0 14px 6px; font-size: 13px; color: var(--muted); }
+details.relsrc ul { margin: 0; padding: 0 14px 12px 34px; font-size: 13px; }
+details.relsrc li { margin: 2px 0; }
+.pager { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 56px; padding-top: 22px; border-top: 1px solid var(--line); }
+.pager a { display: block; border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 12px 16px; color: var(--fg); min-width: 0; }
+.pager a:hover { border-color: var(--accent); text-decoration: none; }
+.pager a span { display: block; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.pager a b { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.pager .next { text-align: right; grid-column: 2; }
+.pager .prev { grid-column: 1; }
+.foot { max-width: 1560px; margin-inline: auto; padding: 22px max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px)); color: var(--muted); font-size: 12.5px; border-top: 1px solid var(--line); }
+.foot code { font-family: var(--font-mono); font-size: 12px; }
+
+/* syntax tokens (Pygments class names) */
+.hl .k, .hl .kd, .hl .kn, .hl .kr, .hl .kc, .hl .kp, .hl .ow { color: var(--syn-kw); }
+.hl .kt, .hl .nc, .hl .nn, .hl .no { color: var(--syn-type); }
+.hl .nf, .hl .fm, .hl .nb { color: var(--syn-fn); }
+.hl .s, .hl .s1, .hl .s2, .hl .sc, .hl .sa, .hl .sb, .hl .se, .hl .si { color: var(--syn-str); }
+.hl .c, .hl .c1, .hl .cm, .hl .cp, .hl .cs, .hl .ch, .hl .cpf { color: var(--syn-com); font-style: italic; }
+.hl .m, .hl .mi, .hl .mf, .hl .mh, .hl .mb, .hl .il { color: var(--syn-num); }
+.hl .nl, .hl .nv, .hl .vg, .hl .vi { color: var(--syn-fn); }
+
+@media (max-width: 1239px) {
+  .main { grid-template-columns: minmax(0, 1fr); }
+  .toc { display: none; }
+}
+@media (max-width: 899px) {
+  .shell { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .menu-btn { display: inline-flex; align-items: center; justify-content: center; }
+  .side { position: fixed; z-index: 25; top: calc(var(--header-h) + env(safe-area-inset-top, 0px)); left: 0; bottom: 0; width: min(340px, 88vw); max-height: none; background: var(--surface);
+    padding: 16px 12px 40px max(16px, env(safe-area-inset-left, 0px)); border-right: 1px solid var(--line); transform: translateX(-102%); transition: transform 0.18s ease; }
+  body.nav-open .side { transform: none; }
+  body.nav-open::after { content: ""; position: fixed; inset: 0; z-index: 24; background: rgba(8, 12, 18, 0.45); }
+  .page h1 { font-size: 26px; }
+  .doc { padding-top: 20px; }
+  .pager { grid-template-columns: 1fr; }
+  .pager .next, .pager .prev { grid-column: 1; text-align: left; }
+  .repo { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .side { transition: none; } }
+</style>
+
+<header class="top">
+  <button class="menu-btn" id="menu-btn" type="button" aria-label="Open page list" aria-expanded="false">&#9776;</button>
+  <a class="brand" href="#overview">Hexagon Programmer Model</a>
+  <span class="repo" title="Pinned to this commit of llvm/llvm-project">llvm/llvm-project &middot; a217175</span>
+  <span class="spacer"></span>
+</header>
+
+<div class="shell">
+  <aside class="side" id="side" aria-label="Pages">
+    <h2>Pages</h2>
+    <input class="filter" id="filter" type="search" placeholder="Filter pages" aria-label="Filter pages" autocomplete="off">
+    <ul class="tree" id="tree"></ul>
+  </aside>
+  <div class="main">
+    <main class="doc" id="doc">
+<section class="page" id="page-overview" data-id="overview" data-num="1" hidden><h1>Hexagon Overview and Processor Properties</h1>
+<details class="relsrc"><summary>Relevant source files</summary><p>The following files were used as context for generating this wiki page:</p><ul><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Target/Hexagon/HexagonDepArch.td" target="_blank" rel="noopener">llvm/lib/Target/Hexagon/HexagonDepArch.td</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Target/Hexagon/Hexagon.td" target="_blank" rel="noopener">llvm/lib/Target/Hexagon/Hexagon.td</a></li><li><a href="https://en.wikipedia.org/wiki/Qualcomm_Hexagon" target="_blank" rel="noopener">Wikipedia: Qualcomm Hexagon</a></li><li><a href="https://en.wikipedia.org/wiki/Very_long_instruction_word" target="_blank" rel="noopener">Wikipedia: Very long instruction word</a></li><li>Qualcomm: <em>Hexagon V6x/V7x Programmer's Reference Manual</em> and <em>HVX Programmer's Reference Manual</em> (Qualcomm developer network)</li></ul></details>
+<p>Hexagon is Qualcomm's digital signal processor (DSP) architecture, found in Snapdragon chips as the audio/sensor DSP and the compute DSP that Qualcomm markets as the <strong>Hexagon NPU</strong>. It is a 32-bit <strong>VLIW</strong> machine: the compiler groups up to four instructions into a <strong>packet</strong> that executes in one go, so the hardware does not need complex out-of-order logic. A wide vector unit, <strong>HVX</strong>, adds SIMD for image, audio and AI workloads.</p>
+<p>&gt; <strong>About this wiki.</strong> Facts about registers, encodings, instruction names and architecture versions are cited from the LLVM Hexagon backend at commit <code>a2171756</code>. Hardware details not visible in LLVM (cache sizes, thread counts, MMU behaviour) follow Qualcomm's public Hexagon reference manuals; they vary by chip and are marked as general. All assembly is illustrative: the local LLVM build does not include the Hexagon target, so nothing was assembled.</p>
+<h2>Purpose and Scope</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Page</th>
+<th>Covers</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>1</td><td><a href="#overview">Overview</a></td><td>What Hexagon is, processor properties, versions</td></tr>
+<tr><td>2</td><td><a href="#fundamentals">ISA Fundamentals</a></td><td>Packets, slots, <code>.new</code>, hardware loops, threads</td></tr>
+<tr><td>3</td><td><a href="#registers">Registers</a></td><td>General, pair, predicate, control, HVX registers; ABI</td></tr>
+<tr><td>4</td><td><a href="#encoding">Encoding and Mnemonics</a></td><td>32-bit words, parse bits, extenders, duplexes, assembly syntax</td></tr>
+<tr><td>5</td><td><a href="#instructions">Data, Memory and Control</a></td><td>ALU, loads/stores, addressing, branches, loops, calls</td></tr>
+<tr><td>6</td><td><a href="#hvx">FP, HVX and Alignment</a></td><td>Scalar floating point, HVX vectors, alignment rules</td></tr>
+<tr><td>7</td><td><a href="#memory-system">Caches, MMU and Glossary</a></td><td>Cache hierarchy and maintenance, VTCM, MMU, glossary</td></tr>
+</tbody>
+</table></div>
+<p>Background: VLIW and multithreading are explained in the <a href="computer-architecture.html#ilp">Computer Architecture wiki</a>.</p>
+<h2>Processor Properties at a Glance</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Property</th>
+<th>Hexagon</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Word size</td><td>32-bit (32-bit registers and addresses), 64-bit register pairs</td></tr>
+<tr><td>Instruction size</td><td>32 bits each; up to 4 per packet (16 bytes)</td></tr>
+<tr><td>Issue model</td><td>VLIW: compiler-scheduled packets, in-order</td></tr>
+<tr><td>Execution slots</td><td>4 (slots 0-3)</td></tr>
+<tr><td>Threads</td><td>Several hardware threads per core, interleaved (count depends on the chip)</td></tr>
+<tr><td>Endianness</td><td>Little-endian</td></tr>
+<tr><td>Memory accesses</td><td>Must be naturally aligned (scalar)</td></tr>
+<tr><td>Vector extension</td><td>HVX: 32 vector registers of 64 or 128 bytes</td></tr>
+<tr><td>Loops</td><td>Two zero-overhead hardware loops</td></tr>
+<tr><td>Typical role</td><td>Low-power signal processing and ML inference next to the CPU</td></tr>
+</tbody>
+</table></div>
+<h2>Why VLIW for a DSP?</h2>
+<pre class="mermaid">flowchart LR
+    subgraph OoO["Big CPU core (e.g. Arm Cortex-X)"]
+        A1["Hardware finds parallelism&lt;br/&gt;rename, reorder, speculate"] --&gt; A2["Fast single thread,&lt;br/&gt;high power"]
+    end
+    subgraph VLIW["Hexagon"]
+        B1["Compiler finds parallelism&lt;br/&gt;packs up to 4 instructions"] --&gt; B2["Simple in-order hardware,&lt;br/&gt;low power, predictable timing"]
+    end
+</pre>
+<p>DSP code (filters, transforms, neural-network layers) is regular and loop-heavy, so a compiler can schedule it well ahead of time. That saves the power an out-of-order engine would spend, which matters in phones.</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Qualcomm_Hexagon" target="_blank" rel="noopener">Wikipedia: Qualcomm Hexagon</a>, <a href="https://en.wikipedia.org/wiki/Very_long_instruction_word" target="_blank" rel="noopener">Wikipedia: Very long instruction word</a></p>
+<h2>Where Hexagon Sits in a Snapdragon Chip</h2>
+<pre class="mermaid">flowchart TB
+    subgraph SoC["Snapdragon SoC (simplified)"]
+        CPU["Arm CPU cores&lt;br/&gt;Android / Linux"]
+        GPU["Adreno GPU"]
+        subgraph DSP["Hexagon DSP / NPU"]
+            SC["Scalar core&lt;br/&gt;VLIW, hardware threads"]
+            HVX["HVX vector unit"]
+            TCM["VTCM (local memory)"]
+        end
+        CPU &lt;--&gt;|"FastRPC: offload calls"| DSP
+        MEM["Shared DRAM"]
+        CPU --- MEM
+        GPU --- MEM
+        DSP --- MEM
+    end
+</pre>
+<p>Applications on the Arm CPU offload work to the DSP through Qualcomm's FastRPC mechanism. The DSP runs its own real-time OS (QuRT).</p>
+<h2>Architecture Versions</h2>
+<p>LLVM knows these Hexagon versions, each enabled by a subtarget feature such as <code>v68</code>:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Versions in LLVM</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>V5, V55</td><td>Older scalar DSPs</td></tr>
+<tr><td>V60, V62, V65, V66</td><td>HVX introduced in V60</td></tr>
+<tr><td>V67, V68, V69</td><td>V68+ add HVX floating point (<code>hvx-qfloat</code>)</td></tr>
+<tr><td>V71, V73, V75, V79, V81</td><td>Recent NPU-generation cores</td></tr>
+</tbody>
+</table></div>
+<p>Matching HVX versions (<code>hvxv60</code> … <code>hvxv81</code>), vector length (<code>hvx-length64b</code>, <code>hvx-length128b</code>) and options such as <code>audio</code> and <code>hvx-ieee-fp</code> are separate features.</p>
+<pre><code class="language-text">clang --target=hexagon -mcpu=hexagonv73 -mhvx -mhvx-length=128B -O2 -c kernel.c   (illustrative)
+</code></pre>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Target/Hexagon/HexagonDepArch.td#L11-L37" target="_blank" rel="noopener">llvm/lib/Target/Hexagon/HexagonDepArch.td:11-37</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Target/Hexagon/Hexagon.td#L32-L96" target="_blank" rel="noopener">llvm/lib/Target/Hexagon/Hexagon.td:32-96</a></p>
+<h2>Key Points</h2>
+<ul>
+<li>Hexagon is a 32-bit, in-order VLIW DSP that executes packets of up to four 32-bit instructions.</li>
+<li>HVX adds wide SIMD; versions V60 onward have it, V68 onward add vector floating point.</li>
+<li>It trades single-thread speed for low power and predictable timing.</li>
+</ul><nav class="pager" aria-label="Page navigation"><span></span><a class="next" href="#fundamentals"><span>Next</span><b>2 ISA Fundamentals: Packets, Slots and Threads</b></a></nav></section>
+<section class="page" id="page-fundamentals" data-id="fundamentals" data-num="2" hidden><h1>ISA Fundamentals: Packets, Slots and Threads</h1>
+<details class="relsrc"><summary>Relevant source files</summary><p>The following files were used as context for generating this wiki page:</p><ul><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Target/Hexagon/HexagonInstrFormats.td" target="_blank" rel="noopener">llvm/lib/Target/Hexagon/HexagonInstrFormats.td</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Target/Hexagon/HexagonPseudo.td" target="_blank" rel="noopener">llvm/lib/Target/Hexagon/HexagonPseudo.td</a></li><li><a href="https://en.wikipedia.org/wiki/Barrel_processor" target="_blank" rel="noopener">Wikipedia: Barrel processor</a></li><li>Qualcomm: <em>Hexagon V6x/V7x Programmer's Reference Manual</em>, chapters on packets and pipeline</li></ul></details>
+<p>The single most important idea in Hexagon is the <strong>packet</strong>: a group of one to four instructions, written between <code>{</code> and <code>}</code>, that the hardware issues together. Everything else (slots, <code>.new</code> values, hardware loops) follows from it.</p>
+<p>&gt; Assembly on this page is illustrative and was not assembled.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers packets and their rules, execution slots and instruction classes, reading values inside a packet (<code>.new</code>), predication, zero-overhead hardware loops, and hardware threads. Bit-level encoding is on <a href="#encoding">Encoding and Mnemonics</a>.</p>
+<h2>The Team Analogy</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Kitchen team</th>
+<th>Hexagon</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>A ticket listing up to four jobs that start together</td><td>A packet</td></tr>
+<tr><td>Four stations, each able to do certain jobs</td><td>Slots 0-3</td></tr>
+<tr><td>Chef plans the tickets in advance</td><td>The compiler schedules packets</td></tr>
+<tr><td>A job can use a result another job on the same ticket just made</td><td><code>.new</code> operands</td></tr>
+<tr><td>Several orders cooking at once, taking turns at the stations</td><td>Hardware threads</td></tr>
+</tbody>
+</table></div>
+<h2>Packets</h2>
+<pre><code class="language-text">// illustrative: four instructions issued together
+{
+  r1 = add(r2, r3)          // ALU
+  r4 = memw(r5 + #8)        // load
+  memw(r6 + #0) = r7        // store
+  p0 = cmp.eq(r8, #0)       // compare
+}
+</code></pre>
+<pre class="mermaid">flowchart LR
+    P["Packet {i0; i1; i2; i3}"] --&gt; S3["Slot 3"]
+    P --&gt; S2["Slot 2"]
+    P --&gt; S1["Slot 1"]
+    P --&gt; S0["Slot 0"]
+    S3 --&gt; E["All instructions read operands,&lt;br/&gt;execute, then write results together"]
+    S2 --&gt; E
+    S1 --&gt; E
+    S0 --&gt; E
+</pre>
+<p>Rules that follow from "issued together":</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Consequence</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Instructions in a packet see register values from <strong>before</strong> the packet</td><td><code>{ r0 = r1; r1 = r0 }</code> swaps the two registers</td></tr>
+<tr><td>Two instructions may not write the same register</td><td>The assembler rejects it</td></tr>
+<tr><td>Resource limits per packet</td><td>At most two memory operations, one branch, limited slot types</td></tr>
+<tr><td>The packet is atomic for interrupts</td><td>An interrupt is taken between packets, never inside one</td></tr>
+</tbody>
+</table></div>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Target/Hexagon/HexagonInstrFormats.td#L50" target="_blank" rel="noopener">llvm/lib/Target/Hexagon/HexagonInstrFormats.td:50</a></p>
+<h2>Slots and Instruction Classes</h2>
+<p>Each instruction belongs to a class that says which slots can run it. In general:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Class</th>
+<th>Typical instructions</th>
+<th>Slots (general)</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>LD (load)</td><td><code>memw</code>, <code>memb</code>, <code>memd</code> reads</td><td>0, 1</td></tr>
+<tr><td>ST (store)</td><td>stores</td><td>0, 1</td></tr>
+<tr><td>ALU32</td><td>add, sub, logical, simple moves, compares</td><td>0-3</td></tr>
+<tr><td>XTYPE (complex)</td><td>multiply, shift, bit manipulation, 64-bit ops</td><td>2, 3</td></tr>
+<tr><td>J (jump)</td><td>branches, calls</td><td>2, 3</td></tr>
+<tr><td>CR (control register)</td><td>loops, predicate logic</td><td>3</td></tr>
+<tr><td>HVX</td><td>vector instructions, with their own resources</td><td>see <a href="#hvx">HVX</a></td></tr>
+</tbody>
+</table></div>
+<p>LLVM's instruction descriptions carry flags for these constraints, for example a flag restricting slot 1 to ALU-only instructions and one marking instructions that prefer slot 3.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Target/Hexagon/HexagonInstrFormats.td#L75-L77" target="_blank" rel="noopener">llvm/lib/Target/Hexagon/HexagonInstrFormats.td:75-77</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Target/Hexagon/HexagonInstrFormats.td#L151-L152" target="_blank" rel="noopener">llvm/lib/Target/Hexagon/HexagonInstrFormats.td:151-152</a></p>
+<h2>Using a Result in the Same Packet: .new</h2>
+<p>Normally a packet only sees old values. A few instructions may consume a value produced <em>in the same packet</em> by writing <code>.new</code>:</p>
+<pre><code class="language-text">// illustrative
+{ p0 = cmp.eq(r0, #0)              // produce predicate
+  if (p0.new) jump:t done }        // use it in the same packet ("dot-new predicate")
+
+{ r2 = add(r1, #1)
+  memw(r3 + #0) = r2.new }         // store the value computed this packet ("new-value store")
+</code></pre>
+<pre class="mermaid">sequenceDiagram
+    participant C as cmp.eq (slot 2)
+    participant J as jump (slot 3)
+    C-&gt;&gt;J: p0 forwarded inside the packet (.new)
+    Note over C,J: without .new, the jump would see p0 from before the packet
+</pre>
+<p><code>:t</code> / <code>:nt</code> are static branch hints (taken / not taken).</p>
+<h2>Predication</h2>
+<p>Most instructions can be made conditional on a predicate register, which removes short branches:</p>
+<pre><code class="language-text">// illustrative: r0 = (r1 &gt; r2) ? r3 : r4, without a branch
+{ p0 = cmp.gt(r1, r2) }
+{ if (p0)  r0 = add(r3, #0)
+  if (!p0) r0 = add(r4, #0) }
+</code></pre>
+<p>The two writes to <code>r0</code> are allowed in one packet because their predicates are complementary.</p>
+<h2>Zero-Overhead Hardware Loops</h2>
+<pre><code class="language-text">// illustrative: sum 64 words
+{ loop0(.Lbody, #64)          // start address, iteration count
+  r0 = #0 }
+.Lbody:
+{ r1 = memw(r2++#4)
+  r0 = add(r0, r1) }:endloop0 // end-of-loop marker; no branch instruction
+</code></pre>
+<pre class="mermaid">flowchart LR
+    L["loop0(start, N):&lt;br/&gt;SA0 = start, LC0 = N"] --&gt; B["Loop body packets"]
+    B --&gt; E{"Packet marked :endloop0"}
+    E --&gt;|"LC0 &gt; 1: LC0--, jump to SA0"| B
+    E --&gt;|"LC0 = 1: fall through"| X["After loop"]
+</pre>
+<p>There are two loops, <code>loop0</code> and <code>loop1</code> (which can nest), using control registers SA0/LC0 and SA1/LC1 (<a href="#registers">Registers</a>). The end of the loop is marked by bits in the last packet's encoding, not by a branch, so the loop costs no extra cycles.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Target/Hexagon/HexagonPseudo.td#L92-L107" target="_blank" rel="noopener">llvm/lib/Target/Hexagon/HexagonPseudo.td:92-107</a></p>
+<h2>Hardware Threads</h2>
+<p>A Hexagon core runs several hardware threads and interleaves their packets, so while one thread waits for memory others keep the pipeline busy. This resembles a <strong>barrel processor</strong>. Each thread has its own register set; caches and execution units are shared. HVX contexts are a separate, smaller pool that threads must acquire. See the <a href="computer-architecture.html#multithreading">Architecture wiki: Multithreading</a>.</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Barrel_processor" target="_blank" rel="noopener">Wikipedia: Barrel processor</a></p>
+<h2>Key Points</h2>
+<ul>
+<li>A packet of up to four instructions reads old values, executes together and writes together.</li>
+<li>Slots limit which instruction classes share a packet; <code>.new</code> passes a value within a packet.</li>
+<li>Predication and zero-overhead <code>loop0</code>/<code>loop1</code> remove most branch cost; hardware threads hide latency.</li>
+</ul><nav class="pager" aria-label="Page navigation"><a class="prev" href="#overview"><span>Previous</span><b>1 Hexagon Overview and Processor Properties</b></a><a class="next" href="#registers"><span>Next</span><b>3 Registers</b></a></nav></section>
+<section class="page" id="page-registers" data-id="registers" data-num="3" hidden><h1>Registers</h1>
+<details class="relsrc"><summary>Relevant source files</summary><p>The following files were used as context for generating this wiki page:</p><ul><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Target/Hexagon/HexagonRegisterInfo.td" target="_blank" rel="noopener">llvm/lib/Target/Hexagon/HexagonRegisterInfo.td</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Target/Hexagon/HexagonCallingConv.td" target="_blank" rel="noopener">llvm/lib/Target/Hexagon/HexagonCallingConv.td</a></li><li>Qualcomm: <em>Hexagon Application Binary Interface User Guide</em></li></ul></details>
+<p>Hexagon has a small, regular register model: 32 general registers that can also be used as 16 pairs, 4 predicate registers, a set of control registers, and (with HVX) 32 wide vector registers with 4 vector predicates.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers each register file, register pairs, the control registers, the HVX registers, and the calling-convention roles. How instructions use them is on <a href="#instructions">Data, Memory and Control</a>.</p>
+<h2>The Register Files</h2>
+<pre class="mermaid">flowchart TB
+    subgraph Scalar["Scalar core (per hardware thread)"]
+        R["R0-R31: 32 x 32-bit general&lt;br/&gt;(pairs R1:0 ... R31:30 = 64-bit)"]
+        P["P0-P3: 4 x 8-bit predicates"]
+        C["C0-C31: control registers&lt;br/&gt;loops, USR, PC, GP, CS, timers"]
+    end
+    subgraph Vec["HVX (per vector context)"]
+        V["V0-V31: 64 or 128 bytes each&lt;br/&gt;(pairs W = V1:0 ... V31:30)"]
+        Q["Q0-Q3: vector predicates"]
+    end
+</pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>File</th>
+<th>Count</th>
+<th>Width</th>
+<th>LLVM register class</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>General</td><td>32 (<code>r0</code>-<code>r31</code>)</td><td>32 bits</td><td><code>IntRegs</code></td></tr>
+<tr><td>General pairs</td><td>16 (<code>r1:0</code> … <code>r31:30</code>)</td><td>64 bits</td><td><code>DoubleRegs</code> (holds <code>i64</code>, <code>f64</code>, small vectors)</td></tr>
+<tr><td>Predicate</td><td>4 (<code>p0</code>-<code>p3</code>)</td><td>8 bits</td><td><code>PredRegs</code></td></tr>
+<tr><td>Control</td><td><code>c0</code>-<code>c31</code> (not all defined)</td><td>32 bits</td><td><code>CtrRegs</code></td></tr>
+<tr><td>HVX vector</td><td>32 (<code>v0</code>-<code>v31</code>)</td><td>512 or 1024 bits</td><td><code>HvxVR</code></td></tr>
+<tr><td>HVX pairs</td><td>16 (<code>v1:0</code> …)</td><td>2 × vector</td><td><code>HvxWR</code></td></tr>
+<tr><td>HVX predicate</td><td>4 (<code>q0</code>-<code>q3</code>)</td><td>1 bit per vector byte</td><td><code>HvxQR</code></td></tr>
+</tbody>
+</table></div>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Target/Hexagon/HexagonRegisterInfo.td#L222" target="_blank" rel="noopener">llvm/lib/Target/Hexagon/HexagonRegisterInfo.td:222</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Target/Hexagon/HexagonRegisterInfo.td#L273-L276" target="_blank" rel="noopener">llvm/lib/Target/Hexagon/HexagonRegisterInfo.td:273-276</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Target/Hexagon/HexagonRegisterInfo.td#L521" target="_blank" rel="noopener">llvm/lib/Target/Hexagon/HexagonRegisterInfo.td:521</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Target/Hexagon/HexagonRegisterInfo.td#L552" target="_blank" rel="noopener">llvm/lib/Target/Hexagon/HexagonRegisterInfo.td:552</a></p>
+<h2>General Registers and Pairs</h2>
+<p>Three general registers have fixed jobs, defined with these aliases in LLVM:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Register</th>
+<th>Alias</th>
+<th>Role</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>r29</code></td><td><code>sp</code></td><td>Stack pointer</td></tr>
+<tr><td><code>r30</code></td><td><code>fp</code></td><td>Frame pointer</td></tr>
+<tr><td><code>r31</code></td><td><code>lr</code></td><td>Link register (return address, set by <code>call</code>)</td></tr>
+</tbody>
+</table></div>
+<p>A pair <code>r1:0</code> is two consecutive registers used as one 64-bit value, high half in the odd register. Pairs must start at an even register.</p>
+<pre class="mermaid">flowchart LR
+    PR["r1:0 (64-bit)"] --&gt; HI["r1 = bits 63..32"]
+    PR --&gt; LO["r0 = bits 31..0"]
+</pre>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Target/Hexagon/HexagonRegisterInfo.td#L116-L118" target="_blank" rel="noopener">llvm/lib/Target/Hexagon/HexagonRegisterInfo.td:116-118</a></p>
+<h2>Predicate Registers</h2>
+<p><code>p0</code>-<code>p3</code> hold results of comparisons. They are 8 bits wide so that vector compares on 8 bytes (<code>vcmpb</code>) set one bit per byte; scalar compares set all bits. They drive conditional instructions, conditional jumps and <code>.new</code> forwarding (<a href="#fundamentals">ISA Fundamentals</a>). Together they are also readable as control register <code>c4</code> (<code>p3:0</code>).</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Target/Hexagon/HexagonRegisterInfo.td#L141-L144" target="_blank" rel="noopener">llvm/lib/Target/Hexagon/HexagonRegisterInfo.td:141-144</a></p>
+<h2>Control Registers</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Number</th>
+<th>Name</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>c0, c1</td><td><code>sa0</code>, <code>lc0</code></td><td>Hardware loop 0: start address, loop count</td></tr>
+<tr><td>c2, c3</td><td><code>sa1</code>, <code>lc1</code></td><td>Hardware loop 1</td></tr>
+<tr><td>c4</td><td><code>p3:0</code></td><td>All four predicates together</td></tr>
+<tr><td>c6, c7</td><td><code>m0</code>, <code>m1</code></td><td>Modifier registers for post-increment and circular addressing</td></tr>
+<tr><td>c8</td><td><code>usr</code></td><td>User status register: overflow flags, floating-point flags and rounding mode, loop configuration</td></tr>
+<tr><td>c9</td><td><code>pc</code></td><td>Program counter (read-only)</td></tr>
+<tr><td>c10</td><td><code>ugp</code></td><td>User general pointer (thread-local storage base)</td></tr>
+<tr><td>c11</td><td><code>gp</code></td><td>Global pointer for GP-relative small-data addressing</td></tr>
+<tr><td>c12, c13</td><td><code>cs0</code>, <code>cs1</code></td><td>Circular buffer start addresses</td></tr>
+<tr><td>c14</td><td><code>upcyclelo</code></td><td>Cycle counter (low; c15 high)</td></tr>
+<tr><td>c16, c17</td><td><code>framelimit</code>, <code>framekey</code></td><td>Stack overflow check limit, return-address scrambling key</td></tr>
+<tr><td>c18</td><td><code>pktcountlo</code></td><td>Packet counter</td></tr>
+<tr><td>c30</td><td><code>utimerlo</code></td><td>User timer</td></tr>
+</tbody>
+</table></div>
+<p>Control registers are moved with <code>r0 = c8</code> style transfers (or by name, <code>r0 = usr</code>). Supervisor-only system registers exist in addition (see <a href="#memory-system">Caches, MMU</a>).</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Target/Hexagon/HexagonRegisterInfo.td#L152-L185" target="_blank" rel="noopener">llvm/lib/Target/Hexagon/HexagonRegisterInfo.td:152-185</a></p>
+<h2>HVX Registers</h2>
+<p>Each <code>v</code> register is one full vector: 64 bytes in 64-byte mode or 128 bytes in 128-byte mode, chosen by the chip and <code>-mhvx-length</code>. The same register holds 128 bytes, 64 halfwords or 32 words (in 128-byte mode). <code>q</code> registers hold one bit per byte lane and act as masks. More on <a href="#hvx">FP, HVX and Alignment</a>.</p>
+<h2>Calling Convention Roles</h2>
+<p>In the standard Hexagon ABI (general description; see the ABI guide):</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Registers</th>
+<th>Role</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>r0</code>-<code>r5</code></td><td>First six 32-bit arguments (64-bit values in aligned pairs)</td></tr>
+<tr><td><code>r0</code> (<code>r1:0</code>)</td><td>Return value</td></tr>
+<tr><td><code>r6</code>-<code>r15</code>, <code>r28</code></td><td>Caller-saved temporaries</td></tr>
+<tr><td><code>r16</code>-<code>r27</code></td><td>Callee-saved</td></tr>
+<tr><td><code>r29</code>, <code>r30</code>, <code>r31</code></td><td><code>sp</code>, <code>fp</code>, <code>lr</code></td></tr>
+</tbody>
+</table></div>
+<p>LLVM's calling-convention description assigns <code>i32</code> and <code>i64</code> (and small vector) values to registers by type in this order; values that do not fit go on the stack.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Target/Hexagon/HexagonCallingConv.td#L19-L32" target="_blank" rel="noopener">llvm/lib/Target/Hexagon/HexagonCallingConv.td:19-32</a></p>
+<h2>Key Points</h2>
+<ul>
+<li>32 general registers (<code>r29</code>/<code>r30</code>/<code>r31</code> = <code>sp</code>/<code>fp</code>/<code>lr</code>), usable as 64-bit even/odd pairs.</li>
+<li>4 predicate registers drive conditional execution; control registers hold loops, <code>usr</code>, <code>pc</code>, <code>gp</code>, modifiers.</li>
+<li>HVX adds 32 wide vector registers, vector pairs, and 4 vector predicates.</li>
+</ul><nav class="pager" aria-label="Page navigation"><a class="prev" href="#fundamentals"><span>Previous</span><b>2 ISA Fundamentals: Packets, Slots and Threads</b></a><a class="next" href="#encoding"><span>Next</span><b>4 Instruction Encoding and Mnemonics</b></a></nav></section>
+<section class="page" id="page-encoding" data-id="encoding" data-num="4" hidden><h1>Instruction Encoding and Mnemonics</h1>
+<details class="relsrc"><summary>Relevant source files</summary><p>The following files were used as context for generating this wiki page:</p><ul><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Target/Hexagon/MCTargetDesc/HexagonBaseInfo.h" target="_blank" rel="noopener">llvm/lib/Target/Hexagon/MCTargetDesc/HexagonBaseInfo.h</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Target/Hexagon/HexagonInstrFormats.td" target="_blank" rel="noopener">llvm/lib/Target/Hexagon/HexagonInstrFormats.td</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Target/Hexagon/HexagonDepInstrInfo.td" target="_blank" rel="noopener">llvm/lib/Target/Hexagon/HexagonDepInstrInfo.td</a></li><li>Qualcomm: <em>Hexagon V6x/V7x Programmer's Reference Manual</em>, instruction encoding chapter</li></ul></details>
+<p>Every Hexagon instruction is one 32-bit word. Two bits inside each word, the <strong>parse bits</strong>, say where the packet ends, so the hardware can find packet boundaries without a separate header. Two tricks make code smaller and constants bigger: <strong>duplexes</strong> (two short instructions in one word) and <strong>constant extenders</strong> (an extra word that widens an immediate).</p>
+<p>&gt; Assembly on this page is illustrative and was not assembled.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers the assembly syntax, the 32-bit word layout, parse bits, constant extenders, and duplexes. The instructions themselves are on <a href="#instructions">Data, Memory and Control</a>.</p>
+<h2>Assembly Syntax: Algebraic Mnemonics</h2>
+<p>Hexagon assembly reads like assignments rather than opcode lists:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Hexagon</th>
+<th>Meaning</th>
+<th>Typical other-ISA style</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>r0 = add(r1, r2)</code></td><td>r0 = r1 + r2</td><td><code>add r0, r1, r2</code></td></tr>
+<tr><td><code>r0 = memw(r1 + #8)</code></td><td>load word</td><td><code>ldr r0, [r1, #8]</code></td></tr>
+<tr><td><code>memw(r1 + #8) = r0</code></td><td>store word</td><td><code>str r0, [r1, #8]</code></td></tr>
+<tr><td><code>p0 = cmp.eq(r0, #5)</code></td><td>compare</td><td><code>cmp r0, #5</code></td></tr>
+<tr><td><code>if (p0) jump target</code></td><td>conditional branch</td><td><code>beq target</code></td></tr>
+<tr><td><code>r1:0 = memd(r2)</code></td><td>64-bit load into a pair</td><td></td></tr>
+<tr><td><code>{ ... }</code></td><td>a packet</td><td></td></tr>
+</tbody>
+</table></div>
+<p>Suffixes add meaning: <code>:sat</code> (saturate), <code>:rnd</code> (round), <code>:t</code>/<code>:nt</code> (branch hints), <code>.new</code> (same-packet value), <code>:endloop0</code> (loop end). LLVM's instruction definitions contain these strings directly, for example <code>"memw($Rs32+#$Ii) = $Rt32"</code> and <code>"loop0($Ii,#$II)"</code>.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Target/Hexagon/HexagonDepInstrInfo.td#L5639" target="_blank" rel="noopener">llvm/lib/Target/Hexagon/HexagonDepInstrInfo.td:5639</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Target/Hexagon/HexagonDepInstrInfo.td#L21720" target="_blank" rel="noopener">llvm/lib/Target/Hexagon/HexagonDepInstrInfo.td:21720</a></p>
+<h2>The 32-bit Word</h2>
+<pre class="mermaid">flowchart LR
+    W["32-bit instruction word"] --&gt; IC["bits 31..28&lt;br/&gt;ICLASS: instruction class"]
+    W --&gt; MID["bits 27..16&lt;br/&gt;opcode, registers, immediates"]
+    W --&gt; PB["bits 15..14&lt;br/&gt;PARSE bits"]
+    W --&gt; LOW["bits 13..0&lt;br/&gt;more fields"]
+</pre>
+<p>The class field selects the instruction group (loads, stores, ALU, jumps, ...); the remaining fields depend on the class.</p>
+<h2>Parse Bits</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Bits 15:14</th>
+<th>LLVM name</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>11</code></td><td><code>INST_PARSE_PACKET_END</code></td><td>Last instruction of the packet</td></tr>
+<tr><td><code>10</code></td><td><code>INST_PARSE_LOOP_END</code></td><td>Not last; marks a hardware-loop end (with position in the packet)</td></tr>
+<tr><td><code>01</code></td><td><code>INST_PARSE_NOT_END</code></td><td>Not last; more instructions follow</td></tr>
+<tr><td><code>00</code></td><td><code>INST_PARSE_DUPLEX</code></td><td>This word is a duplex (also used for extenders)</td></tr>
+</tbody>
+</table></div>
+<pre class="mermaid">flowchart LR
+    I0["word 0&lt;br/&gt;parse 01"] --&gt; I1["word 1&lt;br/&gt;parse 01"] --&gt; I2["word 2&lt;br/&gt;parse 11 = end"]
+    I2 --&gt; N["next packet starts here"]
+</pre>
+<p>The <code>:endloop0</code> marker is not an instruction: it is encoded in the parse bits of the first and second words of the last packet of the loop.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Target/Hexagon/MCTargetDesc/HexagonBaseInfo.h#L280-L285" target="_blank" rel="noopener">llvm/lib/Target/Hexagon/MCTargetDesc/HexagonBaseInfo.h:280-285</a></p>
+<h2>Constant Extenders</h2>
+<p>Instructions have only small immediate fields. For a full 32-bit constant or address, the assembler places an <strong>extender</strong> word, written <code>immext(#value)</code>, just before the instruction. The extender supplies the upper 26 bits and the instruction's own field supplies the low 6 bits. It uses one of the packet's four word positions.</p>
+<pre><code class="language-text">// illustrative
+{ r0 = ##0x12345678 }          // "##" asks for an extended immediate
+// encodes as two words: immext(#0x12345640); r0 = #0x38
+</code></pre>
+<p>LLVM records, per instruction, whether an operand is extendable and where (<code>ExtendedPos</code>) and how wide the field is (<code>ExtentBitsPos</code>).</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Target/Hexagon/HexagonDepInstrInfo.td#L2604" target="_blank" rel="noopener">llvm/lib/Target/Hexagon/HexagonDepInstrInfo.td:2604</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Target/Hexagon/MCTargetDesc/HexagonBaseInfo.h#L132-L141" target="_blank" rel="noopener">llvm/lib/Target/Hexagon/MCTargetDesc/HexagonBaseInfo.h:132-141</a></p>
+<h2>Duplexes</h2>
+<p>Many common instructions (small adds, short loads and stores, moves, returns) have 13-bit <strong>sub-instruction</strong> forms. Two of them can be packed into one 32-bit <strong>duplex</strong> word, marked by parse bits <code>00</code>. The assembler does this automatically, which shrinks code significantly. A duplex occupies slots 0 and 1.</p>
+<pre class="mermaid">flowchart LR
+    D["duplex word (parse bits 00)"] --&gt; H["high sub-instruction&lt;br/&gt;e.g. r0 = memw(r1)"]
+    D --&gt; L["low sub-instruction&lt;br/&gt;e.g. r2 = add(r2, #1)"]
+</pre>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Target/Hexagon/HexagonInstrFormats.td#L271-L274" target="_blank" rel="noopener">llvm/lib/Target/Hexagon/HexagonInstrFormats.td:271-274</a></p>
+<h2>Key Points</h2>
+<ul>
+<li>Each instruction is 32 bits; parse bits 15:14 mark packet end, loop end, or duplex.</li>
+<li><code>immext</code> extender words widen immediates to 32 bits; duplexes pack two short instructions in one word.</li>
+<li>Assembly is algebraic: <code>r0 = add(r1, r2)</code>, <code>memw(r1+#4) = r0</code>.</li>
+</ul><nav class="pager" aria-label="Page navigation"><a class="prev" href="#registers"><span>Previous</span><b>3 Registers</b></a><a class="next" href="#instructions"><span>Next</span><b>5 Data, Memory and Control Instructions</b></a></nav></section>
+<section class="page" id="page-instructions" data-id="instructions" data-num="5" hidden><h1>Data, Memory and Control Instructions</h1>
+<details class="relsrc"><summary>Relevant source files</summary><p>The following files were used as context for generating this wiki page:</p><ul><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Target/Hexagon/HexagonDepInstrInfo.td" target="_blank" rel="noopener">llvm/lib/Target/Hexagon/HexagonDepInstrInfo.td</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Target/Hexagon/HexagonRegisterInfo.td" target="_blank" rel="noopener">llvm/lib/Target/Hexagon/HexagonRegisterInfo.td</a></li><li>Qualcomm: <em>Hexagon V6x/V7x Programmer's Reference Manual</em>, instruction set chapters</li></ul></details>
+<p>This page tours the scalar instruction set by job: computing on data, moving data to and from memory, and changing control flow. It uses the algebraic syntax from <a href="#encoding">Encoding and Mnemonics</a>.</p>
+<p>&gt; Assembly on this page is illustrative and was not assembled.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers ALU and multiply instructions, saturation and DSP-style operations, loads and stores with their addressing modes, atomics, and branches, calls, returns and hardware loops. Vector and floating-point instructions are on <a href="#hvx">FP, HVX and Alignment</a>.</p>
+<h2>Map of the Instruction Set</h2>
+<pre class="mermaid">flowchart TD
+    ISA["Scalar Hexagon ISA"] --&gt; D["Data"]
+    ISA --&gt; M["Memory"]
+    ISA --&gt; C["Control"]
+    D --&gt; D1["ALU32: add, sub, and, or, xor, mux, cmp"]
+    D --&gt; D2["XTYPE: mpy, shifts, bit ops, 64-bit, saturating DSP ops"]
+    M --&gt; M1["Loads: memb/memub/memh/memuh/memw/memd"]
+    M --&gt; M2["Stores, new-value stores"]
+    M --&gt; M3["Atomics: memw_locked, barriers"]
+    C --&gt; C1["jump, call, jumpr, dealloc_return"]
+    C --&gt; C2["Compare-and-jump, loop0/loop1"]
+</pre>
+<h2>Data Instructions</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Instruction</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>r0 = add(r1, r2)</code> / <code>r0 = add(r1, #-4)</code></td><td>Add register or immediate</td></tr>
+<tr><td><code>r0 = sub(r1, r2)</code></td><td>Subtract</td></tr>
+<tr><td><code>r0 = and(r1, r2)</code>, <code>or</code>, <code>xor</code>, <code>r0 = not(r1)</code></td><td>Logic</td></tr>
+<tr><td><code>r0 = mux(p0, r1, r2)</code></td><td>Select: <code>p0 ? r1 : r2</code></td></tr>
+<tr><td><code>p0 = cmp.gt(r1, r2)</code>, <code>cmp.eq</code>, <code>cmp.gtu</code></td><td>Compare into a predicate (signed/unsigned)</td></tr>
+<tr><td><code>r0 = mpyi(r1, r2)</code></td><td>32-bit multiply, low result</td></tr>
+<tr><td><code>r1:0 = mpy(r2, r3)</code></td><td>32×32 → 64-bit multiply into a pair</td></tr>
+<tr><td><code>r0 += mpyi(r1, r2)</code></td><td>Multiply-accumulate</td></tr>
+<tr><td><code>r0 = asl(r1, #3)</code>, <code>asr</code>, <code>lsr</code></td><td>Shifts</td></tr>
+<tr><td><code>r0 = add(r1, r2):sat</code></td><td>Saturating add: clamps instead of wrapping</td></tr>
+<tr><td><code>r1:0 = add(r3:2, r5:4)</code></td><td>64-bit add on pairs</td></tr>
+<tr><td><code>r0 = vaddh(r1, r2)</code></td><td>Two 16-bit adds packed in 32 bits (small scalar SIMD)</td></tr>
+</tbody>
+</table></div>
+<p>Saturation and packed halfword/byte operations are why Hexagon suits audio and fixed-point DSP: overflow clamps to the maximum instead of wrapping (overflow is recorded in <code>usr</code>).</p>
+<h2>Memory Instructions</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Load</th>
+<th>Size</th>
+<th>Store</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>r0 = memb(...)</code> / <code>memub</code></td><td>8-bit, signed / unsigned</td><td><code>memb(...) = r0</code></td></tr>
+<tr><td><code>r0 = memh(...)</code> / <code>memuh</code></td><td>16-bit</td><td><code>memh(...) = r0</code></td></tr>
+<tr><td><code>r0 = memw(...)</code></td><td>32-bit</td><td><code>memw(...) = r0</code></td></tr>
+<tr><td><code>r1:0 = memd(...)</code></td><td>64-bit into a pair</td><td><code>memd(...) = r1:0</code></td></tr>
+</tbody>
+</table></div>
+<h3>Addressing Modes</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Mode</th>
+<th>Syntax</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Base + offset</td><td><code>memw(r1 + #8)</code></td><td>Struct fields</td></tr>
+<tr><td>Base + scaled index</td><td><code>memw(r1 + r2 &lt;&lt; #2)</code></td><td>Arrays</td></tr>
+<tr><td>Post-increment</td><td><code>memw(r1++#4)</code></td><td>Walking arrays in loops</td></tr>
+<tr><td>Post-increment by modifier</td><td><code>memw(r1++m0)</code></td><td>Step held in <code>m0</code>/<code>m1</code></td></tr>
+<tr><td>Circular</td><td><code>memw(r1++#4:circ(m0))</code></td><td>Ring buffers using <code>cs0</code>/<code>cs1</code> and <code>m0</code></td></tr>
+<tr><td>Absolute / GP-relative</td><td><code>memw(#global)</code>, <code>memw(gp + #x)</code></td><td>Globals and small data</td></tr>
+</tbody>
+</table></div>
+<pre class="mermaid">flowchart LR
+    B["r1 = buffer start"] --&gt; L["r0 = memw(r1++#4)"]
+    L --&gt; R["load from r1, then r1 = r1 + 4"]
+    R --&gt; L
+</pre>
+<p>Loads and stores run in slots 0 and 1, so a packet holds at most two memory operations. Accesses must be naturally aligned (<a href="#hvx">FP, HVX and Alignment</a>).</p>
+<h3>Atomics</h3>
+<p>Hexagon uses a load-locked / store-conditional pair:</p>
+<pre><code class="language-text">// illustrative: atomic increment of *r1
+retry:
+  r2 = memw_locked(r1)
+  r2 = add(r2, #1)
+  memw_locked(r1, p0) = r2         // p0 = true if the store succeeded
+  if (!p0) jump retry
+</code></pre>
+<p><code>barrier</code> orders memory operations between threads.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Target/Hexagon/HexagonDepInstrInfo.td#L21720" target="_blank" rel="noopener">llvm/lib/Target/Hexagon/HexagonDepInstrInfo.td:21720</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Target/Hexagon/HexagonDepInstrInfo.td#L21995" target="_blank" rel="noopener">llvm/lib/Target/Hexagon/HexagonDepInstrInfo.td:21995</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Target/Hexagon/HexagonRegisterInfo.td#L166-L178" target="_blank" rel="noopener">llvm/lib/Target/Hexagon/HexagonRegisterInfo.td:166-178</a></p>
+<h2>Control Instructions</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Instruction</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>jump label</code></td><td>Unconditional branch</td></tr>
+<tr><td><code>if (p0) jump:t label</code></td><td>Conditional branch with a taken hint</td></tr>
+<tr><td><code>p0 = cmp.eq(r0, #0); if (p0.new) jump:nt label</code></td><td>Compare and branch in one packet</td></tr>
+<tr><td><code>call func</code></td><td>Call: return address to <code>r31</code> (<code>lr</code>)</td></tr>
+<tr><td><code>jumpr r31</code></td><td>Return (jump to register)</td></tr>
+<tr><td><code>allocframe(#n)</code> / <code>deallocframe</code></td><td>Push/pop <code>fp</code> and <code>lr</code> and reserve stack</td></tr>
+<tr><td><code>dealloc_return</code></td><td>Restore frame and return in one instruction</td></tr>
+<tr><td><code>loop0(label, #N)</code> / <code>:endloop0</code></td><td>Zero-overhead loop</td></tr>
+</tbody>
+</table></div>
+<pre class="mermaid">sequenceDiagram
+    participant A as caller
+    participant F as func
+    A-&gt;&gt;F: call func (r31 = return address)
+    F-&gt;&gt;F: allocframe(#16): save fp, lr; sp -= 16+8
+    F-&gt;&gt;F: body
+    F-&gt;&gt;A: dealloc_return: restore fp, lr, sp; jump to lr
+</pre>
+<p>A function in this style:</p>
+<pre><code class="language-text">// illustrative: int sum(int *p, int n)
+sum:
+  { loop0(.L1, r1)
+    r2 = #0 }
+.L1:
+  { r3 = memw(r0++#4)
+    r2 = add(r2, r3) }:endloop0
+  { r0 = r2
+    jumpr r31 }
+</code></pre>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Target/Hexagon/HexagonDepInstrInfo.td#L5020" target="_blank" rel="noopener">llvm/lib/Target/Hexagon/HexagonDepInstrInfo.td:5020</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Target/Hexagon/HexagonDepInstrInfo.td#L5639-L5656" target="_blank" rel="noopener">llvm/lib/Target/Hexagon/HexagonDepInstrInfo.td:5639-5656</a></p>
+<h2>Key Points</h2>
+<ul>
+<li>Data instructions include saturating, packed and multiply-accumulate forms for DSP work.</li>
+<li>Memory instructions have rich addressing: post-increment, modifiers, circular buffers; at most two per packet.</li>
+<li>Control uses predicates, compare-and-jump in one packet, <code>call</code>/<code>jumpr r31</code>, frame helpers and hardware loops.</li>
+</ul><nav class="pager" aria-label="Page navigation"><a class="prev" href="#encoding"><span>Previous</span><b>4 Instruction Encoding and Mnemonics</b></a><a class="next" href="#hvx"><span>Next</span><b>6 Floating Point, HVX and Alignment</b></a></nav></section>
+<section class="page" id="page-hvx" data-id="hvx" data-num="6" hidden><h1>Floating Point, HVX and Alignment</h1>
+<details class="relsrc"><summary>Relevant source files</summary><p>The following files were used as context for generating this wiki page:</p><ul><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Target/Hexagon/Hexagon.td" target="_blank" rel="noopener">llvm/lib/Target/Hexagon/Hexagon.td</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Target/Hexagon/HexagonRegisterInfo.td" target="_blank" rel="noopener">llvm/lib/Target/Hexagon/HexagonRegisterInfo.td</a></li><li><a href="https://en.wikipedia.org/wiki/Digital_signal_processor" target="_blank" rel="noopener">Wikipedia: Digital signal processor</a></li><li>Qualcomm: <em>Hexagon HVX Programmer's Reference Manual</em></li></ul></details>
+<p>Hexagon computes in three ways: scalar integer (previous page), scalar floating point in the general registers, and wide SIMD in the <strong>HVX</strong> vector unit. HVX is where most image, audio and neural-network throughput comes from. Both scalar and vector memory accesses have alignment rules worth learning early.</p>
+<p>&gt; Assembly on this page is illustrative and was not assembled. Instruction availability depends on the architecture version.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers scalar floating point, the HVX programming model (vector registers, lanes, instruction syntax, vector predicates, floating point), HVX contexts, and alignment rules. Caches and VTCM are on <a href="#memory-system">Caches, MMU and Glossary</a>.</p>
+<h2>Scalar Floating Point</h2>
+<p>Floating point uses the ordinary general registers: single precision in one register, double precision in a pair. There is no separate FP register file.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Instruction (general form)</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>r0 = sfadd(r1, r2)</code></td><td>Single-precision add</td></tr>
+<tr><td><code>r0 = sfmpy(r1, r2)</code></td><td>Single-precision multiply</td></tr>
+<tr><td><code>r0 += sfmpy(r1, r2)</code></td><td>Fused multiply-add</td></tr>
+<tr><td><code>p0 = sfcmp.gt(r1, r2)</code></td><td>Compare into a predicate</td></tr>
+<tr><td><code>r0 = convert_sf2w(r1)</code> / <code>convert_w2sf</code></td><td>Float ↔ integer</td></tr>
+<tr><td><code>r1:0 = dfadd(r3:2, r5:4)</code></td><td>Double-precision add (newer versions)</td></tr>
+</tbody>
+</table></div>
+<p>Rounding mode and exception flags live in <code>usr</code> (<a href="#registers">Registers</a>).</p>
+<h2>The HVX Model</h2>
+<pre class="mermaid">flowchart LR
+    subgraph Core["Hexagon core"]
+        T0["thread 0"]
+        T1["thread 1"]
+        T2["thread 2"]
+    end
+    subgraph HVXU["HVX unit"]
+        C0["HVX context A&lt;br/&gt;v0-v31, q0-q3"]
+        C1["HVX context B"]
+    end
+    T0 --&gt;|"acquire"| C0
+    T2 --&gt;|"acquire"| C1
+    HVXU --&gt; VT["VTCM / L2"]
+</pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Concept</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Vector length</td><td>64 bytes or 128 bytes (<code>hvx-length64b</code> / <code>hvx-length128b</code>); 128 B on recent chips</td></tr>
+<tr><td>Registers</td><td><code>v0</code>-<code>v31</code>, pairs <code>v1:0</code>…, predicates <code>q0</code>-<code>q3</code></td></tr>
+<tr><td>Lanes</td><td>The element type is written on the register: <code>.b</code> byte, <code>.h</code> halfword, <code>.w</code> word, <code>.ub</code>/<code>.uh</code> unsigned, <code>.sf</code>/<code>.hf</code> float</td></tr>
+<tr><td>Contexts</td><td>Fewer HVX contexts than scalar threads; a thread must own one to run HVX code</td></tr>
+<tr><td>Issue</td><td>HVX instructions sit in packets with scalar ones and use their own vector resources</td></tr>
+</tbody>
+</table></div>
+<p>With 128-byte vectors one register holds 128 bytes, 64 halfwords or 32 words.</p>
+<pre><code class="language-text">// illustrative: c[i] = a[i] + b[i] for 32 words at a time (128-byte HVX)
+{ v0 = vmem(r0++#1) }                 // load 128 bytes, advance by one vector
+{ v1 = vmem(r1++#1) }
+{ v2.w = vadd(v0.w, v1.w) }           // 32 word adds
+{ vmem(r2++#1) = v2 }                 // store 128 bytes
+</code></pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>HVX operation family</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Arithmetic</td><td><code>v2.h = vadd(v0.h, v1.h):sat</code></td></tr>
+<tr><td>Multiply / multiply-accumulate</td><td><code>v3:2.w += vmpy(v0.h, v1.h)</code> (widening into a pair)</td></tr>
+<tr><td>Compare into a vector predicate</td><td><code>q0 = vcmp.gt(v0.w, v1.w)</code></td></tr>
+<tr><td>Predicated select</td><td><code>v2 = vmux(q0, v0, v1)</code></td></tr>
+<tr><td>Permute / shuffle</td><td><code>vshuff</code>, <code>vdeal</code>, <code>valign</code>, <code>vlut</code></td></tr>
+<tr><td>Reduce, saturate, narrow</td><td><code>vasr</code>, <code>vsat</code>, <code>vpack</code></td></tr>
+</tbody>
+</table></div>
+<pre class="mermaid">flowchart LR
+    A["v0.w: a0 a1 ... a31"] --&gt; ADD["vadd(.w)"]
+    B["v1.w: b0 b1 ... b31"] --&gt; ADD
+    ADD --&gt; R["v2.w: a0+b0 ... a31+b31"]
+</pre>
+<h3>HVX Floating Point</h3>
+<p>From V68, HVX can do floating point. LLVM has two feature switches: <code>hvx-qfloat</code> (Qualcomm's "qfloat" format with extra internal precision, converted to IEEE when stored) and <code>hvx-ieee-fp</code> (IEEE half and single precision arithmetic).</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Target/Hexagon/Hexagon.td#L32-L96" target="_blank" rel="noopener">llvm/lib/Target/Hexagon/Hexagon.td:32-96</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Target/Hexagon/HexagonRegisterInfo.td#L521" target="_blank" rel="noopener">llvm/lib/Target/Hexagon/HexagonRegisterInfo.td:521</a></p>
+<h2>Alignment</h2>
+<pre class="mermaid">flowchart TD
+    A["Memory access"] --&gt; S{"Scalar or vector?"}
+    S --&gt;|"scalar memh/memw/memd"| N{"Address multiple of size?"}
+    N --&gt;|"yes"| OK["OK"]
+    N --&gt;|"no"| X["Misaligned access exception"]
+    S --&gt;|"vector vmem"| V["Address rounded down to the vector size&lt;br/&gt;(low bits ignored)"]
+    S --&gt;|"vector vmemu"| U["Unaligned load, costs more"]
+</pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Access</th>
+<th>Rule</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>memh</code> / <code>memw</code> / <code>memd</code></td><td>Must be 2-, 4-, 8-byte aligned; otherwise an exception</td></tr>
+<tr><td><code>vmem</code></td><td>Treated as aligned to the vector size: low address bits are ignored, so a misaligned pointer silently reads the wrong bytes</td></tr>
+<tr><td><code>vmemu</code></td><td>Unaligned vector load; slower</td></tr>
+<tr><td><code>valign</code> / <code>vlalign</code></td><td>Combine two aligned loads into one unaligned vector, the usual fast technique</td></tr>
+</tbody>
+</table></div>
+<p>Practical rule: align buffers for HVX to 128 bytes (<code>__attribute__((aligned(128)))</code> or an aligned allocator).</p>
+<h2>Key Points</h2>
+<ul>
+<li>Scalar FP uses general registers and pairs; HVX adds 32 vector registers of 64 or 128 bytes.</li>
+<li>HVX lanes are typed by suffix (<code>.b</code>, <code>.h</code>, <code>.w</code>, <code>.sf</code>); <code>q</code> registers mask lanes; V68+ adds vector FP.</li>
+<li>Scalar accesses must be naturally aligned; <code>vmem</code> silently aligns; use <code>vmemu</code> or <code>valign</code> for unaligned data.</li>
+</ul><nav class="pager" aria-label="Page navigation"><a class="prev" href="#instructions"><span>Previous</span><b>5 Data, Memory and Control Instructions</b></a><a class="next" href="#memory-system"><span>Next</span><b>7 Caches, MMU and Glossary</b></a></nav></section>
+<section class="page" id="page-memory-system" data-id="memory-system" data-num="7" hidden><h1>Caches, MMU and Glossary</h1>
+<details class="relsrc"><summary>Relevant source files</summary><p>The following files were used as context for generating this wiki page:</p><ul><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Target/Hexagon/HexagonDepInstrInfo.td" target="_blank" rel="noopener">llvm/lib/Target/Hexagon/HexagonDepInstrInfo.td</a></li><li>Qualcomm: <em>Hexagon V6x/V7x Programmer's Reference Manual</em> (memory system) and <em>System-Level Specification</em></li></ul></details>
+<p>Hexagon has a conventional cache hierarchy plus a fast local memory for vectors (VTCM), and an MMU that the real-time OS (QuRT) programs. Application code mostly meets the memory system through a handful of cache instructions: prefetch, clean, invalidate and zero.</p>
+<p>&gt; Cache sizes, associativity and MMU details vary by chip and are described generally here from Qualcomm's public manuals. Instruction names are cited from LLVM. Assembly is illustrative.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers the memory hierarchy, VTCM, cache maintenance and prefetch instructions, the MMU and privilege model, and a glossary of the whole wiki.</p>
+<h2>Memory Hierarchy</h2>
+<pre class="mermaid">flowchart TD
+    T["Hardware threads"] --&gt; L1I["L1 instruction cache"]
+    T --&gt; L1D["L1 data cache (scalar)"]
+    H["HVX unit"] --&gt;|"vector loads bypass L1D"| L2["L2 cache (unified, shared by threads)"]
+    H --&gt; VT["VTCM: vector tightly coupled memory&lt;br/&gt;software-managed, low latency"]
+    L1D --&gt; L2
+    L1I --&gt; L2
+    L2 --&gt; DDR["System DRAM via the SoC interconnect"]
+</pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Level</th>
+<th>Notes (general)</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>L1 I / L1 D</td><td>Small, per core, shared by the core's threads</td></tr>
+<tr><td>L2</td><td>Larger, unified; HVX loads and stores go here rather than L1 D</td></tr>
+<tr><td>VTCM</td><td>On-chip memory for HVX data; not a cache: software copies data in and out (often with DMA)</td></tr>
+<tr><td>DRAM</td><td>Shared with the CPU and GPU</td></tr>
+</tbody>
+</table></div>
+<h2>Cache Instructions</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Instruction</th>
+<th>Effect</th>
+<th>Typical use</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>dcfetch(r0)</code> / <code>dcfetch(r0+#n)</code></td><td>Hint: bring a line into the data cache</td><td>Software prefetch</td></tr>
+<tr><td><code>l2fetch(r0, r1)</code></td><td>Background prefetch of a 2-D block into L2 (width, height, stride in <code>r1</code>)</td><td>Prefetch image tiles ahead of an HVX loop</td></tr>
+<tr><td><code>dccleana(r0)</code></td><td>Write a dirty line back to memory</td><td>Before another agent reads the buffer</td></tr>
+<tr><td><code>dcinva(r0)</code></td><td>Invalidate a line, dropping its data</td><td>After another agent wrote the buffer</td></tr>
+<tr><td><code>dczeroa(r0)</code></td><td>Allocate a line and fill it with zero, without reading memory</td><td>Fast zeroing of output buffers</td></tr>
+<tr><td><code>icinva(r0)</code> + <code>isync</code></td><td>Invalidate instruction cache line, then resynchronise</td><td>After writing code</td></tr>
+<tr><td><code>barrier</code>, <code>syncht</code></td><td>Order or drain memory operations</td><td>Synchronisation with other threads or devices</td></tr>
+</tbody>
+</table></div>
+<pre class="mermaid">sequenceDiagram
+    participant D as DSP thread
+    participant C as Cache
+    participant M as Shared memory
+    participant X as Other agent (CPU, DMA)
+    D-&gt;&gt;C: write results (dirty lines)
+    D-&gt;&gt;C: dccleana each line
+    C-&gt;&gt;M: write back
+    D-&gt;&gt;X: signal "buffer ready"
+    X-&gt;&gt;M: read results
+    X-&gt;&gt;M: write new input
+    D-&gt;&gt;C: dcinva each line (drop stale copies)
+    D-&gt;&gt;M: read new input
+</pre>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Target/Hexagon/HexagonDepInstrInfo.td#L41156-L41214" target="_blank" rel="noopener">llvm/lib/Target/Hexagon/HexagonDepInstrInfo.td:41156-41214</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Target/Hexagon/HexagonDepInstrInfo.td#L41263" target="_blank" rel="noopener">llvm/lib/Target/Hexagon/HexagonDepInstrInfo.td:41263</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Target/Hexagon/HexagonDepInstrInfo.td#L41326-L41374" target="_blank" rel="noopener">llvm/lib/Target/Hexagon/HexagonDepInstrInfo.td:41326-41374</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Target/Hexagon/HexagonDepInstrInfo.td#L41490" target="_blank" rel="noopener">llvm/lib/Target/Hexagon/HexagonDepInstrInfo.td:41490</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Target/Hexagon/HexagonDepInstrInfo.td#L41611-L41710" target="_blank" rel="noopener">llvm/lib/Target/Hexagon/HexagonDepInstrInfo.td:41611-41710</a></p>
+<h2>MMU and Privilege</h2>
+<p>Hexagon has an MMU, managed by the operating system rather than by applications.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Feature (general)</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Software-managed TLB</td><td>The OS fills a joint TLB on misses; no hardware page-table walker on classic designs</td></tr>
+<tr><td>Page sizes</td><td>Several sizes, from small pages up to large ones for big buffers</td></tr>
+<tr><td>Per-page attributes</td><td>Read/write/execute, user/supervisor, cacheability</td></tr>
+<tr><td>Address-space IDs</td><td>Tag TLB entries per process, avoiding flushes on switches</td></tr>
+<tr><td>Modes</td><td>User, guest-OS (supervisor), and monitor, with system registers only accessible above user mode</td></tr>
+</tbody>
+</table></div>
+<pre class="mermaid">flowchart LR
+    VA["Virtual address"] --&gt; TLB{"TLB hit?"}
+    TLB --&gt;|"yes"| PA["Physical address + attributes"]
+    TLB --&gt;|"no"| EX["TLB-miss exception"] --&gt; OS["QuRT fills the TLB entry"] --&gt; TLB
+</pre>
+<p>Background on paging and TLBs: <a href="operating-systems.html#memory">OS wiki: Memory Management</a>.</p>
+<h2>Glossary</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Term</th>
+<th>Meaning</th>
+<th>Page</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>.new</code></td><td>Use a value produced in the same packet</td><td><a href="#fundamentals">ISA Fundamentals</a></td></tr>
+<tr><td><code>:endloop0</code></td><td>Marks the last packet of hardware loop 0</td><td><a href="#fundamentals">ISA Fundamentals</a></td></tr>
+<tr><td>Constant extender</td><td><code>immext</code> word supplying the high 26 bits of an immediate</td><td><a href="#encoding">Encoding</a></td></tr>
+<tr><td>Duplex</td><td>One word containing two 13-bit sub-instructions</td><td><a href="#encoding">Encoding</a></td></tr>
+<tr><td>FastRPC</td><td>Mechanism for CPU code to call DSP code</td><td><a href="#overview">Overview</a></td></tr>
+<tr><td>HVX</td><td>Hexagon Vector eXtensions, 64/128-byte SIMD</td><td><a href="#hvx">FP, HVX and Alignment</a></td></tr>
+<tr><td>HVX context</td><td>A set of vector registers a thread must hold to run HVX</td><td><a href="#hvx">FP, HVX and Alignment</a></td></tr>
+<tr><td><code>l2fetch</code></td><td>Background 2-D prefetch into L2</td><td>this page</td></tr>
+<tr><td><code>lc0</code>/<code>sa0</code></td><td>Loop count / start address of hardware loop 0</td><td><a href="#registers">Registers</a></td></tr>
+<tr><td>Packet</td><td>Up to four instructions issued together</td><td><a href="#fundamentals">ISA Fundamentals</a></td></tr>
+<tr><td>Parse bits</td><td>Bits 15:14 marking packet end, loop end, or duplex</td><td><a href="#encoding">Encoding</a></td></tr>
+<tr><td>Predicate register</td><td><code>p0</code>-<code>p3</code>, comparison results</td><td><a href="#registers">Registers</a></td></tr>
+<tr><td>QuRT</td><td>Qualcomm's real-time OS on Hexagon</td><td><a href="#overview">Overview</a></td></tr>
+<tr><td>Slot</td><td>One of four execution positions in a packet</td><td><a href="#fundamentals">ISA Fundamentals</a></td></tr>
+<tr><td><code>usr</code></td><td>User status register (flags, rounding)</td><td><a href="#registers">Registers</a></td></tr>
+<tr><td>VLIW</td><td>Very long instruction word: compiler-scheduled parallel issue</td><td><a href="#overview">Overview</a></td></tr>
+<tr><td><code>vmem</code> / <code>vmemu</code></td><td>Aligned / unaligned vector memory access</td><td><a href="#hvx">FP, HVX and Alignment</a></td></tr>
+<tr><td>VTCM</td><td>Software-managed local memory for HVX</td><td>this page</td></tr>
+</tbody>
+</table></div>
+<h2>Key Points</h2>
+<ul>
+<li>L1 caches serve scalar code; HVX goes to L2 and VTCM, which software manages.</li>
+<li>Prefetch, clean, invalidate and zero instructions keep data where it is needed and coherent with other agents.</li>
+<li>The OS-managed MMU uses a software-filled TLB with per-page attributes and address-space IDs.</li>
+</ul><nav class="pager" aria-label="Page navigation"><a class="prev" href="#hvx"><span>Previous</span><b>6 Floating Point, HVX and Alignment</b></a></nav></section>
+    </main>
+    <aside class="toc" id="toc" aria-label="On this page"><h2>On this page</h2><ul id="toc-list"></ul></aside>
+  </div>
+</div>
+<div class="foot">
+  Pages cite llvm/llvm-project at commit <code>a2171756dd5d690faf30bafe63810d1dc6cdb342</code> (main). Line ranges link to that commit.
+  Written in the DeepWiki page format (numbered page tree, relevant source files, purpose and scope, diagrams, source citations); this site is not hosted by or affiliated with DeepWiki.
+  Output shown as MIR or assembly was produced by an LLVM 24.0.0git <code>llc</code> (release build) built from that commit; examples marked illustrative (the Toy target) are not tool output. Line numbers for AArch64ISelLowering.cpp come from the committed file, not the locally modified checkout.
+</div>
+
+<script>
+(function () {
+  var NAV = [{"id": "overview", "num": "1", "title": "Hexagon Overview and Processor Properties", "depth": 0}, {"id": "fundamentals", "num": "2", "title": "ISA Fundamentals: Packets, Slots and Threads", "depth": 0}, {"id": "registers", "num": "3", "title": "Registers", "depth": 0}, {"id": "encoding", "num": "4", "title": "Instruction Encoding and Mnemonics", "depth": 0}, {"id": "instructions", "num": "5", "title": "Data, Memory and Control Instructions", "depth": 0}, {"id": "hvx", "num": "6", "title": "Floating Point, HVX and Alignment", "depth": 0}, {"id": "memory-system", "num": "7", "title": "Caches, MMU and Glossary", "depth": 0}];
+  var tree = document.getElementById("tree");
+  var sections = Array.prototype.slice.call(document.querySelectorAll("section.page"));
+  var byId = {};
+  sections.forEach(function (s) { byId[s.dataset.id] = s; });
+
+  NAV.forEach(function (n) {
+    var li = document.createElement("li");
+    li.className = n.depth === 0 ? "top-lvl" : "d" + n.depth;
+    var a = document.createElement("a");
+    a.href = "#" + n.id;
+    a.dataset.id = n.id;
+    a.innerHTML = '<span class="n"></span><span class="t"></span>';
+    a.querySelector(".n").textContent = n.num;
+    a.querySelector(".t").textContent = n.title;
+    li.appendChild(a);
+    tree.appendChild(li);
+  });
+
+  var tocList = document.getElementById("toc-list");
+  var spyTargets = [];
+
+  function buildToc(sec) {
+    tocList.innerHTML = "";
+    spyTargets = [];
+    Array.prototype.forEach.call(sec.querySelectorAll("h2, h3"), function (h) {
+      var li = document.createElement("li");
+      li.className = h.tagName === "H3" ? "l3" : "l2";
+      var a = document.createElement("a");
+      a.href = "#" + sec.dataset.id;
+      a.textContent = h.textContent;
+      a.addEventListener("click", function (e) {
+        e.preventDefault();
+        h.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+      });
+      li.appendChild(a);
+      tocList.appendChild(li);
+      spyTargets.push({ el: h, a: a });
+    });
+  }
+
+  function spy() {
+    var cur = null;
+    var edge = 90;
+    spyTargets.forEach(function (t) { if (t.el.getBoundingClientRect().top <= edge) cur = t; });
+    spyTargets.forEach(function (t) { t.a.classList.toggle("on", t === cur); });
+  }
+
+  function show(id) {
+    if (!byId[id]) id = "overview";
+    sections.forEach(function (s) { s.hidden = s.dataset.id !== id; });
+    Array.prototype.forEach.call(tree.querySelectorAll("a"), function (a) {
+      if (a.dataset.id === id) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+    });
+    buildToc(byId[id]);
+    document.body.classList.remove("nav-open");
+    document.getElementById("menu-btn").setAttribute("aria-expanded", "false");
+    window.scrollTo(0, 0);
+    spy();
+  }
+
+  window.addEventListener("hashchange", function () { show(location.hash.slice(1)); });
+  window.addEventListener("scroll", spy, { passive: true });
+  document.getElementById("menu-btn").addEventListener("click", function () {
+    var open = document.body.classList.toggle("nav-open");
+    this.setAttribute("aria-expanded", open ? "true" : "false");
+  });
+  document.addEventListener("click", function (e) {
+    if (document.body.classList.contains("nav-open") && !e.target.closest("#side") && !e.target.closest("#menu-btn")) {
+      document.body.classList.remove("nav-open");
+    }
+  });
+  document.getElementById("filter").addEventListener("input", function () {
+    var q = this.value.trim().toLowerCase();
+    Array.prototype.forEach.call(tree.children, function (li) {
+      li.hidden = q && li.textContent.toLowerCase().indexOf(q) === -1;
+    });
+  });
+
+  /* If the viewer's built-in renderer has not turned a diagram into an SVG after a while, show its source instead of a blank box. */
+  function checkDiagrams() {
+    var active = document.querySelector("section.page:not([hidden])");
+    if (!active) return;
+    Array.prototype.forEach.call(active.querySelectorAll("pre.mermaid"), function (p) {
+      if (p.querySelector("svg")) p.classList.remove("mermaid-raw");
+      else p.classList.add("mermaid-raw");
+    });
+  }
+  var lastShown = null;
+  var showOrig = show;
+  show = function (id) {
+    showOrig(id);
+    clearTimeout(lastShown);
+    lastShown = setTimeout(checkDiagrams, 2500);
+  };
+
+  show(location.hash.slice(1));
+})();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js"></script>
+<script>
+(function () {
+  if (!window.mermaid) return;
+  var dark = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches;
+  mermaid.initialize({ startOnLoad: false, theme: dark ? "dark" : "neutral", securityLevel: "loose" });
+  function run() {
+    var a = document.querySelector("section.page:not([hidden])");
+    if (!a) return;
+    var n = Array.prototype.filter.call(a.querySelectorAll("pre.mermaid"), function (p) { return !p.querySelector("svg") && !p.getAttribute("data-processed"); });
+    if (n.length) mermaid.run({ nodes: n }).catch(function () {});
+  }
+  window.addEventListener("hashchange", function () { setTimeout(run, 50); });
+  setTimeout(run, 50);
+})();
+</script>
+</body>
+</html>
