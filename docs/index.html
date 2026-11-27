@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Browsable learning guides for LLVM IR and the LLVM backend.">
-  <title>LLVM Learning Documentation</title>
+  <meta name="description" content="Browsable learning guides for computer architecture, LLVM IR, and the LLVM backend.">
+  <title>Computer Systems and LLVM Documentation</title>
   <style>
     :root {
       color-scheme: light;
@@ -51,19 +51,25 @@
 <body>
   <header>
     <div class="eyebrow">Learning guides</div>
-    <h1>LLVM Learning Documentation</h1>
-    <p>Explore LLVM from its intermediate representation through the backend pipeline, with linked chapters, source references, diagrams, and worked examples.</p>
+    <h1>Computer Systems and LLVM Documentation</h1>
+    <p>Explore computer architecture and LLVM, from CPU fundamentals through intermediate representation and backend code generation.</p>
   </header>
   <main>
     <section class="cards" aria-label="Documentation guides">
-      <a class="card" href="llvm-ir.html">
+      <a class="card" href="computer-architecture.html">
         <span class="number">GUIDE 01</span>
+        <h2>Computer Organization &amp; Architecture</h2>
+        <p>Learn CPU and memory fundamentals, pipelining, branches, instruction-level parallelism, caches, multicore systems, and SIMD/GPU architecture.</p>
+        <span class="open">Open the architecture guide &rarr;</span>
+      </a>
+      <a class="card" href="llvm-ir.html">
+        <span class="number">GUIDE 02</span>
         <h2>LLVM IR</h2>
         <p>Learn the IR language, types, instructions, control flow, SSA, program analysis, and pass tooling.</p>
         <span class="open">Open the LLVM IR guide &rarr;</span>
       </a>
       <a class="card" href="llvm-backend-guide.html">
-        <span class="number">GUIDE 02</span>
+        <span class="number">GUIDE 03</span>
         <h2>LLVM Backend</h2>
         <p>Follow target bring-up, SelectionDAG, calling conventions, scheduling, register allocation, frame lowering, and the MC layer.</p>
         <span class="open">Open the backend guide &rarr;</span>

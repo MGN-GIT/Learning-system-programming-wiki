@@ -1,0 +1,2402 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>[hidden]{display:none!important} body{margin:0}</style>
+<title>Computer Architecture Wiki</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout concept: a wiki reader. Fixed page tree on the left, one article in the middle, an outline of the current page on the right.
+   Palette: cool graphite neutrals with a single blue accent. Type: Inter for reading, JetBrains Mono for code, file paths and node dumps. */
+:root {
+  --bg: #f7f8fa;
+  --surface: #ffffff;
+  --surface-2: #f0f2f6;
+  --line: #e0e4ea;
+  --fg: #19202b;
+  --muted: #566274;
+  --accent: #2563d6;
+  --accent-soft: #e6eefc;
+  --code-bg: #f1f3f7;
+  --warn-bg: #fff6e0;
+  --syn-kw: #7a3fd0;
+  --syn-type: #0b7a75;
+  --syn-str: #b2400f;
+  --syn-com: #6b7686;
+  --syn-num: #1d6fb8;
+  --syn-fn: #1f4fc2;
+  --font-text: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
+  --header-h: 52px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1218; --surface: #141a22; --surface-2: #1a212b; --line: #26303c; --fg: #e5e9f0; --muted: #9aa5b6;
+    --accent: #6fa2ff; --accent-soft: #15233d; --code-bg: #111720; --warn-bg: #2c2410;
+    --syn-kw: #c19bff; --syn-type: #5fd1c8; --syn-str: #f0a37a; --syn-com: #7f8a9b; --syn-num: #7cc0ff; --syn-fn: #8fb4ff;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1218; --surface: #141a22; --surface-2: #1a212b; --line: #26303c; --fg: #e5e9f0; --muted: #9aa5b6;
+  --accent: #6fa2ff; --accent-soft: #15233d; --code-bg: #111720; --warn-bg: #2c2410;
+  --syn-kw: #c19bff; --syn-type: #5fd1c8; --syn-str: #f0a37a; --syn-com: #7f8a9b; --syn-num: #7cc0ff; --syn-fn: #8fb4ff;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-padding-top: calc(var(--header-h) + env(safe-area-inset-top, 0px) + 12px); }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-text); font-size: 15.5px; line-height: 1.65; margin: 0; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--surface); }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; height: var(--header-h); background: var(--surface); border-bottom: 1px solid var(--line);
+  display: flex; align-items: center; gap: 12px; padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px)); }
+.menu-btn { display: none; background: none; border: 1px solid var(--line); color: var(--fg); border-radius: 8px; height: 34px; width: 38px; cursor: pointer; font: inherit; }
+.brand { font-weight: 650; letter-spacing: -0.01em; font-size: 16px; color: var(--fg); }
+.brand:hover { text-decoration: none; }
+.repo { font-family: var(--font-mono); font-size: 12px; color: var(--muted); background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.spacer { flex: 1; }
+
+.shell { display: grid; grid-template-columns: 296px minmax(0, 1fr); max-width: 1560px; margin-inline: auto;
+  padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px)); gap: 0 36px; }
+.side { position: sticky; top: calc(var(--header-h) + env(safe-area-inset-top, 0px)); align-self: start; max-height: calc(100vh - var(--header-h) - env(safe-area-inset-top, 0px));
+  overflow-y: auto; padding: 20px 8px 40px 0; border-right: 1px solid var(--line); min-width: 0; }
+.side h2 { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px 10px; font-weight: 600; }
+.filter { width: 100%; font: inherit; font-size: 13.5px; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; margin: 0 0 12px; }
+.tree { list-style: none; margin: 0; padding: 0; }
+.tree a { display: grid; grid-template-columns: 2.4em 1fr; gap: 4px; padding: 5px 10px; border-radius: 7px; color: var(--fg); font-size: 14px; line-height: 1.4; }
+.tree a:hover { background: var(--surface-2); text-decoration: none; }
+.tree a .n { color: var(--muted); font-variant-numeric: tabular-nums; }
+.tree li.d1 a { padding-left: 24px; font-size: 13.5px; }
+.tree li.top-lvl a { font-weight: 550; }
+.tree a[aria-current="page"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.tree a[aria-current="page"] .n { color: var(--accent); }
+
+.main { display: grid; grid-template-columns: minmax(0, 1fr) 232px; gap: 40px; min-width: 0; }
+.doc { min-width: 0; max-width: 860px; padding: 28px 0 80px; }
+.toc { position: sticky; top: calc(var(--header-h) + env(safe-area-inset-top, 0px) + 24px); align-self: start; font-size: 13px; padding-top: 28px; max-height: calc(100vh - 100px); overflow-y: auto; min-width: 0; }
+.toc h2 { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; font-weight: 600; }
+.toc ul { list-style: none; margin: 0; padding: 0; border-left: 1px solid var(--line); }
+.toc a { display: block; color: var(--muted); padding: 3px 0 3px 12px; margin-left: -1px; border-left: 2px solid transparent; line-height: 1.4; }
+.toc a:hover { color: var(--fg); text-decoration: none; }
+.toc a.on { color: var(--accent); border-left-color: var(--accent); }
+.toc li.l3 a { padding-left: 24px; font-size: 12.5px; }
+
+/* article */
+.page h1 { font-size: 31px; line-height: 1.2; letter-spacing: -0.02em; margin: 0 0 18px; font-weight: 700; text-wrap: balance; }
+.page h2 { font-size: 22px; line-height: 1.3; letter-spacing: -0.012em; margin: 44px 0 14px; padding-bottom: 8px; border-bottom: 1px solid var(--line); font-weight: 650; text-wrap: balance; }
+.page h3 { font-size: 17.5px; line-height: 1.35; margin: 30px 0 10px; font-weight: 650; text-wrap: balance; }
+.page h4 { font-size: 15.5px; margin: 22px 0 8px; font-weight: 650; }
+.page p { margin: 0 0 14px; }
+.page ul, .page ol { margin: 0 0 16px; padding-left: 1.5em; }
+.page li { margin: 4px 0; }
+.page li > ul, .page li > ol { margin: 4px 0 4px; }
+.page strong { font-weight: 650; }
+.page hr { border: 0; border-top: 1px solid var(--line); margin: 28px 0; }
+.page code { font-family: var(--font-mono); font-size: 0.86em; background: var(--code-bg); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; overflow-wrap: anywhere; }
+.page pre { margin: 0 0 18px; }
+.page .hl, .page pre:not(.mermaid) { background: var(--code-bg); border: 1px solid var(--line); border-radius: 9px; overflow-x: auto; }
+.page .hl pre, .page > pre:not(.mermaid) { margin: 0; padding: 14px 16px; font-family: var(--font-mono); font-size: 12.9px; line-height: 1.55; background: transparent; border: 0; }
+.page pre code { background: none; border: 0; padding: 0; font-size: inherit; overflow-wrap: normal; }
+.page pre, .page code { font-variant-ligatures: none; }
+.page blockquote { margin: 0 0 16px; padding: 10px 16px; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 0 8px 8px 0; }
+.page blockquote p:last-child { margin-bottom: 0; }
+.table-wrap { overflow-x: auto; margin: 0 0 20px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); }
+.page table { border-collapse: collapse; width: 100%; font-size: 13.8px; line-height: 1.5; }
+.page th { text-align: left; background: var(--surface-2); font-weight: 600; white-space: nowrap; }
+.page th, .page td { padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.page tr:last-child td { border-bottom: 0; }
+.page td code, .page th code { font-size: 0.84em; }
+pre.mermaid { display: block; text-align: center; overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px 12px; margin: 0 0 20px; font-family: var(--font-text); font-size: 13px; color: var(--fg); white-space: pre; }
+pre.mermaid.mermaid-raw { text-align: left; font-family: var(--font-mono); font-size: 12.5px; background: var(--code-bg); color: var(--fg); }
+pre.mermaid.mermaid-raw::before { content: "Diagram source (the diagram did not render in this viewer)"; display: block; font-family: var(--font-text); font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+a.src { font-family: var(--font-mono); font-size: 12px; word-break: break-all; }
+p.sources { font-size: 13px; color: var(--muted); border-left: 3px solid var(--line); padding: 2px 0 2px 12px; margin: 0 0 22px; }
+p.sources strong { color: var(--muted); font-weight: 600; margin-right: 4px; }
+details.relsrc { margin: 0 0 22px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); }
+details.relsrc summary { cursor: pointer; padding: 9px 14px; font-size: 13.5px; font-weight: 600; color: var(--muted); list-style-position: inside; }
+details.relsrc p { margin: 0; padding: 0 14px 6px; font-size: 13px; color: var(--muted); }
+details.relsrc ul { margin: 0; padding: 0 14px 12px 34px; font-size: 13px; }
+details.relsrc li { margin: 2px 0; }
+.pager { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 56px; padding-top: 22px; border-top: 1px solid var(--line); }
+.pager a { display: block; border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 12px 16px; color: var(--fg); min-width: 0; }
+.pager a:hover { border-color: var(--accent); text-decoration: none; }
+.pager a span { display: block; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.pager a b { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.pager .next { text-align: right; grid-column: 2; }
+.pager .prev { grid-column: 1; }
+.foot { max-width: 1560px; margin-inline: auto; padding: 22px max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px)); color: var(--muted); font-size: 12.5px; border-top: 1px solid var(--line); }
+.foot code { font-family: var(--font-mono); font-size: 12px; }
+
+/* syntax tokens (Pygments class names) */
+.hl .k, .hl .kd, .hl .kn, .hl .kr, .hl .kc, .hl .kp, .hl .ow { color: var(--syn-kw); }
+.hl .kt, .hl .nc, .hl .nn, .hl .no { color: var(--syn-type); }
+.hl .nf, .hl .fm, .hl .nb { color: var(--syn-fn); }
+.hl .s, .hl .s1, .hl .s2, .hl .sc, .hl .sa, .hl .sb, .hl .se, .hl .si { color: var(--syn-str); }
+.hl .c, .hl .c1, .hl .cm, .hl .cp, .hl .cs, .hl .ch, .hl .cpf { color: var(--syn-com); font-style: italic; }
+.hl .m, .hl .mi, .hl .mf, .hl .mh, .hl .mb, .hl .il { color: var(--syn-num); }
+.hl .nl, .hl .nv, .hl .vg, .hl .vi { color: var(--syn-fn); }
+
+@media (max-width: 1239px) {
+  .main { grid-template-columns: minmax(0, 1fr); }
+  .toc { display: none; }
+}
+@media (max-width: 899px) {
+  .shell { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .menu-btn { display: inline-flex; align-items: center; justify-content: center; }
+  .side { position: fixed; z-index: 25; top: calc(var(--header-h) + env(safe-area-inset-top, 0px)); left: 0; bottom: 0; width: min(340px, 88vw); max-height: none; background: var(--surface);
+    padding: 16px 12px 40px max(16px, env(safe-area-inset-left, 0px)); border-right: 1px solid var(--line); transform: translateX(-102%); transition: transform 0.18s ease; }
+  body.nav-open .side { transform: none; }
+  body.nav-open::after { content: ""; position: fixed; inset: 0; z-index: 24; background: rgba(8, 12, 18, 0.45); }
+  .page h1 { font-size: 26px; }
+  .doc { padding-top: 20px; }
+  .pager { grid-template-columns: 1fr; }
+  .pager .next, .pager .prev { grid-column: 1; text-align: left; }
+  .repo { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .side { transition: none; } }
+</style>
+
+<header class="top">
+  <button class="menu-btn" id="menu-btn" type="button" aria-label="Open page list" aria-expanded="false">&#9776;</button>
+  <a class="brand" href="#overview">Computer Architecture Wiki</a>
+  <span class="repo" title="Pinned to this commit of llvm/llvm-project">llvm/llvm-project &middot; a217175</span>
+  <span class="spacer"></span>
+</header>
+
+<div class="shell">
+  <aside class="side" id="side" aria-label="Pages">
+    <h2>Pages</h2>
+    <input class="filter" id="filter" type="search" placeholder="Filter pages" aria-label="Filter pages" autocomplete="off">
+    <ul class="tree" id="tree"></ul>
+  </aside>
+  <div class="main">
+    <main class="doc" id="doc">
+<section class="page" id="page-overview" data-id="overview" data-num="1" hidden><h1>Computer Architecture Overview</h1>
+<details class="relsrc"><summary>Relevant source files</summary><p>The following references were used as context for generating this wiki page:</p><ul><li><a href="https://en.wikipedia.org/wiki/Computer_architecture" target="_blank" rel="noopener">Wikipedia: Computer architecture</a></li><li><a href="https://en.wikipedia.org/wiki/Von_Neumann_architecture" target="_blank" rel="noopener">Wikipedia: Von Neumann architecture</a></li><li><a href="https://en.wikipedia.org/wiki/Memory_hierarchy" target="_blank" rel="noopener">Wikipedia: Memory hierarchy</a></li><li>Book: Patterson and Hennessy, <em>Computer Organization and Design</em> (Arm edition)</li><li>Book: Hennessy and Patterson, <em>Computer Architecture: A Quantitative Approach</em></li></ul></details>
+<p>A computer processor does one simple thing over and over: fetch an instruction from memory, work out what it means, do it, and move on to the next one. Everything in this wiki is about doing that faster. Some techniques do more than one step at once (pipelining), some guess what comes next (branch prediction), some run independent instructions side by side (ILP), some keep data close (caches), and some use many processors together (multicore, GPUs).</p>
+<p>&gt; <strong>How to read this wiki.</strong> No prior hardware knowledge is assumed. Each page starts with an everyday analogy, then gives the real idea, then a diagram. Diagrams and worked examples are illustrative: they show the idea, not the exact design of any particular chip. Facts about Arm come from Arm's public architecture documents, named on each page.</p>
+<h2>Purpose and Scope</h2>
+<p>This wiki explains the main ideas of computer organisation and architecture for complete beginners:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Page</th>
+<th>One-line summary</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>1</td><td><a href="#overview">Overview</a></td><td>This page: the big picture and a map of the wiki</td></tr>
+<tr><td>2</td><td><a href="#fundamentals">Fundamentals</a></td><td>CPU, memory, instructions, the fetch-execute cycle, performance</td></tr>
+<tr><td>3</td><td><a href="#pipelining">Pipelining</a></td><td>An assembly line for instructions, and what breaks it</td></tr>
+<tr><td>4</td><td><a href="#branches">Branches and Remedies</a></td><td>Why <code>if</code> statements slow the pipeline, and branch prediction</td></tr>
+<tr><td>5</td><td><a href="#ilp">Instruction-Level Parallelism</a></td><td>Superscalar, out-of-order execution, renaming, speculation</td></tr>
+<tr><td>6</td><td><a href="#memory-ordering">Memory and Ordering</a></td><td>Why other cores can see your writes in a surprising order</td></tr>
+<tr><td>7</td><td><a href="#caches-coherence">Caches and Coherence</a></td><td>Small fast memories, and keeping many copies in agreement</td></tr>
+<tr><td>8</td><td><a href="#multicore">Multicore</a></td><td>Many processors on one chip, Amdahl's law</td></tr>
+<tr><td>9</td><td><a href="#multithreading">Multithreading</a></td><td>One core running several threads to stay busy</td></tr>
+<tr><td>10</td><td><a href="#simd-gpu">SIMD and GPUs</a></td><td>One instruction on many data items, and why GPUs are fast</td></tr>
+<tr><td>11</td><td><a href="#glossary">Glossary</a></td><td>All the terms in one place</td></tr>
+</tbody>
+</table></div>
+<p>How a compiler uses these ideas, for example to schedule instructions around pipeline delays, is covered in the <a href="llvm-backend-guide.html#sch-overview">Instruction Scheduling wiki</a> and the <a href="llvm-ir.html#overview">LLVM IR wiki</a>.</p>
+<h2>Organisation versus Architecture</h2>
+<p>The two words in the title mean different things:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Term</th>
+<th>Question it answers</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><strong>Architecture</strong> (instruction set architecture, ISA)</td><td>What can a program ask the processor to do?</td><td>"There is an <code>ADD</code> instruction that adds two 64-bit registers" (Arm A64)</td></tr>
+<tr><td><strong>Organisation</strong> (microarchitecture)</td><td>How does the hardware actually do it?</td><td>"This chip has 4 adders and runs <code>ADD</code> in 1 cycle, out of order"</td></tr>
+</tbody>
+</table></div>
+<p>Many different chips share one architecture. A small phone core and a large server core can both run the same Arm program, but they are built very differently inside.</p>
+<pre class="mermaid">flowchart TD
+    P["Your program&lt;br/&gt;(machine code)"] --&gt; ISA["Instruction set architecture&lt;br/&gt;the contract: Arm A64, x86-64, RISC-V"]
+    ISA --&gt; M1["Small core&lt;br/&gt;in-order, 1 instruction per cycle"]
+    ISA --&gt; M2["Big core&lt;br/&gt;out-of-order, 8 instructions per cycle"]
+    ISA --&gt; M3["Server core&lt;br/&gt;big caches, many cores"]
+</pre>
+<h2>The Big Picture</h2>
+<pre class="mermaid">flowchart LR
+    subgraph CPU["Processor chip"]
+        direction TB
+        C1["Core 0&lt;br/&gt;pipeline + registers"] --- L1a["L1 cache"]
+        C2["Core 1&lt;br/&gt;pipeline + registers"] --- L1b["L1 cache"]
+        L1a --- L2["Shared L2 / L3 cache"]
+        L1b --- L2
+        G["GPU&lt;br/&gt;many simple cores"] --- L2
+    end
+    L2 --- RAM["Main memory (DRAM)"]
+    RAM --- D["Storage (SSD)"]
+</pre>
+<p>Read the picture from the inside out:</p>
+<ol>
+<li>A <strong>core</strong> runs instructions. Inside it is a <strong>pipeline</strong> (<a href="#pipelining">Pipelining</a>) that overlaps instructions, and <strong>registers</strong>, a few dozen very fast storage slots.</li>
+<li>Each core has a small, fast <strong>cache</strong> that keeps recently used data close (<a href="#caches-coherence">Caches and Coherence</a>).</li>
+<li>Several cores share bigger, slower caches and finally <strong>main memory</strong> (<a href="#multicore">Multicore</a>).</li>
+<li>A <strong>GPU</strong> has many simple cores that all do the same thing to different data (<a href="#simd-gpu">SIMD and GPUs</a>).</li>
+</ol>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Computer_architecture" target="_blank" rel="noopener">Wikipedia: Computer architecture</a>, <a href="https://en.wikipedia.org/wiki/Memory_hierarchy" target="_blank" rel="noopener">Wikipedia: Memory hierarchy</a></p>
+<h2>Why Speed Is Hard: Three Walls</h2>
+<p>For decades chips got faster mainly by raising the clock speed. That stopped around 2005, and the reasons explain why the rest of this wiki exists:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Wall</th>
+<th>Problem</th>
+<th>Answer the industry chose</th>
+<th>Page</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><strong>Memory wall</strong></td><td>Memory got faster far more slowly than processors. A trip to main memory costs hundreds of cycles</td><td>Caches, prefetching</td><td><a href="#caches-coherence">Caches and Coherence</a></td></tr>
+<tr><td><strong>ILP wall</strong></td><td>There is only so much independent work in one stream of instructions</td><td>Out-of-order execution, but with limits</td><td><a href="#ilp">ILP</a></td></tr>
+<tr><td><strong>Power wall</strong></td><td>A faster clock burns much more power and heat</td><td>More cores, SIMD units, GPUs, instead of a faster clock</td><td><a href="#multicore">Multicore</a>, <a href="#simd-gpu">SIMD and GPUs</a></td></tr>
+</tbody>
+</table></div>
+<pre class="mermaid">flowchart TD
+    A["Goal: run programs faster"] --&gt; B["Do each step faster&lt;br/&gt;higher clock"]
+    A --&gt; C["Do steps at the same time&lt;br/&gt;parallelism"]
+    A --&gt; D["Wait less for data&lt;br/&gt;caches"]
+    B --&gt; B1["Limited by power and heat"]
+    C --&gt; C1["Within one instruction stream&lt;br/&gt;pipelining, ILP"]
+    C --&gt; C2["Across many threads&lt;br/&gt;multicore, multithreading"]
+    C --&gt; C3["Across many data items&lt;br/&gt;SIMD, GPU"]
+</pre>
+<h2>Key Points</h2>
+<ul>
+<li>Architecture is the contract a program sees; organisation is how a chip implements it.</li>
+<li>A core repeatedly fetches, decodes and executes instructions; most tricks overlap or skip waiting in that loop.</li>
+<li>Clock speed stopped rising quickly, so modern speed comes from parallelism and caches.</li>
+</ul><nav class="pager" aria-label="Page navigation"><span></span><a class="next" href="#fundamentals"><span>Next</span><b>2 Fundamentals: CPU, Memory and Instructions</b></a></nav></section>
+<section class="page" id="page-fundamentals" data-id="fundamentals" data-num="2" hidden><h1>Fundamentals: CPU, Memory and Instructions</h1>
+<details class="relsrc"><summary>Relevant source files</summary><p>The following references were used as context for generating this wiki page:</p><ul><li><a href="https://en.wikipedia.org/wiki/Von_Neumann_architecture" target="_blank" rel="noopener">Wikipedia: Von Neumann architecture</a></li><li><a href="https://en.wikipedia.org/wiki/Instruction_set_architecture" target="_blank" rel="noopener">Wikipedia: Instruction set architecture</a></li><li><a href="https://en.wikipedia.org/wiki/Memory_hierarchy" target="_blank" rel="noopener">Wikipedia: Memory hierarchy</a></li><li>Arm: <em>Arm Architecture Reference Manual for A-profile architecture</em> (DDI 0487)</li><li>Book: Patterson and Hennessy, <em>Computer Organization and Design</em> (Arm edition), chapters 1-2</li></ul></details>
+<p>A computer is a machine that follows a list of very small instructions such as "add these two numbers" or "copy this number from memory". This page explains the parts of a computer, what an instruction looks like, the loop the processor runs forever, and how to measure how fast it is.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers the von Neumann model (processor, memory, input/output), registers, the ALU and control unit, the instruction set, the fetch-decode-execute cycle, RISC versus CISC, and the basic performance equation. Overlapping instructions is the subject of <a href="#pipelining">Pipelining</a>.</p>
+<h2>The Kitchen Analogy</h2>
+<p>Think of a cook in a kitchen:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Kitchen</th>
+<th>Computer</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>The cook</td><td><strong>Processor (CPU)</strong></td><td>Does the work</td></tr>
+<tr><td>The recipe book</td><td><strong>Program</strong> in memory</td><td>A numbered list of steps</td></tr>
+<tr><td>A bookmark</td><td><strong>Program counter (PC)</strong></td><td>Which step is next</td></tr>
+<tr><td>The cook's two hands</td><td><strong>Registers</strong></td><td>A few things held right now; instant to use</td></tr>
+<tr><td>The worktop</td><td><strong>Cache</strong></td><td>Small, close, fast</td></tr>
+<tr><td>The pantry</td><td><strong>Main memory (RAM)</strong></td><td>Large, but a walk away</td></tr>
+<tr><td>The supermarket</td><td><strong>Storage (SSD)</strong></td><td>Huge, very slow to reach</td></tr>
+</tbody>
+</table></div>
+<p>The cook reads a step, does it, moves the bookmark, and repeats. A processor does exactly that, billions of times per second.</p>
+<h2>The Von Neumann Model</h2>
+<p>Almost every computer follows the design described by John von Neumann in 1945: one memory holds both the program and its data, and the processor reads both from it over a shared path.</p>
+<pre class="mermaid">flowchart LR
+    subgraph CPU["Processor (CPU)"]
+        CU["Control unit&lt;br/&gt;decides what to do"]
+        ALU["ALU&lt;br/&gt;arithmetic and logic"]
+        REG["Registers&lt;br/&gt;X0..X30, SP, PC"]
+        CU --&gt; ALU
+        REG &lt;--&gt; ALU
+    end
+    MEM["Memory&lt;br/&gt;program + data"] &lt;--&gt;|"address, data"| CPU
+    IO["Input / output&lt;br/&gt;keyboard, screen, network"] &lt;--&gt; CPU
+</pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Job</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><strong>Registers</strong></td><td>Tiny, very fast storage inside the CPU. Arm A64 has 31 general-purpose 64-bit registers, <code>X0</code> to <code>X30</code></td></tr>
+<tr><td><strong>ALU</strong> (arithmetic logic unit)</td><td>Adds, subtracts, compares, does AND/OR/shift</td></tr>
+<tr><td><strong>Control unit</strong></td><td>Reads each instruction and tells the other parts what to do</td></tr>
+<tr><td><strong>Program counter (PC)</strong></td><td>Holds the memory address of the next instruction</td></tr>
+<tr><td><strong>Memory</strong></td><td>A long array of bytes, each with a numbered address</td></tr>
+</tbody>
+</table></div>
+<p>Because instructions and data share the path to memory, the processor often waits for memory. This is called the <strong>von Neumann bottleneck</strong>, and caches (<a href="#caches-coherence">Caches and Coherence</a>) exist mainly to ease it.</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Von_Neumann_architecture" target="_blank" rel="noopener">Wikipedia: Von Neumann architecture</a></p>
+<h2>What an Instruction Looks Like</h2>
+<p>An instruction is a number, usually 4 bytes on Arm, that encodes one small operation. Written in assembly language it is readable:</p>
+<pre><code class="language-text">// illustrative Arm A64 assembly for:  total = price * qty + tax
+LDR  X1, [X0]        // load price from memory address in X0 into X1
+LDR  X2, [X0, #8]    // load qty from the next 8 bytes
+MUL  X3, X1, X2      // X3 = X1 * X2
+LDR  X4, [X0, #16]   // load tax
+ADD  X5, X3, X4      // X5 = X3 + X4
+STR  X5, [X0, #24]   // store total back to memory
+</code></pre>
+<p>Instructions fall into a few groups:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Examples</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Arithmetic / logic</td><td><code>ADD</code>, <code>SUB</code>, <code>MUL</code>, <code>AND</code>, <code>LSL</code></td><td>Compute on registers</td></tr>
+<tr><td>Memory</td><td><code>LDR</code> (load), <code>STR</code> (store)</td><td>Move data between memory and registers</td></tr>
+<tr><td>Control flow</td><td><code>B</code> (branch), <code>B.EQ</code>, <code>CBZ</code>, <code>BL</code> (call), <code>RET</code></td><td>Change which instruction runs next</td></tr>
+<tr><td>Compare</td><td><code>CMP</code></td><td>Set condition flags used by conditional branches</td></tr>
+</tbody>
+</table></div>
+<p>Arm is a <strong>load/store</strong> architecture: arithmetic only works on registers, so data must be loaded first and stored afterwards. That is why the example above has more <code>LDR</code>s than calculations.</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Instruction_set_architecture" target="_blank" rel="noopener">Wikipedia: Instruction set architecture</a></p>
+<h2>The Fetch-Decode-Execute Cycle</h2>
+<p>The processor runs this loop forever:</p>
+<pre class="mermaid">flowchart TD
+    F["1. Fetch&lt;br/&gt;read instruction at PC from memory"] --&gt; D["2. Decode&lt;br/&gt;what operation? which registers?"]
+    D --&gt; E["3. Execute&lt;br/&gt;ALU does the work"]
+    E --&gt; M["4. Memory&lt;br/&gt;load or store if needed"]
+    M --&gt; W["5. Write back&lt;br/&gt;put result in a register"]
+    W --&gt; P["6. Update PC&lt;br/&gt;next instruction, or branch target"]
+    P --&gt; F
+</pre>
+<p>Following <code>ADD X5, X3, X4</code> through the loop:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Step</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Fetch</td><td>Read the 4 bytes at the address in PC</td></tr>
+<tr><td>Decode</td><td>It is an <code>ADD</code>; sources <code>X3</code> and <code>X4</code>; destination <code>X5</code></td></tr>
+<tr><td>Execute</td><td>ALU computes <code>X3 + X4</code></td></tr>
+<tr><td>Memory</td><td>Nothing to do: <code>ADD</code> does not touch memory</td></tr>
+<tr><td>Write back</td><td>Result goes into <code>X5</code></td></tr>
+<tr><td>Update PC</td><td>PC = PC + 4</td></tr>
+</tbody>
+</table></div>
+<p>A simple processor does all six steps for one instruction before starting the next. <a href="#pipelining">Pipelining</a> overlaps them.</p>
+<h2>RISC and CISC</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>RISC (reduced instruction set)</th>
+<th>CISC (complex instruction set)</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Examples</td><td>Arm, RISC-V</td><td>x86</td></tr>
+<tr><td>Instruction size</td><td>Fixed (Arm A64: 4 bytes)</td><td>Variable (x86: 1 to 15 bytes)</td></tr>
+<tr><td>Memory access</td><td>Only loads and stores</td><td>Many instructions can read memory directly</td></tr>
+<tr><td>Decoding</td><td>Simple</td><td>Complex</td></tr>
+<tr><td>Instructions per program</td><td>More</td><td>Fewer</td></tr>
+</tbody>
+</table></div>
+<p>In practice modern x86 chips translate their complex instructions into simple RISC-like internal operations ("micro-ops"), so inside, big RISC and CISC cores look much alike.</p>
+<h2>Measuring Performance</h2>
+<p>The time a program takes is:</p>
+<pre><code class="language-text">Execution time = Instruction count × CPI × Clock period
+</code></pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Term</th>
+<th>Meaning</th>
+<th>Decided by</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Instruction count</td><td>How many instructions run</td><td>Program, compiler, ISA</td></tr>
+<tr><td><strong>CPI</strong> (cycles per instruction)</td><td>Average clock cycles per instruction</td><td>Microarchitecture: pipeline, caches, prediction</td></tr>
+<tr><td>Clock period</td><td>Length of one cycle (1 / frequency)</td><td>Circuit design and power</td></tr>
+</tbody>
+</table></div>
+<p><strong>IPC</strong> (instructions per cycle) is 1 / CPI. Big modern cores aim for IPC above 1 by running several instructions per cycle (<a href="#ilp">ILP</a>).</p>
+<h3>Worked Example</h3>
+<p>A program runs 2 billion instructions on a 2 GHz processor (clock period 0.5 ns).</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Design</th>
+<th>CPI</th>
+<th>Time</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Simple, non-pipelined, 5 cycles per instruction</td><td>5</td><td>2×10⁹ × 5 × 0.5 ns = <strong>5.0 s</strong></td></tr>
+<tr><td>Pipelined, ideal</td><td>1</td><td>2×10⁹ × 1 × 0.5 ns = <strong>1.0 s</strong></td></tr>
+<tr><td>Pipelined with stalls (cache misses, branches)</td><td>1.5</td><td><strong>1.5 s</strong></td></tr>
+<tr><td>Superscalar, 2 per cycle</td><td>0.5</td><td><strong>0.5 s</strong></td></tr>
+</tbody>
+</table></div>
+<p>The rest of this wiki is mostly about lowering CPI.</p>
+<h2>The Memory Hierarchy</h2>
+<p>Fast memory is small and expensive; big memory is slow. So computers use layers:</p>
+<pre class="mermaid">flowchart TD
+    R["Registers&lt;br/&gt;~1 KB, under 1 ns"] --&gt; L1["L1 cache&lt;br/&gt;32-64 KB per core, ~1 ns"]
+    L1 --&gt; L2["L2 cache&lt;br/&gt;0.5-2 MB, ~3-5 ns"]
+    L2 --&gt; L3["L3 / system cache&lt;br/&gt;several MB shared, ~10-20 ns"]
+    L3 --&gt; RAM["Main memory (DRAM)&lt;br/&gt;GBs, ~80-100 ns"]
+    RAM --&gt; SSD["Storage (SSD)&lt;br/&gt;TBs, ~100 µs"]
+</pre>
+<p>Sizes and times are typical orders of magnitude, not figures for a particular chip. The trick that makes this work is <strong>locality</strong>: programs tend to reuse recent data (temporal locality) and use data next to recent data (spatial locality). See <a href="#caches-coherence">Caches and Coherence</a>.</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Memory_hierarchy" target="_blank" rel="noopener">Wikipedia: Memory hierarchy</a></p>
+<h2>Key Points</h2>
+<ul>
+<li>A CPU has registers, an ALU and a control unit; memory holds both program and data.</li>
+<li>The processor loops: fetch, decode, execute, memory, write back, update PC.</li>
+<li>Time = instructions × CPI × clock period; most architecture tricks reduce CPI.</li>
+</ul><nav class="pager" aria-label="Page navigation"><a class="prev" href="#overview"><span>Previous</span><b>1 Computer Architecture Overview</b></a><a class="next" href="#pipelining"><span>Next</span><b>3 Pipelining</b></a></nav></section>
+<section class="page" id="page-pipelining" data-id="pipelining" data-num="3" hidden><h1>Pipelining</h1>
+<details class="relsrc"><summary>Relevant source files</summary><p>The following references were used as context for generating this wiki page:</p><ul><li><a href="https://en.wikipedia.org/wiki/Instruction_pipelining" target="_blank" rel="noopener">Wikipedia: Instruction pipelining</a></li><li><a href="https://en.wikipedia.org/wiki/Hazard_%28computer_architecture%29" target="_blank" rel="noopener">Wikipedia: Hazard (computer architecture)</a></li><li>Book: Patterson and Hennessy, <em>Computer Organization and Design</em> (Arm edition), chapter 4</li></ul></details>
+<p>Pipelining is an assembly line for instructions. Instead of finishing one instruction completely before starting the next, the processor splits the work into stages and keeps every stage busy with a different instruction. Each instruction still takes the same time from start to finish, but a new one finishes every cycle.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers the laundry analogy, the classic five-stage pipeline, speedup, and the three kinds of hazard (structural, data, control) with their fixes: stalls, forwarding and reordering. Branches get their own page, <a href="#branches">Branches and Remedies</a>.</p>
+<h2>The Laundry Analogy</h2>
+<p>Doing four loads of laundry, each needing wash (30 min), dry (30 min), fold (30 min):</p>
+<p><strong>One at a time:</strong> wash, dry and fold load 1, then start load 2. Four loads take 4 × 90 = <strong>360 minutes</strong>.</p>
+<p><strong>Pipelined:</strong> as soon as load 1 moves to the dryer, load 2 goes in the washer.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Time (min)</th>
+<th>0-30</th>
+<th>30-60</th>
+<th>60-90</th>
+<th>90-120</th>
+<th>120-150</th>
+<th>150-180</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Washer</td><td>Load 1</td><td>Load 2</td><td>Load 3</td><td>Load 4</td><td></td><td></td></tr>
+<tr><td>Dryer</td><td></td><td>Load 1</td><td>Load 2</td><td>Load 3</td><td>Load 4</td><td></td></tr>
+<tr><td>Folding</td><td></td><td></td><td>Load 1</td><td>Load 2</td><td>Load 3</td><td>Load 4</td></tr>
+</tbody>
+</table></div>
+<p>Four loads take <strong>180 minutes</strong>. Each load still takes 90 minutes, but one finishes every 30 minutes once the line is full. That is the whole idea: pipelining improves <strong>throughput</strong> (jobs per hour), not <strong>latency</strong> (time for one job).</p>
+<h2>The Five-Stage Pipeline</h2>
+<p>The textbook pipeline uses the steps from <a href="#fundamentals">Fundamentals</a> as stages:</p>
+<pre class="mermaid">flowchart LR
+    IF["IF&lt;br/&gt;Instruction fetch"] --&gt; ID["ID&lt;br/&gt;Decode, read registers"]
+    ID --&gt; EX["EX&lt;br/&gt;Execute (ALU)"]
+    EX --&gt; MEM["MEM&lt;br/&gt;Memory access"]
+    MEM --&gt; WB["WB&lt;br/&gt;Write back"]
+</pre>
+<p>Between stages sit <strong>pipeline registers</strong> that hold each instruction's partial results, so each stage works on its own instruction independently.</p>
+<p>Five instructions flowing through (each column is one clock cycle):</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Instruction</th>
+<th>C1</th>
+<th>C2</th>
+<th>C3</th>
+<th>C4</th>
+<th>C5</th>
+<th>C6</th>
+<th>C7</th>
+<th>C8</th>
+<th>C9</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>I1</td><td>IF</td><td>ID</td><td>EX</td><td>MEM</td><td>WB</td><td></td><td></td><td></td><td></td></tr>
+<tr><td>I2</td><td></td><td>IF</td><td>ID</td><td>EX</td><td>MEM</td><td>WB</td><td></td><td></td><td></td></tr>
+<tr><td>I3</td><td></td><td></td><td>IF</td><td>ID</td><td>EX</td><td>MEM</td><td>WB</td><td></td><td></td></tr>
+<tr><td>I4</td><td></td><td></td><td></td><td>IF</td><td>ID</td><td>EX</td><td>MEM</td><td>WB</td><td></td></tr>
+<tr><td>I5</td><td></td><td></td><td></td><td></td><td>IF</td><td>ID</td><td>EX</td><td>MEM</td><td>WB</td></tr>
+</tbody>
+</table></div>
+<p>From cycle 5 onward one instruction finishes every cycle, so the ideal CPI is 1.</p>
+<h3>How Much Faster?</h3>
+<p>With <em>k</em> stages of equal length, the ideal speedup approaches <em>k</em>. For <em>n</em> instructions:</p>
+<pre><code class="language-text">Unpipelined time = n × k cycles
+Pipelined time   = k + (n − 1) cycles     (k to fill the pipe, then 1 per instruction)
+</code></pre>
+<p>For 1000 instructions and 5 stages: 5000 versus 1004 cycles, a speedup of about 4.98.</p>
+<p>In real chips the speedup is lower because stages are not equal (the slowest stage sets the clock), pipeline registers add delay, and <strong>hazards</strong> force the pipeline to wait.</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Instruction_pipelining" target="_blank" rel="noopener">Wikipedia: Instruction pipelining</a></p>
+<h2>Hazards: When the Assembly Line Breaks</h2>
+<p>A <strong>hazard</strong> is a situation where the next instruction cannot do its stage in the next cycle.</p>
+<pre class="mermaid">flowchart TD
+    H["Hazard"] --&gt; S["Structural&lt;br/&gt;two instructions need the same hardware"]
+    H --&gt; D["Data&lt;br/&gt;an instruction needs a result not yet produced"]
+    H --&gt; C["Control&lt;br/&gt;we don't know which instruction comes next"]
+    S --&gt; S1["Fix: duplicate hardware&lt;br/&gt;(separate instruction and data caches)"]
+    D --&gt; D1["Fix: forwarding, stalls, reordering"]
+    C --&gt; C1["Fix: branch prediction&lt;br/&gt;(see Branches page)"]
+</pre>
+<h3>Structural Hazards</h3>
+<p>If instruction fetch (IF) and a load (MEM) both need memory in the same cycle and there is only one memory port, one must wait. Real processors avoid this with separate L1 instruction and data caches.</p>
+<h3>Data Hazards</h3>
+<pre><code class="language-text">ADD X1, X2, X3     // writes X1 in WB (cycle 5)
+SUB X4, X1, X5     // wants X1 in ID   (cycle 3)  -- too early!
+</code></pre>
+<p><code>SUB</code> reads <code>X1</code> two cycles before <code>ADD</code> writes it. This is a <strong>read-after-write (RAW)</strong> dependence, the only kind that is a true dependence.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Pattern</th>
+<th>Is it real?</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>RAW (read after write)</td><td>I2 reads what I1 writes</td><td>Yes, a true dependence: I2 needs I1's value</td></tr>
+<tr><td>WAR (write after read)</td><td>I2 writes what I1 reads</td><td>Only a name clash; fixed by register renaming (<a href="#ilp">ILP</a>)</td></tr>
+<tr><td>WAW (write after write)</td><td>I2 writes what I1 writes</td><td>Only a name clash; fixed by renaming</td></tr>
+</tbody>
+</table></div>
+<p><strong>Fix 1: Stall.</strong> Insert empty cycles ("bubbles") until the value is ready.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>C1</th>
+<th>C2</th>
+<th>C3</th>
+<th>C4</th>
+<th>C5</th>
+<th>C6</th>
+<th>C7</th>
+<th>C8</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>ADD</td><td>IF</td><td>ID</td><td>EX</td><td>MEM</td><td>WB</td><td></td><td></td><td></td></tr>
+<tr><td>SUB</td><td></td><td>IF</td><td>stall</td><td>stall</td><td>ID</td><td>EX</td><td>MEM</td><td>WB</td></tr>
+</tbody>
+</table></div>
+<p>Two wasted cycles.</p>
+<p><strong>Fix 2: Forwarding (bypassing).</strong> The result of <code>ADD</code> exists at the end of its EX stage (cycle 3). Extra wires send it straight to the ALU input for <code>SUB</code>'s EX stage in cycle 4, without waiting for write-back.</p>
+<pre class="mermaid">flowchart LR
+    subgraph ADD["ADD X1, X2, X3"]
+        A1["IF"] --&gt; A2["ID"] --&gt; A3["EX&lt;br/&gt;X1 computed"] --&gt; A4["MEM"] --&gt; A5["WB"]
+    end
+    subgraph SUB["SUB X4, X1, X5"]
+        B1["IF"] --&gt; B2["ID"] --&gt; B3["EX&lt;br/&gt;uses X1"] --&gt; B4["MEM"] --&gt; B5["WB"]
+    end
+    A3 --&gt;|"forward"| B3
+</pre>
+<p>No stall at all.</p>
+<p><strong>The load-use case.</strong> A load only gets its data at the end of MEM, so forwarding cannot fully hide it:</p>
+<pre><code class="language-text">LDR X1, [X0]       // X1 available after MEM (cycle 4)
+ADD X2, X1, X3     // needs X1 at start of EX (cycle 4)  -&gt; 1-cycle stall
+</code></pre>
+<p><strong>Fix 3: Reorder.</strong> The compiler (or the hardware, see <a href="#ilp">ILP</a>) moves an independent instruction into the gap:</p>
+<pre><code class="language-text">// before: 1 stall              // after: no stall
+LDR X1, [X0]                    LDR X1, [X0]
+ADD X2, X1, X3                  LDR X4, [X0, #8]   // independent, fills the gap
+LDR X4, [X0, #8]                ADD X2, X1, X3
+</code></pre>
+<p>This is exactly what a compiler's instruction scheduler does, see the <a href="llvm-backend-guide.html#sch-overview">Instruction Scheduling wiki</a>.</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Hazard_%28computer_architecture%29" target="_blank" rel="noopener">Wikipedia: Hazard (computer architecture)</a></p>
+<h3>Control Hazards</h3>
+<p>After a branch the processor does not know which instruction to fetch next until the branch is resolved, several stages later. That is big enough to need its own page: <a href="#branches">Branches and Remedies</a>.</p>
+<h2>Deeper Pipelines</h2>
+<p>Splitting work into more, shorter stages allows a faster clock. Modern high-performance cores have well over 10 stages. The cost is that each hazard wastes more cycles: a branch resolved in stage 15 throws away up to 14 stages of work if it was guessed wrong.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Pipeline depth</th>
+<th>Clock</th>
+<th>Cost of a mistake</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Short (5 stages)</td><td>Slower</td><td>Small</td></tr>
+<tr><td>Deep (15-20 stages)</td><td>Faster</td><td>Large</td></tr>
+</tbody>
+</table></div>
+<h2>Key Points</h2>
+<ul>
+<li>Pipelining overlaps instruction stages; it improves throughput, not the latency of one instruction.</li>
+<li>Hazards are structural (shared hardware), data (RAW dependences) or control (branches).</li>
+<li>Forwarding removes most data stalls; a load followed immediately by its use still stalls unless reordered.</li>
+</ul><nav class="pager" aria-label="Page navigation"><a class="prev" href="#fundamentals"><span>Previous</span><b>2 Fundamentals: CPU, Memory and Instructions</b></a><a class="next" href="#branches"><span>Next</span><b>4 Branches and Remedies</b></a></nav></section>
+<section class="page" id="page-branches" data-id="branches" data-num="4" hidden><h1>Branches and Remedies</h1>
+<details class="relsrc"><summary>Relevant source files</summary><p>The following references were used as context for generating this wiki page:</p><ul><li><a href="https://en.wikipedia.org/wiki/Branch_predictor" target="_blank" rel="noopener">Wikipedia: Branch predictor</a></li><li><a href="https://en.wikipedia.org/wiki/Hazard_%28computer_architecture%29" target="_blank" rel="noopener">Wikipedia: Hazard (computer architecture)</a></li><li><a href="https://en.wikipedia.org/wiki/Speculative_execution" target="_blank" rel="noopener">Wikipedia: Speculative execution</a></li><li>Book: Hennessy and Patterson, <em>Computer Architecture: A Quantitative Approach</em>, chapter 3</li></ul></details>
+<p>A branch is the processor's version of a fork in the road: an <code>if</code>, a loop test or a function call. The pipeline needs to fetch the next instruction every cycle, but it only learns which way the branch goes several stages later. Waiting wastes cycles; guessing is faster but sometimes wrong. This page explains the problem and the remedies, from simple stalls to modern branch predictors.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers why branches cause control hazards, the cost of waiting, static prediction, dynamic prediction (1-bit, 2-bit counters, history-based predictors), the branch target buffer, the return stack, what happens on a misprediction, and branch-free code. The out-of-order machinery that lets a core run far ahead of a predicted branch is on <a href="#ilp">ILP</a>.</p>
+<h2>The Fork-in-the-Road Analogy</h2>
+<p>You are driving and reach a junction, but the sign telling you which way to go is 5 km past the junction. You can:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Processor equivalent</th>
+<th>Cost</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Stop and wait until someone tells you</td><td><strong>Stall</strong></td><td>Always lose time</td></tr>
+<tr><td>Guess a direction and keep driving; turn back if wrong</td><td><strong>Predict and speculate</strong></td><td>Free if right, expensive if wrong</td></tr>
+<tr><td>Remember which way you went last time here</td><td><strong>Dynamic prediction</strong></td><td>Usually right for repeated trips</td></tr>
+</tbody>
+</table></div>
+<h2>Why Branches Hurt the Pipeline</h2>
+<pre><code class="language-text">// illustrative:  if (x == 0) y = 1; else y = 2;
+    CMP  X0, #0
+    B.NE else          // which instruction comes next?
+    MOV  X1, #1
+    B    done
+else:
+    MOV  X1, #2
+done:
+</code></pre>
+<p>In the five-stage pipeline from <a href="#pipelining">Pipelining</a>, the branch is fetched in IF but its outcome is only known in EX. Meanwhile the fetch stage has to fetch <em>something</em> in the next two cycles.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Cycle</th>
+<th>C1</th>
+<th>C2</th>
+<th>C3</th>
+<th>C4</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>B.NE</code></td><td>IF</td><td>ID</td><td>EX (outcome known)</td><td>MEM</td></tr>
+<tr><td>next?</td><td></td><td>IF ?</td><td>ID ?</td><td></td></tr>
+<tr><td>next?</td><td></td><td></td><td>IF ?</td><td></td></tr>
+</tbody>
+</table></div>
+<pre class="mermaid">flowchart TD
+    F["Fetch a branch"] --&gt; Q{"Outcome known yet?"}
+    Q --&gt;|"No (most of the time)"| C{"What to do?"}
+    C --&gt; S["Stall: fetch nothing&lt;br/&gt;lose cycles on every branch"]
+    C --&gt; P["Predict: fetch the guessed path"]
+    P --&gt; R{"Guess right?"}
+    R --&gt;|"Yes"| OK["No time lost"]
+    R --&gt;|"No"| FL["Flush wrong instructions&lt;br/&gt;restart at correct path"]
+</pre>
+<p>About one instruction in five or six is a branch in typical code, so stalling on every branch would make the processor much slower. In a deep pipeline the outcome may be known 10-20 stages after fetch, which makes waiting far worse.</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Hazard_%28computer_architecture%29" target="_blank" rel="noopener">Wikipedia: Hazard (computer architecture)</a></p>
+<h2>Remedy 1: Resolve Branches Earlier</h2>
+<p>Extra hardware can compare registers in the ID stage instead of EX, so only one cycle is lost instead of two. This helps short pipelines but not deep ones.</p>
+<h2>Remedy 2: Static Prediction</h2>
+<p>The guess is fixed and does not learn:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Reasoning</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Always predict not taken</td><td>Simplest: just keep fetching the next instruction</td></tr>
+<tr><td>Backward taken, forward not taken (BTFN)</td><td>A branch jumping backwards is usually a loop, which repeats; forward branches often skip rare cases</td></tr>
+<tr><td>Compiler hints</td><td>The compiler places the likely path as the fall-through, using profile data or <code>__builtin_expect</code></td></tr>
+</tbody>
+</table></div>
+<h2>Remedy 3: Dynamic Prediction</h2>
+<p>The hardware remembers what each branch did before.</p>
+<h3>1-bit Predictor</h3>
+<p>Store one bit per branch: "taken last time" or "not taken last time". Predict the same again.</p>
+<p>Problem: a loop that runs 10 times then exits. Each time the loop is entered:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Visit</th>
+<th>Actual</th>
+<th>1-bit predicts</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Iterations 1-9</td><td>Taken (loop back)</td><td>Iter 1: Not taken (left over from last exit)</td><td>1 miss</td></tr>
+<tr><td>Iteration 10</td><td>Not taken (exit)</td><td>Taken</td><td>1 miss</td></tr>
+</tbody>
+</table></div>
+<p>Two misses per loop run: one at the exit, one when the loop starts again.</p>
+<h3>2-bit Saturating Counter</h3>
+<p>Use two bits, so one surprise is not enough to change the prediction:</p>
+<pre class="mermaid">stateDiagram-v2
+    [*] --&gt; StronglyTaken
+    StronglyTaken --&gt; WeaklyTaken: not taken
+    WeaklyTaken --&gt; StronglyTaken: taken
+    WeaklyTaken --&gt; WeaklyNotTaken: not taken
+    WeaklyNotTaken --&gt; WeaklyTaken: taken
+    WeaklyNotTaken --&gt; StronglyNotTaken: not taken
+    StronglyNotTaken --&gt; WeaklyNotTaken: taken
+    StronglyTaken --&gt; StronglyTaken: taken
+    StronglyNotTaken --&gt; StronglyNotTaken: not taken
+</pre>
+<p>Predict taken in the two "Taken" states. For the 10-iteration loop, the exit moves the counter from Strongly Taken to Weakly Taken, which still predicts taken, so the next run starts correctly. Only <strong>one</strong> miss per loop run.</p>
+<h3>Correlating and History-Based Predictors</h3>
+<p>Branches often depend on each other or follow patterns:</p>
+<pre><code class="language-c">if (a == 2) a = 0;     // branch 1
+if (b == 2) b = 0;     // branch 2
+if (a != b) ...        // branch 3 depends on what 1 and 2 did
+</code></pre>
+<p>A <strong>global history register</strong> records the outcomes of the last few branches (for example <code>1101</code>). The predictor uses the branch address <em>combined with</em> that history to pick a counter, so the same branch can get different predictions in different situations.</p>
+<pre class="mermaid">flowchart LR
+    PC["Branch address"] --&gt; X["Combine&lt;br/&gt;(e.g. XOR)"]
+    GH["Global history&lt;br/&gt;last N outcomes"] --&gt; X
+    X --&gt; T["Table of 2-bit counters"]
+    T --&gt; P["Prediction: taken / not taken"]
+</pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Predictor</th>
+<th>Idea</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Gshare</td><td>XOR branch address with global history to index one table</td></tr>
+<tr><td>Tournament</td><td>Two predictors plus a chooser that learns which one is better per branch</td></tr>
+<tr><td>TAGE</td><td>Several tables using different history lengths; the longest one that matches wins</td></tr>
+<tr><td>Perceptron</td><td>A tiny neural-network-like weighted sum of history bits</td></tr>
+</tbody>
+</table></div>
+<p>Modern high-end cores use TAGE-like or perceptron-like designs and are right well over 90% of the time on typical code. The exact designs are not published in detail.</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Branch_predictor" target="_blank" rel="noopener">Wikipedia: Branch predictor</a></p>
+<h2>Knowing <em>Where</em>: The Branch Target Buffer</h2>
+<p>Predicting "taken" is not enough; fetch also needs the <strong>target address</strong>, in the same cycle, before the instruction is even decoded.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Structure</th>
+<th>Answers</th>
+<th>Used for</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><strong>Branch target buffer (BTB)</strong></td><td>"Is the instruction at this address a branch, and where did it go last time?"</td><td>Direct and indirect branches</td></tr>
+<tr><td><strong>Return address stack (RAS)</strong></td><td>"Where will this <code>RET</code> return to?"</td><td>Push on <code>BL</code> (call), pop on <code>RET</code></td></tr>
+<tr><td>Indirect predictor</td><td>"Where will this jump through a register go?"</td><td>Virtual calls, <code>switch</code> jump tables</td></tr>
+</tbody>
+</table></div>
+<pre class="mermaid">flowchart LR
+    PC["PC"] --&gt; BTB["BTB lookup"]
+    PC --&gt; DIR["Direction predictor"]
+    BTB --&gt;|"target"| MUX{"taken?"}
+    DIR --&gt; MUX
+    MUX --&gt;|"yes"| T["Next PC = target"]
+    MUX --&gt;|"no"| N["Next PC = PC + 4"]
+</pre>
+<h2>When the Guess Is Wrong</h2>
+<p>Instructions fetched after a prediction are <strong>speculative</strong>: they may run, but their results are not made permanent until the branch is confirmed.</p>
+<pre class="mermaid">sequenceDiagram
+    participant F as Fetch
+    participant B as Branch unit
+    participant P as Pipeline
+    F-&gt;&gt;P: fetch predicted path (speculative)
+    P-&gt;&gt;B: branch reaches execute
+    B--&gt;&gt;B: compare actual vs predicted
+    alt correct
+        B-&gt;&gt;P: keep results
+    else mispredicted
+        B-&gt;&gt;P: flush all younger instructions
+        B-&gt;&gt;F: restart at correct address
+    end
+</pre>
+<p>The <strong>misprediction penalty</strong> is roughly the number of stages between fetch and branch resolution, often 10-20 cycles on a big core.</p>
+<p>Worked example: 20% of instructions are branches, 5% of those are mispredicted, penalty 15 cycles, base CPI 1.</p>
+<pre><code class="language-text">CPI = 1 + 0.20 × 0.05 × 15 = 1 + 0.15 = 1.15
+</code></pre>
+<p>With 10% misprediction instead the CPI is 1.30, so predictor accuracy matters a lot.</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Speculative_execution" target="_blank" rel="noopener">Wikipedia: Speculative execution</a></p>
+<h2>Remedy 4: Remove the Branch</h2>
+<p>If a branch is hard to predict (random data), the compiler can replace it with a <strong>conditional select</strong>, which has no control hazard at all. On Arm this is <code>CSEL</code>:</p>
+<pre><code class="language-text">// illustrative:  y = (x == 0) ? 1 : 2;
+MOV  X2, #1
+MOV  X3, #2
+CMP  X0, #0
+CSEL X1, X2, X3, EQ    // X1 = (flags say equal) ? X2 : X3
+</code></pre>
+<p>Both values are computed and one is picked. This is a win for unpredictable branches with cheap bodies, and a loss when the branch is predictable and one side is expensive. In compilers this is the <code>select</code> instruction, see <a href="llvm-ir.html#compare">LLVM IR: Compare and Select</a>.</p>
+<h2>Key Points</h2>
+<ul>
+<li>Branch outcomes are known late in the pipeline; stalling on every branch is too slow.</li>
+<li>Dynamic predictors (2-bit counters, history-based tables) guess right most of the time; BTB and return stack supply the target.</li>
+<li>A misprediction flushes all younger instructions; cost ≈ pipeline depth. Unpredictable branches can be replaced with conditional selects.</li>
+</ul><nav class="pager" aria-label="Page navigation"><a class="prev" href="#pipelining"><span>Previous</span><b>3 Pipelining</b></a><a class="next" href="#ilp"><span>Next</span><b>5 Instruction-Level Parallelism</b></a></nav></section>
+<section class="page" id="page-ilp" data-id="ilp" data-num="5" hidden><h1>Instruction-Level Parallelism</h1>
+<details class="relsrc"><summary>Relevant source files</summary><p>The following references were used as context for generating this wiki page:</p><ul><li><a href="https://en.wikipedia.org/wiki/Instruction-level_parallelism" target="_blank" rel="noopener">Wikipedia: Instruction-level parallelism</a></li><li><a href="https://en.wikipedia.org/wiki/Superscalar_processor" target="_blank" rel="noopener">Wikipedia: Superscalar processor</a></li><li><a href="https://en.wikipedia.org/wiki/Out-of-order_execution" target="_blank" rel="noopener">Wikipedia: Out-of-order execution</a></li><li><a href="https://en.wikipedia.org/wiki/Register_renaming" target="_blank" rel="noopener">Wikipedia: Register renaming</a></li><li><a href="https://en.wikipedia.org/wiki/Tomasulo%27s_algorithm" target="_blank" rel="noopener">Wikipedia: Tomasulo's algorithm</a></li><li><a href="https://en.wikipedia.org/wiki/Speculative_execution" target="_blank" rel="noopener">Wikipedia: Speculative execution</a></li><li>Book: Hennessy and Patterson, <em>Computer Architecture: A Quantitative Approach</em>, chapter 3</li></ul></details>
+<p>Instruction-level parallelism (ILP) means running several instructions from the <em>same</em> program at the same time. A pipeline overlaps instructions in different stages; ILP goes further, starting two, four or eight instructions in the same cycle and running them in whatever order their inputs become ready, while still making the program behave as if it ran one instruction at a time.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers dependences, superscalar issue, out-of-order execution, register renaming, the reorder buffer, speculation, and the limits of ILP, plus VLIW as the compiler-driven alternative. Running several <em>threads</em> at once is on <a href="#multithreading">Multithreading</a>.</p>
+<h2>The Restaurant Kitchen Analogy</h2>
+<p>A recipe says: 1. boil water (10 min), 2. chop onions (3 min), 3. cook pasta in the water (8 min), 4. fry the onions (5 min).</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>One cook, strict order</th>
+<th>Several cooks, out of order</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>10 + 3 + 8 + 5 = <strong>26 min</strong></td><td>Cook A boils water then cooks pasta (18 min). Cook B chops then fries onions (8 min) at the same time. Done in <strong>18 min</strong></td></tr>
+</tbody>
+</table></div>
+<p>Steps 3 depends on step 1 and step 4 depends on step 2, but the two chains are independent. Finding and using such independent chains is exactly what ILP hardware does. The finished dish is the same, as long as nobody serves it before every step is done.</p>
+<h2>Dependences Decide What Can Overlap</h2>
+<pre><code class="language-text">// illustrative
+I1: LDR X1, [X0]        // load a
+I2: ADD X2, X1, #1      // needs X1 from I1
+I3: LDR X3, [X0, #8]    // independent of I1, I2
+I4: MUL X4, X3, X3      // needs X3 from I3
+I5: ADD X5, X2, X4      // needs X2 and X4
+</code></pre>
+<pre class="mermaid">flowchart TD
+    I1["I1: LDR X1"] --&gt; I2["I2: ADD X2 = X1+1"]
+    I3["I3: LDR X3"] --&gt; I4["I4: MUL X4 = X3*X3"]
+    I2 --&gt; I5["I5: ADD X5 = X2+X4"]
+    I4 --&gt; I5
+</pre>
+<p>The graph has two independent chains. A machine that can start two instructions per cycle can run I1 and I3 together, then I2 and I4, then I5: three steps instead of five. The <strong>longest chain</strong> (the critical path) sets the minimum time, no matter how wide the machine.</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Instruction-level_parallelism" target="_blank" rel="noopener">Wikipedia: Instruction-level parallelism</a></p>
+<h2>Superscalar: More Than One per Cycle</h2>
+<p>A <strong>superscalar</strong> core fetches, decodes and issues several instructions per cycle and has several execution units.</p>
+<pre class="mermaid">flowchart LR
+    F["Fetch&lt;br/&gt;4 instr/cycle"] --&gt; D["Decode&lt;br/&gt;4 instr/cycle"]
+    D --&gt; ALU1["ALU 1"]
+    D --&gt; ALU2["ALU 2"]
+    D --&gt; MUL["Multiplier"]
+    D --&gt; LS["Load/store unit"]
+    D --&gt; BR["Branch unit"]
+</pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Width</th>
+<th>Ideal IPC</th>
+<th>Ideal CPI</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Scalar (1-wide)</td><td>1</td><td>1</td></tr>
+<tr><td>2-wide</td><td>2</td><td>0.5</td></tr>
+<tr><td>4-wide</td><td>4</td><td>0.25</td></tr>
+</tbody>
+</table></div>
+<p>In practice dependences, cache misses and branch mispredictions keep real IPC well below the width.</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Superscalar_processor" target="_blank" rel="noopener">Wikipedia: Superscalar processor</a></p>
+<h2>In-Order versus Out-of-Order</h2>
+<p>An <strong>in-order</strong> core issues instructions strictly in program order. If I2 waits for a slow load, everything behind it waits too, even independent work.</p>
+<p>An <strong>out-of-order (OoO)</strong> core lets instructions run as soon as their inputs are ready, then puts results back in program order at the end.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Cycle</th>
+<th>In-order (2-wide)</th>
+<th>Out-of-order (2-wide)</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>1</td><td>I1 (load starts)</td><td>I1, I3 (both loads start)</td></tr>
+<tr><td>2</td><td>I2 waits for X1...</td><td>waiting for loads</td></tr>
+<tr><td>3</td><td>...still waiting</td><td>I2, I4</td></tr>
+<tr><td>4</td><td>I2, I3</td><td>I5</td></tr>
+<tr><td>5</td><td>I4</td><td></td></tr>
+<tr><td>6</td><td>I5</td><td></td></tr>
+</tbody>
+</table></div>
+<p>(Illustrative timing, with a load taking 2 cycles.) The out-of-order core hides the load delay by doing other work meanwhile.</p>
+<h2>The Out-of-Order Engine</h2>
+<pre class="mermaid">flowchart LR
+    F["Fetch + branch prediction"] --&gt; D["Decode"]
+    D --&gt; R["Rename&lt;br/&gt;architectural to physical registers"]
+    R --&gt; ROB["Reorder buffer (ROB)&lt;br/&gt;remembers program order"]
+    R --&gt; IQ["Issue queue&lt;br/&gt;wait for operands"]
+    IQ --&gt;|"ready"| EX["Execution units&lt;br/&gt;ALUs, multiplier, load/store"]
+    EX --&gt;|"result"| IQ
+    EX --&gt; ROB
+    ROB --&gt; C["Commit / retire&lt;br/&gt;in program order"]
+</pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>Job</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Fetch / decode</td><td>Bring in instructions along the predicted path (<a href="#branches">Branches</a>)</td></tr>
+<tr><td><strong>Rename</strong></td><td>Give each result a fresh physical register, removing false dependences</td></tr>
+<tr><td><strong>Issue queue</strong> (reservation stations)</td><td>Hold instructions until their inputs are ready, then send them to a free unit</td></tr>
+<tr><td>Execute</td><td>Do the work, possibly out of order</td></tr>
+<tr><td><strong>Reorder buffer (ROB)</strong></td><td>Keep instructions in program order; mark each done when it finishes</td></tr>
+<tr><td><strong>Commit</strong> (retire)</td><td>Make results permanent strictly in program order, oldest first</td></tr>
+</tbody>
+</table></div>
+<p>The idea of waiting in reservation stations and broadcasting results comes from <strong>Tomasulo's algorithm</strong> (IBM, 1967).</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Out-of-order_execution" target="_blank" rel="noopener">Wikipedia: Out-of-order execution</a>, <a href="https://en.wikipedia.org/wiki/Tomasulo%27s_algorithm" target="_blank" rel="noopener">Wikipedia: Tomasulo's algorithm</a></p>
+<h2>Register Renaming</h2>
+<p>The program has only 31 general registers, so it reuses names a lot. That creates <em>false</em> dependences (<a href="#pipelining">Pipelining</a> called them WAR and WAW):</p>
+<pre><code class="language-text">// illustrative
+I1: LDR X1, [X0]       // X1 = a
+I2: ADD X2, X1, #1     // uses a
+I3: LDR X1, [X0, #8]   // X1 = b   (reuses the name X1!)
+I4: ADD X3, X1, #2     // uses b
+</code></pre>
+<p>I3 cannot write <code>X1</code> before I2 has read it (WAR), even though <code>a</code> and <code>b</code> are unrelated. The hardware has many more <strong>physical</strong> registers (often a couple of hundred) than architectural ones and gives every new result its own:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Instruction</th>
+<th>Written as</th>
+<th>After renaming</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>I1</td><td><code>X1 = load</code></td><td><code>P10 = load</code></td></tr>
+<tr><td>I2</td><td><code>X2 = X1 + 1</code></td><td><code>P11 = P10 + 1</code></td></tr>
+<tr><td>I3</td><td><code>X1 = load</code></td><td><code>P12 = load</code></td></tr>
+<tr><td>I4</td><td><code>X3 = X1 + 2</code></td><td><code>P13 = P12 + 2</code></td></tr>
+</tbody>
+</table></div>
+<p>Now I1→I2 and I3→I4 are two independent chains. A <strong>rename table</strong> maps each architectural register to its current physical register. (This is the hardware version of the SSA form used in compilers, see <a href="llvm-ir.html#ssa-phi">LLVM IR: SSA and Phi</a>.)</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Register_renaming" target="_blank" rel="noopener">Wikipedia: Register renaming</a></p>
+<h2>Speculation and the Reorder Buffer</h2>
+<p>The core fetches past predicted branches and runs those instructions before it knows the prediction was right. The ROB makes this safe:</p>
+<pre class="mermaid">flowchart TD
+    A["Instruction finishes executing"] --&gt; B["Marked done in ROB&lt;br/&gt;(result not yet permanent)"]
+    B --&gt; C{"Is it the oldest&lt;br/&gt;instruction in the ROB?"}
+    C --&gt;|"No"| W["Wait"]
+    W --&gt; C
+    C --&gt;|"Yes"| D{"Exception or&lt;br/&gt;mispredicted branch?"}
+    D --&gt;|"No"| E["Commit: update architectural state"]
+    D --&gt;|"Yes"| F["Flush it and everything younger&lt;br/&gt;restore rename table, refetch"]
+</pre>
+<p>Because commit is in order, an exception or misprediction can be handled as if the program ran one instruction at a time: this is called <strong>precise exceptions</strong>. Stores are held in a <strong>store buffer</strong> and only written to the cache at commit, so wrong-path stores never become visible.</p>
+<p>Speculation can still leave traces in the caches, which is the root of the Spectre family of security attacks.</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Speculative_execution" target="_blank" rel="noopener">Wikipedia: Speculative execution</a></p>
+<h2>VLIW: Letting the Compiler Do It</h2>
+<p>Instead of complex hardware finding parallel instructions at run time, a <strong>VLIW</strong> (very long instruction word) machine has the compiler pack independent operations into one wide instruction.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>Out-of-order superscalar</th>
+<th>VLIW</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Who finds parallelism</td><td>Hardware, at run time</td><td>Compiler, ahead of time</td></tr>
+<tr><td>Hardware complexity</td><td>High</td><td>Low</td></tr>
+<tr><td>Handles unpredictable delays (cache misses)</td><td>Well</td><td>Poorly: the whole bundle stalls</td></tr>
+<tr><td>Typical use</td><td>General-purpose CPUs (Arm Cortex-A/X, x86)</td><td>DSPs (for example Qualcomm Hexagon), some accelerators</td></tr>
+</tbody>
+</table></div>
+<h2>Limits of ILP</h2>
+<p>Even with perfect hardware, ILP is limited by:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Limit</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>True dependences</td><td>A chain of dependent instructions can't be shortened</td></tr>
+<tr><td>Branch mispredictions</td><td>Each one throws away the speculative work</td></tr>
+<tr><td>Cache misses</td><td>A load to main memory takes hundreds of cycles; the ROB fills up waiting</td></tr>
+<tr><td>Window size</td><td>The core can only look ahead as far as its ROB and queues hold (a few hundred instructions)</td></tr>
+<tr><td>Power and area</td><td>Width and window size grow cost faster than performance</td></tr>
+</tbody>
+</table></div>
+<p>This "ILP wall" is why designers turned to many threads and many data items: <a href="#multicore">Multicore</a>, <a href="#multithreading">Multithreading</a> and <a href="#simd-gpu">SIMD and GPUs</a>.</p>
+<h2>Key Points</h2>
+<ul>
+<li>ILP runs independent instructions from one program at the same time; dependences limit it.</li>
+<li>Out-of-order cores rename registers, wait in issue queues, execute when ready, and commit in order via the ROB.</li>
+<li>Speculation runs past predicted branches; in-order commit keeps the result correct and exceptions precise.</li>
+</ul><nav class="pager" aria-label="Page navigation"><a class="prev" href="#branches"><span>Previous</span><b>4 Branches and Remedies</b></a><a class="next" href="#memory-ordering"><span>Next</span><b>6 Memory and Ordering</b></a></nav></section>
+<section class="page" id="page-memory-ordering" data-id="memory-ordering" data-num="6" hidden><h1>Memory and Ordering</h1>
+<details class="relsrc"><summary>Relevant source files</summary><p>The following references were used as context for generating this wiki page:</p><ul><li><a href="https://en.wikipedia.org/wiki/Memory_ordering" target="_blank" rel="noopener">Wikipedia: Memory ordering</a></li><li><a href="https://en.wikipedia.org/wiki/Memory_barrier" target="_blank" rel="noopener">Wikipedia: Memory barrier</a></li><li>Arm: <em>Arm Architecture Reference Manual for A-profile architecture</em> (DDI 0487), section on the memory model</li><li>Arm: <em>Learn the architecture: Memory Systems, Ordering, and Barriers</em> (document 102336)</li></ul></details>
+<p>With one core, memory behaves the way you expect: a load always sees the most recent store to the same address. With several cores, a surprising thing happens: one core can see another core's stores in a <strong>different order</strong> from the order they were written. This page explains why, what the rules are on Arm and x86, and how barriers and acquire/release instructions restore the order you need.</p>
+<p>&gt; All code on this page is illustrative pseudo-assembly or C. It shows behaviour the architecture <em>allows</em>; whether a given chip shows it on a given run is a matter of timing.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers why hardware reorders memory operations (store buffers, out-of-order loads, caches), sequential consistency, the x86 (TSO) and Arm (weakly ordered) models, the message-passing example, barriers (<code>DMB</code>, <code>DSB</code>, <code>ISB</code>) and load-acquire / store-release. How caches keep each <em>single</em> address consistent is on <a href="#caches-coherence">Caches and Coherence</a>.</p>
+<h2>The Post Office Analogy</h2>
+<p>You post two letters to a friend: first "I've put the key under the mat", then "The key is ready". The post office does not promise to deliver letters in the order you posted them. Your friend might read "The key is ready", look under the mat, and find nothing yet.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Post office</th>
+<th>Processor</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Letters</td><td>Stores to memory</td></tr>
+<tr><td>Post office may reorder delivery</td><td>Hardware may make stores visible to other cores out of order</td></tr>
+<tr><td>"Deliver these in order" stamp</td><td>A <strong>barrier</strong> or <strong>release</strong> store</td></tr>
+<tr><td>Friend reads letters</td><td>Another core's loads</td></tr>
+</tbody>
+</table></div>
+<h2>Why Hardware Reorders</h2>
+<p>Reordering is a side effect of the speed tricks from earlier pages:</p>
+<pre class="mermaid">flowchart LR
+    subgraph Core0["Core 0"]
+        P0["Pipeline"] --&gt; SB0["Store buffer&lt;br/&gt;stores wait here"]
+    end
+    subgraph Core1["Core 1"]
+        P1["Pipeline"] --&gt; SB1["Store buffer"]
+    end
+    SB0 --&gt; C["Caches / memory&lt;br/&gt;(coherent)"]
+    SB1 --&gt; C
+    C --&gt; P0
+    C --&gt; P1
+</pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Cause</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><strong>Store buffer</strong></td><td>A core keeps running after a store; the store reaches the cache later. Its own later loads can complete first (store→load reordering)</td></tr>
+<tr><td><strong>Out-of-order execution</strong> (<a href="#ilp">ILP</a>)</td><td>Independent loads may run in any order</td></tr>
+<tr><td>Store buffer draining in any order (weak models)</td><td>Two stores to different addresses may become visible in either order</td></tr>
+<tr><td>Caches and interconnect</td><td>A store may reach some cores sooner than others</td></tr>
+</tbody>
+</table></div>
+<p>Within one core, the hardware always hides this: the core checks its own store buffer, so a single thread never notices. The surprises only appear <strong>between</strong> cores.</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Memory_ordering" target="_blank" rel="noopener">Wikipedia: Memory ordering</a></p>
+<h2>Sequential Consistency: The Intuitive Model</h2>
+<p><strong>Sequential consistency (SC)</strong> means the result is as if all cores' operations were interleaved into one sequence, with each core's operations kept in program order. It is easy to reason about but costly to implement, so no mainstream CPU guarantees it by default.</p>
+<h2>The Classic Example: Message Passing</h2>
+<pre><code class="language-text">// illustrative.  Initially data = 0, flag = 0.
+Core 0 (producer)            Core 1 (consumer)
+  STR #42 -&gt; [data]            loop: LDR X1 &lt;- [flag]
+  STR #1  -&gt; [flag]                  CBZ X1, loop
+                               LDR X2 &lt;- [data]
+</code></pre>
+<p>Can Core 1 read <code>flag = 1</code> but <code>data = 0</code>?</p>
+<pre class="mermaid">sequenceDiagram
+    participant C0 as Core 0
+    participant M as Memory system
+    participant C1 as Core 1
+    C0-&gt;&gt;M: store data = 42 (still in store buffer)
+    C0-&gt;&gt;M: store flag = 1 (becomes visible first)
+    C1-&gt;&gt;M: load flag
+    M--&gt;&gt;C1: 1
+    C1-&gt;&gt;M: load data
+    M--&gt;&gt;C1: 0  (old value!)
+    Note over C0,M: data = 42 becomes visible later
+</pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Memory model</th>
+<th>Can Core 1 see <code>flag=1, data=0</code>?</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Sequential consistency</td><td>No</td></tr>
+<tr><td>x86 (TSO)</td><td>No: stores become visible in order, and loads are not reordered with other loads</td></tr>
+<tr><td>Arm (weakly ordered)</td><td><strong>Yes</strong>, unless the program adds ordering</td></tr>
+</tbody>
+</table></div>
+<h2>The Two Models You Will Meet</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Reordering allowed?</th>
+<th>SC</th>
+<th>x86-64 (TSO)</th>
+<th>Arm A64</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Store then load (different address)</td><td>No</td><td><strong>Yes</strong> (store buffer)</td><td>Yes</td></tr>
+<tr><td>Store then store</td><td>No</td><td>No</td><td><strong>Yes</strong></td></tr>
+<tr><td>Load then load</td><td>No</td><td>No</td><td><strong>Yes</strong></td></tr>
+<tr><td>Load then store</td><td>No</td><td>No</td><td><strong>Yes</strong></td></tr>
+<tr><td>Dependent operations (address depends on loaded value)</td><td>No</td><td>No</td><td>No</td></tr>
+</tbody>
+</table></div>
+<p><strong>TSO</strong> (total store order) on x86 only allows the store buffer effect. Arm is <strong>weakly ordered</strong>: the hardware may reorder independent accesses in many ways, which lets it be simpler and use less power, but the programmer (or compiler, or language runtime) must say where order matters. Arm does keep order when there is a <em>dependency</em>: if the address of a load comes from an earlier load's value, the two stay in order.</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Memory_ordering" target="_blank" rel="noopener">Wikipedia: Memory ordering</a></p>
+<h2>Tools for Restoring Order on Arm</h2>
+<h3>Barriers</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Instruction</th>
+<th>Name</th>
+<th>What it guarantees</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>DMB</code></td><td>Data memory barrier</td><td>Memory accesses before it are observed before memory accesses after it. Options such as <code>DMB ISH</code> (inner shareable, i.e. other cores), <code>DMB ISHST</code> (stores only), <code>DMB ISHLD</code> (loads before)</td></tr>
+<tr><td><code>DSB</code></td><td>Data synchronization barrier</td><td>Stronger: waits until earlier accesses have <em>completed</em>; used with cache and TLB maintenance</td></tr>
+<tr><td><code>ISB</code></td><td>Instruction synchronization barrier</td><td>Flushes the pipeline so later instructions are fetched again; used after changing system registers or code</td></tr>
+</tbody>
+</table></div>
+<p>Fixing message passing with barriers:</p>
+<pre><code class="language-text">// illustrative
+Core 0                         Core 1
+  STR #42 -&gt; [data]              loop: LDR X1 &lt;- [flag]
+  DMB ISHST   // stores in order       CBZ X1, loop
+  STR #1  -&gt; [flag]              DMB ISHLD   // loads in order
+                                 LDR X2 &lt;- [data]   // now always 42
+</code></pre>
+<h3>Acquire and Release</h3>
+<p>Barriers order <em>everything</em>, which is more than needed. Arm A64 has one-way ordering built into loads and stores:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Instruction</th>
+<th>Name</th>
+<th>Rule</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>STLR</code></td><td>Store-release</td><td>All earlier memory accesses are visible before this store</td></tr>
+<tr><td><code>LDAR</code></td><td>Load-acquire</td><td>All later memory accesses happen after this load</td></tr>
+<tr><td><code>LDAPR</code></td><td>Load-acquire (RCpc)</td><td>A slightly weaker acquire, matching C++ <code>memory_order_acquire</code> (Armv8.3)</td></tr>
+</tbody>
+</table></div>
+<pre class="mermaid">flowchart TD
+    subgraph P["Core 0"]
+        A1["STR data = 42"] --&gt; A2["STLR flag = 1&lt;br/&gt;(release: data goes first)"]
+    end
+    subgraph Q["Core 1"]
+        B1["LDAR flag&lt;br/&gt;(acquire: data read after)"] --&gt; B2["LDR data"]
+    end
+    A2 -.-&gt;|"synchronizes with"| B1
+</pre>
+<pre><code class="language-text">// illustrative
+Core 0                         Core 1
+  STR  #42 -&gt; [data]             loop: LDAR X1 &lt;- [flag]
+  STLR #1  -&gt; [flag]                   CBZ  X1, loop
+                                 LDR  X2 &lt;- [data]    // always 42
+</code></pre>
+<h3>What This Means in C and C++</h3>
+<p>Programmers normally don't write barriers. They use atomics, and the compiler picks instructions for the target:</p>
+<pre><code class="language-c">// illustrative C11
+atomic_int flag;  int data;
+// producer
+data = 42;
+atomic_store_explicit(&amp;flag, 1, memory_order_release);   // Arm: STLR
+// consumer
+while (atomic_load_explicit(&amp;flag, memory_order_acquire) == 0) {}  // Arm: LDAR or LDAPR
+int v = data;   // guaranteed 42
+</code></pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>C/C++ order</th>
+<th>Typical Arm A64 code</th>
+<th>Typical x86-64 code</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>relaxed</code> load / store</td><td><code>LDR</code> / <code>STR</code></td><td><code>MOV</code> / <code>MOV</code></td></tr>
+<tr><td><code>acquire</code> load</td><td><code>LDAR</code> or <code>LDAPR</code></td><td><code>MOV</code></td></tr>
+<tr><td><code>release</code> store</td><td><code>STLR</code></td><td><code>MOV</code></td></tr>
+<tr><td><code>seq_cst</code> store</td><td><code>STLR</code></td><td><code>XCHG</code> or <code>MOV</code> + <code>MFENCE</code></td></tr>
+</tbody>
+</table></div>
+<p>Note how x86 needs nothing extra for acquire and release: TSO already gives them. That is why code with a missing barrier may work on x86 and fail on Arm. In LLVM IR these orders appear on atomic loads and stores, see <a href="llvm-ir.html#memory">LLVM IR: Memory</a>.</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Memory_barrier" target="_blank" rel="noopener">Wikipedia: Memory barrier</a></p>
+<h2>Atomic Read-Modify-Write</h2>
+<p>Incrementing a shared counter needs the read and the write to happen as one indivisible step. Arm provides two styles:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Style</th>
+<th>Instructions</th>
+<th>How it works</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Exclusive pair (Armv8.0)</td><td><code>LDXR</code> / <code>STXR</code></td><td>Load and mark the address; the store only succeeds if nobody wrote it meanwhile; loop until success</td></tr>
+<tr><td>Large System Extensions (Armv8.1)</td><td><code>LDADD</code>, <code>SWP</code>, <code>CAS</code></td><td>One instruction does the whole operation, which scales better with many cores</td></tr>
+</tbody>
+</table></div>
+<pre class="mermaid">flowchart TD
+    A["LDXR: load counter, mark exclusive"] --&gt; B["ADD 1"]
+    B --&gt; C["STXR: try to store"]
+    C --&gt; D{"Succeeded?"}
+    D --&gt;|"No, another core wrote it"| A
+    D --&gt;|"Yes"| E["Done"]
+</pre>
+<h2>Key Points</h2>
+<ul>
+<li>Store buffers and out-of-order execution let other cores see memory operations in a different order.</li>
+<li>x86 (TSO) only reorders a store with a later load; Arm may reorder most independent accesses.</li>
+<li>Use acquire/release (<code>LDAR</code>, <code>STLR</code>), barriers (<code>DMB</code>) or language atomics wherever cross-core order matters.</li>
+</ul><nav class="pager" aria-label="Page navigation"><a class="prev" href="#ilp"><span>Previous</span><b>5 Instruction-Level Parallelism</b></a><a class="next" href="#caches-coherence"><span>Next</span><b>7 Caches and Coherence</b></a></nav></section>
+<section class="page" id="page-caches-coherence" data-id="caches-coherence" data-num="7" hidden><h1>Caches and Coherence</h1>
+<details class="relsrc"><summary>Relevant source files</summary><p>The following references were used as context for generating this wiki page:</p><ul><li><a href="https://en.wikipedia.org/wiki/CPU_cache" target="_blank" rel="noopener">Wikipedia: CPU cache</a></li><li><a href="https://en.wikipedia.org/wiki/Memory_hierarchy" target="_blank" rel="noopener">Wikipedia: Memory hierarchy</a></li><li><a href="https://en.wikipedia.org/wiki/Cache_coherence" target="_blank" rel="noopener">Wikipedia: Cache coherence</a></li><li><a href="https://en.wikipedia.org/wiki/MESI_protocol" target="_blank" rel="noopener">Wikipedia: MESI protocol</a></li><li><a href="https://en.wikipedia.org/wiki/False_sharing" target="_blank" rel="noopener">Wikipedia: False sharing</a></li><li>Arm: <em>Learn the architecture: Memory Systems, Ordering, and Barriers</em> (document 102336)</li><li>Book: Patterson and Hennessy, <em>Computer Organization and Design</em> (Arm edition), chapter 5</li></ul></details>
+<p>Main memory is about a hundred times slower than the processor. A <strong>cache</strong> is a small, fast memory next to the core that keeps copies of recently used data, so most loads never have to go all the way to main memory. With several cores, each with its own cache, a second problem appears: several copies of the same data must stay in agreement. That is <strong>cache coherence</strong>.</p>
+<p>&gt; Sizes, latencies and examples on this page are typical, illustrative values, not the figures of a particular chip.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers locality, cache lines, hits and misses, how an address finds its place in a cache (direct-mapped, set-associative), replacement, write policies, the three kinds of miss, average access time, coherence with the MESI protocol, snooping versus directories, and false sharing. The <em>ordering</em> of accesses to different addresses is on <a href="#memory-ordering">Memory and Ordering</a>.</p>
+<h2>The Desk and Library Analogy</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Library</th>
+<th>Computer</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Your desk (holds a few books)</td><td>L1 cache</td></tr>
+<tr><td>The shelf behind you</td><td>L2 cache</td></tr>
+<tr><td>The library down the hall</td><td>Main memory</td></tr>
+<tr><td>You fetch a whole book, not one page</td><td>The cache fetches a whole <strong>line</strong> (typically 64 bytes), not one byte</td></tr>
+<tr><td>You keep the books you are using on the desk</td><td><strong>Temporal locality</strong>: recently used data is likely to be used again</td></tr>
+<tr><td>The page you want next is in the same book</td><td><strong>Spatial locality</strong>: nearby data is likely to be used soon</td></tr>
+</tbody>
+</table></div>
+<h2>Hits, Misses and Lines</h2>
+<pre class="mermaid">flowchart TD
+    L["Core issues a load"] --&gt; C{"Is the line in L1?"}
+    C --&gt;|"Hit (most of the time)"| H["Return data in a few cycles"]
+    C --&gt;|"Miss"| L2{"In L2?"}
+    L2 --&gt;|"Hit"| H2["Copy line into L1, return data&lt;br/&gt;(~10-15 cycles)"]
+    L2 --&gt;|"Miss"| MEM["Fetch line from main memory&lt;br/&gt;(hundreds of cycles)"]
+    MEM --&gt; FILL["Fill L2 and L1, return data"]
+</pre>
+<p>Memory moves between levels in fixed-size blocks called <strong>cache lines</strong>. A load of one 4-byte integer brings in the whole 64-byte line around it, which is why walking an array in order is fast: the next 15 integers are already there.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Access pattern</th>
+<th>Locality</th>
+<th>Cache behaviour</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>for (i...) sum += a[i];</code></td><td>Spatial and temporal</td><td>Excellent: 1 miss per 16 ints</td></tr>
+<tr><td>Walking a linked list scattered in memory</td><td>Poor spatial</td><td>Often a miss per node</td></tr>
+<tr><td><code>a[i][j]</code> with <code>j</code> in the outer loop (column order in C)</td><td>Poor spatial</td><td>A miss on almost every access</td></tr>
+</tbody>
+</table></div>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/CPU_cache" target="_blank" rel="noopener">Wikipedia: CPU cache</a></p>
+<h2>Where Does a Line Go?</h2>
+<p>The cache splits each address into three fields:</p>
+<pre class="mermaid">flowchart LR
+    A["Address"] --&gt; T["Tag&lt;br/&gt;which line is it?"]
+    A --&gt; I["Index&lt;br/&gt;which set to look in"]
+    A --&gt; O["Offset&lt;br/&gt;which byte in the line"]
+</pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Organisation</th>
+<th>A line can go in</th>
+<th>Pros / cons</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><strong>Direct-mapped</strong></td><td>Exactly one place</td><td>Simple and fast; two hot addresses that map to the same place keep evicting each other</td></tr>
+<tr><td><strong>N-way set-associative</strong></td><td>Any of N places in one set</td><td>The common choice (L1 is often 4- to 8-way)</td></tr>
+<tr><td><strong>Fully associative</strong></td><td>Anywhere</td><td>No conflicts, but checking every tag is expensive; used for small structures such as TLBs</td></tr>
+</tbody>
+</table></div>
+<h3>Worked Example</h3>
+<p>A 32 KB, 4-way set-associative cache with 64-byte lines:</p>
+<pre><code class="language-text">Lines = 32 KB / 64 B      = 512 lines
+Sets  = 512 lines / 4 ways = 128 sets
+Offset bits = log2(64)  = 6      (bits 0-5)
+Index bits  = log2(128) = 7      (bits 6-12)
+Tag bits    = the rest           (bits 13 and up)
+</code></pre>
+<p>Address <code>0x0001_2345</code>: offset = <code>0x05</code>, index = (0x12345 &gt;&gt; 6) &amp; 0x7F = <code>0x0D</code> (set 13), tag = 0x12345 &gt;&gt; 13 = <code>0x9</code>. The cache looks in set 13, compares tag <code>0x9</code> with the tags of its 4 ways, and reports a hit if one matches and is valid.</p>
+<pre class="mermaid">flowchart TD
+    S["Set 13"] --&gt; W0["Way 0: tag 0x4, valid"]
+    S --&gt; W1["Way 1: tag 0x9, valid  ✔ hit"]
+    S --&gt; W2["Way 2: tag 0x1F, valid"]
+    S --&gt; W3["Way 3: empty"]
+</pre>
+<h3>Replacement</h3>
+<p>On a miss in a full set, one line must be evicted. <strong>LRU</strong> (least recently used) evicts the line untouched for longest; real caches use cheaper approximations such as pseudo-LRU or random.</p>
+<h2>Writes</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Policy</th>
+<th>On a store</th>
+<th>Trade-off</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><strong>Write-through</strong></td><td>Update the cache and the next level immediately</td><td>Simple; uses a lot of bandwidth</td></tr>
+<tr><td><strong>Write-back</strong></td><td>Update the cache only; mark the line <strong>dirty</strong>; write it out when evicted</td><td>Less traffic; the usual choice for L1/L2</td></tr>
+<tr><td>Write-allocate</td><td>On a store miss, bring the line in first</td><td>Pairs with write-back</td></tr>
+<tr><td>No-write-allocate</td><td>On a store miss, write straight to the next level</td><td>Pairs with write-through</td></tr>
+</tbody>
+</table></div>
+<h2>Why Misses Happen: The Three Cs</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Cause</th>
+<th>Remedy</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><strong>Compulsory</strong> (cold)</td><td>First ever access to a line</td><td>Bigger lines, <strong>prefetching</strong> (the hardware guesses the next lines and fetches them early)</td></tr>
+<tr><td><strong>Capacity</strong></td><td>The working set is bigger than the cache</td><td>Bigger cache, or restructure the loop (blocking/tiling)</td></tr>
+<tr><td><strong>Conflict</strong></td><td>Too many hot lines map to the same set</td><td>More associativity</td></tr>
+</tbody>
+</table></div>
+<p>With several cores there is a fourth kind, <strong>coherence misses</strong>, explained below.</p>
+<h2>Average Memory Access Time</h2>
+<pre><code class="language-text">AMAT = Hit time + Miss rate × Miss penalty
+</code></pre>
+<p>Worked example: L1 hit 4 cycles, L1 miss rate 5%, L2 hit 12 cycles, L2 miss rate (of L1 misses) 20%, memory 200 cycles.</p>
+<pre><code class="language-text">L2 miss penalty seen by L1 = 12 + 0.20 × 200 = 52 cycles
+AMAT = 4 + 0.05 × 52 = 6.6 cycles
+</code></pre>
+<p>Halving the L1 miss rate to 2.5% gives 4 + 0.025 × 52 = 5.3 cycles. Small changes in miss rate matter a lot.</p>
+<h2>Coherence: Many Copies of One Line</h2>
+<p>Each core has a private L1 (and often L2). If two cores read the same address, both caches hold a copy. If one core then writes, the other copy is stale.</p>
+<pre class="mermaid">sequenceDiagram
+    participant C0 as Core 0 cache
+    participant C1 as Core 1 cache
+    participant M as Memory
+    C0-&gt;&gt;M: read X
+    M--&gt;&gt;C0: X = 0
+    C1-&gt;&gt;M: read X
+    M--&gt;&gt;C1: X = 0
+    C0-&gt;&gt;C0: write X = 5 (in its cache only)
+    C1-&gt;&gt;C1: read X -&gt; 0 ?? stale!
+</pre>
+<p>A <strong>coherence protocol</strong> guarantees two things for every single address:</p>
+<ol>
+<li><strong>Write propagation</strong>: a write eventually becomes visible to all cores.</li>
+<li><strong>Write serialization</strong>: all cores see writes to the same address in the same order.</li>
+</ol>
+<p>The usual rule that delivers this is <strong>single writer, multiple readers</strong>: at any moment a line is either writable by one cache, or readable by many, never both.</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Cache_coherence" target="_blank" rel="noopener">Wikipedia: Cache coherence</a></p>
+<h2>The MESI Protocol</h2>
+<p>Each line in each cache is in one of four states:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>State</th>
+<th>Meaning</th>
+<th>Can read?</th>
+<th>Can write without asking?</th>
+<th>Same as memory?</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><strong>M</strong> Modified</td><td>Only copy, has been written</td><td>Yes</td><td>Yes</td><td>No (dirty)</td></tr>
+<tr><td><strong>E</strong> Exclusive</td><td>Only copy, not written</td><td>Yes</td><td>Yes (moves to M silently)</td><td>Yes</td></tr>
+<tr><td><strong>S</strong> Shared</td><td>Other caches may also have it</td><td>Yes</td><td>No: must invalidate others first</td><td>Yes</td></tr>
+<tr><td><strong>I</strong> Invalid</td><td>Not present / stale</td><td>No</td><td>No</td><td>n/a</td></tr>
+</tbody>
+</table></div>
+<pre class="mermaid">stateDiagram-v2
+    [*] --&gt; I
+    I --&gt; E: local read, no other copy
+    I --&gt; S: local read, others have it
+    I --&gt; M: local write (invalidate others)
+    E --&gt; M: local write (silent)
+    E --&gt; S: another core reads
+    S --&gt; M: local write (invalidate others)
+    M --&gt; S: another core reads (write back data)
+    M --&gt; I: another core writes
+    S --&gt; I: another core writes
+    E --&gt; I: another core writes
+</pre>
+<p>Replaying the stale-read example with MESI:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Core 0 line</th>
+<th>Core 1 line</th>
+<th>Message</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Core 0 reads X</td><td>E</td><td>I</td><td>read from memory</td></tr>
+<tr><td>Core 1 reads X</td><td>S</td><td>S</td><td>Core 0 sees the read and downgrades</td></tr>
+<tr><td>Core 0 writes X = 5</td><td>M</td><td>I</td><td><strong>invalidate</strong> sent; Core 1 drops its copy</td></tr>
+<tr><td>Core 1 reads X</td><td>S</td><td>S</td><td>Core 0 supplies 5 (and writes back)</td></tr>
+</tbody>
+</table></div>
+<p>Core 1 now reads 5. Its second read was a <strong>coherence miss</strong>. Real systems add states (MOESI adds <strong>O</strong>wned, so a dirty line can be shared without writing memory first; Arm's AMBA CHI interconnect uses a MOESI-style set of states).</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/MESI_protocol" target="_blank" rel="noopener">Wikipedia: MESI protocol</a></p>
+<h2>Snooping versus Directories</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>Snooping</th>
+<th>Directory</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>How caches find out</td><td>Every request is broadcast; every cache "snoops"</td><td>A directory records which caches hold each line; messages go only to them</td></tr>
+<tr><td>Scales to</td><td>A handful of cores</td><td>Many cores</td></tr>
+<tr><td>Used in</td><td>Small clusters</td><td>Large server chips, many-core systems</td></tr>
+</tbody>
+</table></div>
+<pre class="mermaid">flowchart LR
+    subgraph Snoop["Snooping"]
+        A0["Core 0"] --- BUS["Shared bus / broadcast"]
+        A1["Core 1"] --- BUS
+        A2["Core 2"] --- BUS
+    end
+    subgraph Dir["Directory"]
+        D["Directory&lt;br/&gt;line X: cores 1, 3"]
+        B0["Core 0"] --&gt;|"write X?"| D
+        D --&gt;|"invalidate"| B1["Core 1"]
+        D --&gt;|"invalidate"| B3["Core 3"]
+    end
+</pre>
+<h2>False Sharing</h2>
+<p>Coherence works on whole <strong>lines</strong>, not variables. Two cores updating <em>different</em> variables that happen to sit in the same 64-byte line keep stealing the line from each other:</p>
+<pre><code class="language-c">// illustrative
+struct { long count0; long count1; } c;   // both in one cache line
+// thread on core 0:  for (...) c.count0++;
+// thread on core 1:  for (...) c.count1++;
+</code></pre>
+<pre class="mermaid">sequenceDiagram
+    participant C0 as Core 0
+    participant C1 as Core 1
+    C0-&gt;&gt;C0: write count0 (line in M)
+    C1-&gt;&gt;C0: want line to write count1
+    C0--&gt;&gt;C1: line moves, Core 0 invalidated
+    C0-&gt;&gt;C1: want line back to write count0
+    C1--&gt;&gt;C0: line moves again...
+</pre>
+<p>The program is correct but can run many times slower. The fix is to put each hot variable on its own line, for example with <code>alignas(64)</code> padding.</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/False_sharing" target="_blank" rel="noopener">Wikipedia: False sharing</a></p>
+<h2>Key Points</h2>
+<ul>
+<li>Caches exploit locality and move data in 64-byte lines; an address splits into tag, index and offset.</li>
+<li>AMAT = hit time + miss rate × miss penalty; compulsory, capacity and conflict misses have different remedies.</li>
+<li>Coherence (e.g. MESI) keeps one writer or many readers per line; false sharing is coherence traffic between unrelated variables in one line.</li>
+</ul><nav class="pager" aria-label="Page navigation"><a class="prev" href="#memory-ordering"><span>Previous</span><b>6 Memory and Ordering</b></a><a class="next" href="#multicore"><span>Next</span><b>8 Multicore</b></a></nav></section>
+<section class="page" id="page-multicore" data-id="multicore" data-num="8" hidden><h1>Multicore</h1>
+<details class="relsrc"><summary>Relevant source files</summary><p>The following references were used as context for generating this wiki page:</p><ul><li><a href="https://en.wikipedia.org/wiki/Multi-core_processor" target="_blank" rel="noopener">Wikipedia: Multi-core processor</a></li><li><a href="https://en.wikipedia.org/wiki/Amdahl%27s_law" target="_blank" rel="noopener">Wikipedia: Amdahl's law</a></li><li><a href="https://en.wikipedia.org/wiki/Non-uniform_memory_access" target="_blank" rel="noopener">Wikipedia: Non-uniform memory access</a></li><li><a href="https://en.wikipedia.org/wiki/Flynn%27s_taxonomy" target="_blank" rel="noopener">Wikipedia: Flynn's taxonomy</a></li><li>Book: Hennessy and Patterson, <em>Computer Architecture: A Quantitative Approach</em>, chapter 5</li></ul></details>
+<p>A multicore processor puts several complete cores on one chip. Each core runs its own stream of instructions, so a program that splits its work into threads can finish sooner. Multicore became the main way to get more performance once clock speeds stopped rising (<a href="#overview">Overview</a>). This page explains how the cores are connected, how much speedup to expect, and what slows multicore programs down.</p>
+<p>&gt; Numbers and chip layouts on this page are illustrative.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers why chips went multicore, Flynn's classification, shared-memory organisation (private and shared caches, interconnect), heterogeneous big.LITTLE designs, Amdahl's and Gustafson's laws, NUMA, and the costs of synchronisation. Keeping the cores' caches consistent is on <a href="#caches-coherence">Caches and Coherence</a>; the order in which they see each other's writes is on <a href="#memory-ordering">Memory and Ordering</a>.</p>
+<h2>The Office Analogy</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Office</th>
+<th>Multicore chip</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>One worker, one desk</td><td>One core with its L1 cache</td></tr>
+<tr><td>Hiring more workers</td><td>Adding cores</td></tr>
+<tr><td>A shared filing cabinet</td><td>Shared L3 cache and main memory</td></tr>
+<tr><td>Workers must agree who edits which file</td><td>Coherence and locks</td></tr>
+<tr><td>A task only one person can do (signing the final report)</td><td>The <strong>serial part</strong> of a program</td></tr>
+<tr><td>More workers than the hallway can handle</td><td>Memory bandwidth limits</td></tr>
+</tbody>
+</table></div>
+<p>Ten workers can finish a big pile of independent forms ten times faster. They can't make one person's signature faster, and they slow down if they all queue at the same cabinet.</p>
+<h2>Why Multicore?</h2>
+<pre class="mermaid">flowchart TD
+    A["Need more performance"] --&gt; B{"Raise clock?"}
+    B --&gt;|"Power grows steeply with frequency and voltage"| X["Too hot"]
+    A --&gt; C{"Wider single core?"}
+    C --&gt;|"ILP wall: little extra gain"| Y["Diminishing returns"]
+    A --&gt; D["Put 2, 4, 8... cores on the chip&lt;br/&gt;each at a sensible clock"]
+    D --&gt; E["More total throughput&lt;br/&gt;if software uses threads"]
+</pre>
+<p>Two cores at moderate frequency usually give more total work per watt than one core pushed to a very high frequency, but only if the software runs in parallel.</p>
+<h2>Flynn's Taxonomy</h2>
+<p>Flynn's 1966 classification counts instruction streams and data streams:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>Single data</th>
+<th>Multiple data</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><strong>Single instruction</strong></td><td><strong>SISD</strong>: a classic single core</td><td><strong>SIMD</strong>: vector units, GPUs (<a href="#simd-gpu">SIMD and GPUs</a>)</td></tr>
+<tr><td><strong>Multiple instruction</strong></td><td>MISD: rare</td><td><strong>MIMD</strong>: multicore, clusters (this page)</td></tr>
+</tbody>
+</table></div>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Flynn%27s_taxonomy" target="_blank" rel="noopener">Wikipedia: Flynn's taxonomy</a></p>
+<h2>Organisation of a Multicore Chip</h2>
+<pre class="mermaid">flowchart TB
+    subgraph Chip["Multicore chip (illustrative)"]
+        direction TB
+        subgraph C0["Core 0"]
+            P0["Pipeline"] --- L10["L1 I + L1 D"]
+            L10 --- L20["Private L2"]
+        end
+        subgraph C1["Core 1"]
+            P1["Pipeline"] --- L11["L1 I + L1 D"]
+            L11 --- L21["Private L2"]
+        end
+        subgraph C2["Core 2"]
+            P2["Pipeline"] --- L12["L1 I + L1 D"]
+            L12 --- L22["Private L2"]
+        end
+        L20 --- IC["Interconnect&lt;br/&gt;(coherent: ring, mesh or crossbar)"]
+        L21 --- IC
+        L22 --- IC
+        IC --- L3["Shared L3 / system level cache"]
+    end
+    L3 --- MC["Memory controller"] --- DRAM["DRAM"]
+</pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Shared or private</th>
+<th>Role</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Pipeline, registers</td><td>Private</td><td>Runs one thread (or more, see <a href="#multithreading">Multithreading</a>)</td></tr>
+<tr><td>L1, often L2</td><td>Private</td><td>Fast, close data</td></tr>
+<tr><td>L3 / system level cache</td><td>Shared</td><td>Catches data used by several cores; reduces DRAM traffic</td></tr>
+<tr><td>Interconnect</td><td>Shared</td><td>Carries requests and coherence messages between caches</td></tr>
+<tr><td>Memory controller, DRAM</td><td>Shared</td><td>Total bandwidth is split among all cores</td></tr>
+</tbody>
+</table></div>
+<p>All cores see one shared address space: this is <strong>shared-memory multiprocessing</strong> (SMP). Threads communicate simply by reading and writing memory, and the hardware keeps caches coherent.</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Multi-core_processor" target="_blank" rel="noopener">Wikipedia: Multi-core processor</a></p>
+<h2>Heterogeneous Cores: big.LITTLE</h2>
+<p>Phones and laptops often mix core types on one chip. Arm calls this <strong>big.LITTLE</strong>, and later <strong>DynamIQ</strong>, which allows mixed core types in one cluster.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Core type</th>
+<th>Design</th>
+<th>Used for</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Big (performance)</td><td>Wide, out-of-order, large caches, high clock</td><td>Bursts: launching an app, a game frame</td></tr>
+<tr><td>Little (efficiency)</td><td>Narrow, often in-order, small</td><td>Background work, email sync, music</td></tr>
+</tbody>
+</table></div>
+<pre class="mermaid">flowchart LR
+    T["Thread becomes runnable"] --&gt; S{"Scheduler: how demanding?"}
+    S --&gt;|"Light / background"| L["Little core&lt;br/&gt;low power"]
+    S --&gt;|"Heavy / interactive"| B["Big core&lt;br/&gt;high performance"]
+    L --&gt;|"load grows"| B
+    B --&gt;|"load drops"| L
+</pre>
+<p>All cores implement the same architecture, so the operating system can move a thread between them at any time.</p>
+<h2>How Much Faster? Amdahl's Law</h2>
+<p>If a fraction <strong>p</strong> of a program can run in parallel on <strong>N</strong> cores and the rest (1 − p) is serial:</p>
+<pre><code class="language-text">Speedup(N) = 1 / ((1 − p) + p / N)
+</code></pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Parallel fraction p</th>
+<th>2 cores</th>
+<th>4 cores</th>
+<th>8 cores</th>
+<th>64 cores</th>
+<th>Limit (∞ cores)</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>50%</td><td>1.33</td><td>1.60</td><td>1.78</td><td>1.97</td><td>2</td></tr>
+<tr><td>90%</td><td>1.82</td><td>3.08</td><td>4.71</td><td>8.77</td><td>10</td></tr>
+<tr><td>95%</td><td>1.90</td><td>3.48</td><td>5.93</td><td>15.4</td><td>20</td></tr>
+<tr><td>99%</td><td>1.98</td><td>3.88</td><td>7.48</td><td>39.3</td><td>100</td></tr>
+</tbody>
+</table></div>
+<p>The serial part sets a hard ceiling: with 10% serial work, no number of cores can give more than 10×.</p>
+<pre class="mermaid">flowchart LR
+    subgraph One["1 core: 100 units"]
+        S1["serial 10"] --&gt; P1["parallel 90"]
+    end
+    subgraph Four["4 cores: 32.5 units (3.08x)"]
+        S2["serial 10"] --&gt; P2["parallel 90 / 4 = 22.5"]
+    end
+</pre>
+<p><strong>Gustafson's law</strong> gives the more hopeful view: with more cores people usually solve <em>bigger</em> problems, and the parallel part grows while the serial part stays the same, so scaled speedup ≈ (1 − p) + p × N.</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Amdahl%27s_law" target="_blank" rel="noopener">Wikipedia: Amdahl's law</a></p>
+<h2>What Slows Multicore Programs Down</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Cost</th>
+<th>Cause</th>
+<th>See</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Serial sections</td><td>Code only one thread can run</td><td>Amdahl's law above</td></tr>
+<tr><td>Locks and contention</td><td>Threads waiting for each other</td><td>Below</td></tr>
+<tr><td>Coherence traffic</td><td>Shared data bouncing between caches; false sharing</td><td><a href="#caches-coherence">Caches and Coherence</a></td></tr>
+<tr><td>Memory bandwidth</td><td>All cores share the memory controllers</td><td></td></tr>
+<tr><td>Load imbalance</td><td>One thread gets more work and the others wait for it</td><td></td></tr>
+<tr><td>Barriers and atomics</td><td>Ordering instructions stall the pipeline</td><td><a href="#memory-ordering">Memory and Ordering</a></td></tr>
+</tbody>
+</table></div>
+<h3>Locks</h3>
+<p>A <strong>lock</strong> (mutex) lets only one thread at a time into a critical section. It is built on atomic read-modify-write instructions such as Arm <code>CAS</code> or <code>LDXR</code>/<code>STXR</code>.</p>
+<pre class="mermaid">sequenceDiagram
+    participant T0 as Thread 0
+    participant L as Lock
+    participant T1 as Thread 1
+    T0-&gt;&gt;L: acquire (atomic CAS 0 -&gt; 1)
+    L--&gt;&gt;T0: success
+    T1-&gt;&gt;L: acquire
+    L--&gt;&gt;T1: busy, wait / spin
+    T0-&gt;&gt;T0: critical section
+    T0-&gt;&gt;L: release (store-release 0)
+    T1-&gt;&gt;L: acquire again
+    L--&gt;&gt;T1: success
+</pre>
+<p>A heavily used lock turns parallel code back into serial code, which shows up as a lower effective <em>p</em> in Amdahl's law.</p>
+<h2>NUMA: When Memory Is Not Equally Far</h2>
+<p>Large servers have several chips (sockets), each with its own memory. A core reaches its own socket's memory faster than another socket's.</p>
+<pre class="mermaid">flowchart LR
+    subgraph S0["Socket 0"]
+        CA["Cores 0-31"] --- MA["Local memory A"]
+    end
+    subgraph S1["Socket 1"]
+        CB["Cores 32-63"] --- MB["Local memory B"]
+    end
+    CA &lt;--&gt;|"slower remote access"| MB
+    CB &lt;--&gt;|"slower remote access"| MA
+</pre>
+<p>This is <strong>non-uniform memory access (NUMA)</strong>. Operating systems try to place a thread's memory on the same socket as the thread ("first touch" allocation).</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Non-uniform_memory_access" target="_blank" rel="noopener">Wikipedia: Non-uniform memory access</a></p>
+<h2>Key Points</h2>
+<ul>
+<li>Multicore puts several full cores on a chip with private L1/L2, a shared L3 and a coherent interconnect.</li>
+<li>Amdahl's law: the serial fraction limits speedup, however many cores you add.</li>
+<li>Locks, coherence traffic, shared bandwidth and NUMA distance are the main costs; big.LITTLE trades performance for efficiency per thread.</li>
+</ul><nav class="pager" aria-label="Page navigation"><a class="prev" href="#caches-coherence"><span>Previous</span><b>7 Caches and Coherence</b></a><a class="next" href="#multithreading"><span>Next</span><b>9 Multithreading in Hardware</b></a></nav></section>
+<section class="page" id="page-multithreading" data-id="multithreading" data-num="9" hidden><h1>Multithreading in Hardware</h1>
+<details class="relsrc"><summary>Relevant source files</summary><p>The following references were used as context for generating this wiki page:</p><ul><li><a href="https://en.wikipedia.org/wiki/Multithreading_%28computer_architecture%29" target="_blank" rel="noopener">Wikipedia: Multithreading (computer architecture)</a></li><li><a href="https://en.wikipedia.org/wiki/Simultaneous_multithreading" target="_blank" rel="noopener">Wikipedia: Simultaneous multithreading</a></li><li>Book: Hennessy and Patterson, <em>Computer Architecture: A Quantitative Approach</em>, chapter 3</li></ul></details>
+<p>A single thread often leaves a core idle: it waits for a cache miss, recovers from a mispredicted branch, or simply has no independent instruction ready. <strong>Hardware multithreading</strong> lets one core hold the state of several threads at once and switch to another thread whenever the current one stalls, so the expensive execution units stay busy. To the operating system each hardware thread looks like a separate CPU.</p>
+<p>&gt; Timelines on this page are illustrative.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers what a hardware thread is, the difference between software and hardware threads, three styles of multithreading (coarse-grained, fine-grained, simultaneous), what is shared and duplicated, the benefits and costs, and how GPUs take the same idea much further. Multiple separate cores are on <a href="#multicore">Multicore</a>.</p>
+<h2>The Chef with Several Dishes Analogy</h2>
+<p>A chef is cooking one dish and puts it in the oven for 20 minutes. Rather than stand and wait, the chef starts chopping for a second dish, and comes back to the first when the timer rings.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Kitchen</th>
+<th>Core</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>The chef</td><td>The execution units of one core</td></tr>
+<tr><td>Each dish with its own recipe and progress</td><td>A hardware thread: its own registers and PC</td></tr>
+<tr><td>Waiting for the oven</td><td>Waiting for a cache miss</td></tr>
+<tr><td>Switching to another dish</td><td>Switching to another thread</td></tr>
+<tr><td>One stove shared by all dishes</td><td>Caches and execution units shared by all threads</td></tr>
+</tbody>
+</table></div>
+<p>The chef doesn't get faster at any single dish, but finishes more dishes per hour.</p>
+<h2>Software Threads and Hardware Threads</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>Software thread</th>
+<th>Hardware thread</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Created by</td><td>The program (<code>pthread_create</code>, <code>std::thread</code>)</td><td>Built into the core</td></tr>
+<tr><td>Switched by</td><td>The operating system, thousands of cycles</td><td>The hardware, 0 to a few cycles</td></tr>
+<tr><td>How many</td><td>As many as you like</td><td>Fixed: often 1, 2 or 4 per CPU core; many dozens per GPU core</td></tr>
+</tbody>
+</table></div>
+<p>The operating system schedules software threads onto hardware threads. A 4-core chip with 2 hardware threads per core shows 8 "logical CPUs".</p>
+<pre class="mermaid">flowchart TD
+    subgraph SW["Software threads (many)"]
+        T1["T1"]
+        T2["T2"]
+        T3["T3"]
+        T4["T4"]
+        T5["T5"]
+    end
+    OS["Operating system scheduler"]
+    T1 --&gt; OS
+    T2 --&gt; OS
+    T3 --&gt; OS
+    T4 --&gt; OS
+    T5 --&gt; OS
+    subgraph Core0["Core 0"]
+        H0["HW thread 0"]
+        H1["HW thread 1"]
+    end
+    subgraph Core1["Core 1"]
+        H2["HW thread 0"]
+        H3["HW thread 1"]
+    end
+    OS --&gt; H0
+    OS --&gt; H1
+    OS --&gt; H2
+    OS --&gt; H3
+</pre>
+<h2>What Is Duplicated and What Is Shared</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Duplicated per hardware thread</th>
+<th>Shared between threads on a core</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Program counter</td><td>Execution units (ALUs, load/store, FP/SIMD)</td></tr>
+<tr><td>Architectural registers (or their rename table)</td><td>Caches (L1, L2) and TLBs</td></tr>
+<tr><td>Some status / system registers</td><td>Branch predictor tables</td></tr>
+<tr><td></td><td>Issue queues, reorder buffer, physical registers (split or shared)</td></tr>
+</tbody>
+</table></div>
+<p>Duplicating a register file and a PC is cheap compared with a whole core, so a second hardware thread costs only a small amount of chip area.</p>
+<h2>Three Styles</h2>
+<p>Each diagram row is one cycle; each box is an issue slot of a 4-wide core. A, B, C, D are four threads.</p>
+<pre class="mermaid">flowchart LR
+    subgraph ST["Single thread"]
+        direction TB
+        s1["A A . ."]
+        s2[". . . .  (cache miss)"]
+        s3[". . . .  (cache miss)"]
+        s4["A . . ."]
+    end
+    subgraph CG["Coarse-grained"]
+        direction TB
+        c1["A A . ."]
+        c2["B B B .  (switched on miss)"]
+        c3["B B . ."]
+        c4["B . . ."]
+    end
+    subgraph FG["Fine-grained"]
+        direction TB
+        f1["A A . ."]
+        f2["B B B ."]
+        f3["C . . ."]
+        f4["D D . ."]
+    end
+    subgraph SMT["Simultaneous (SMT)"]
+        direction TB
+        m1["A A B C"]
+        m2["B B B D"]
+        m3["C D D A"]
+        m4["A B C D"]
+    end
+</pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Style</th>
+<th>When it switches</th>
+<th>Fills</th>
+<th>Example uses</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><strong>Coarse-grained</strong> (switch on event)</td><td>Only on a long stall such as a cache miss</td><td>Long stalls (vertical waste)</td><td>Some older and embedded designs</td></tr>
+<tr><td><strong>Fine-grained</strong> (interleaved)</td><td>Every cycle, round-robin between ready threads</td><td>Short and long stalls</td><td>Barrel processors, some DSPs, GPU warp schedulers</td></tr>
+<tr><td><strong>Simultaneous multithreading (SMT)</strong></td><td>No switching: instructions from several threads issue in the <em>same</em> cycle</td><td>Stalls <em>and</em> unused slots within a cycle (horizontal waste)</td><td>Intel Hyper-Threading, AMD Zen, some Arm Neoverse and Cortex cores, IBM POWER</td></tr>
+</tbody>
+</table></div>
+<p><strong>Vertical waste</strong> is a whole cycle with nothing issued; <strong>horizontal waste</strong> is a cycle where only some issue slots are used. Only SMT removes both.</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Multithreading_%28computer_architecture%29" target="_blank" rel="noopener">Wikipedia: Multithreading (computer architecture)</a>, <a href="https://en.wikipedia.org/wiki/Simultaneous_multithreading" target="_blank" rel="noopener">Wikipedia: Simultaneous multithreading</a></p>
+<h2>SMT Inside an Out-of-Order Core</h2>
+<p>SMT fits naturally into the out-of-order engine from <a href="#ilp">ILP</a>: renaming turns each thread's registers into physical registers, so instructions from different threads can sit in the same issue queue without confusion.</p>
+<pre class="mermaid">flowchart LR
+    FA["Fetch thread A"] --&gt; R["Rename&lt;br/&gt;(one table per thread)"]
+    FB["Fetch thread B"] --&gt; R
+    R --&gt; IQ["Shared issue queue"]
+    IQ --&gt; EX["Shared execution units"]
+    EX --&gt; ROBA["Commit thread A in order"]
+    EX --&gt; ROBB["Commit thread B in order"]
+</pre>
+<p>Each thread still commits its own instructions in its own program order; the threads simply share the machinery in between.</p>
+<h2>Benefits and Costs</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Benefit</th>
+<th>Cost</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Higher total throughput when threads stall a lot (memory-bound, branchy code)</td><td>Each thread runs somewhat slower than if it had the core alone</td></tr>
+<tr><td>Cheap: a fraction of a core's area</td><td>Threads compete for caches, predictor entries and queues</td></tr>
+<tr><td>Hides memory latency without software changes</td><td>Little gain for code that already uses the core fully (dense maths)</td></tr>
+<tr><td></td><td>Shared structures can leak information between threads (side channels), so some systems disable SMT for security</td></tr>
+</tbody>
+</table></div>
+<p>Typical gains for two threads per core range from nothing to a few tens of percent, depending on the workload. It is never 2×, because the two threads share one set of execution units.</p>
+<h2>The GPU Extreme</h2>
+<p>A GPU applies fine-grained multithreading at huge scale: each GPU core keeps dozens of thread groups (<strong>warps</strong> or <strong>wavefronts</strong>) resident at once and picks a ready one every cycle. When one group waits hundreds of cycles for memory, others run. This is how GPUs hide memory latency without large caches or out-of-order logic. See <a href="#simd-gpu">SIMD and GPUs</a>.</p>
+<pre class="mermaid">sequenceDiagram
+    participant S as Warp scheduler
+    participant W1 as Warp 1
+    participant W2 as Warp 2
+    participant W3 as Warp 3
+    S-&gt;&gt;W1: issue (load from memory)
+    Note over W1: waiting ~hundreds of cycles
+    S-&gt;&gt;W2: issue
+    S-&gt;&gt;W3: issue
+    S-&gt;&gt;W2: issue
+    S-&gt;&gt;W3: issue
+    Note over W1: data arrives
+    S-&gt;&gt;W1: issue (uses loaded data)
+</pre>
+<h2>Key Points</h2>
+<ul>
+<li>A hardware thread is a PC plus a register set; several share one core's execution units and caches.</li>
+<li>Coarse-grained switches on long stalls, fine-grained every cycle, SMT issues from several threads in the same cycle.</li>
+<li>Multithreading raises throughput, not single-thread speed; GPUs push the same idea to dozens of threads per core.</li>
+</ul><nav class="pager" aria-label="Page navigation"><a class="prev" href="#multicore"><span>Previous</span><b>8 Multicore</b></a><a class="next" href="#simd-gpu"><span>Next</span><b>10 SIMD and GPUs</b></a></nav></section>
+<section class="page" id="page-simd-gpu" data-id="simd-gpu" data-num="10" hidden><h1>SIMD and GPUs</h1>
+<details class="relsrc"><summary>Relevant source files</summary><p>The following references were used as context for generating this wiki page:</p><ul><li><a href="https://en.wikipedia.org/wiki/Single_instruction,_multiple_data" target="_blank" rel="noopener">Wikipedia: Single instruction, multiple data</a></li><li><a href="https://en.wikipedia.org/wiki/Single_instruction,_multiple_threads" target="_blank" rel="noopener">Wikipedia: Single instruction, multiple threads</a></li><li><a href="https://en.wikipedia.org/wiki/Graphics_processing_unit" target="_blank" rel="noopener">Wikipedia: Graphics processing unit</a></li><li><a href="https://en.wikipedia.org/wiki/Flynn%27s_taxonomy" target="_blank" rel="noopener">Wikipedia: Flynn's taxonomy</a></li><li>Arm: <em>Learn the architecture: Introducing Neon</em> (document 102474) and <em>Introduction to SVE</em> (document 102476)</li><li>Book: Hennessy and Patterson, <em>Computer Architecture: A Quantitative Approach</em>, chapter 4</li></ul></details>
+<p>Many programs do the same thing to lots of data: brighten every pixel, add two long arrays, multiply matrices for a neural network. <strong>SIMD</strong> (single instruction, multiple data) lets one instruction work on several data items at once. A <strong>GPU</strong> takes the idea much further, with thousands of simple lanes and many threads to hide memory delays. This page explains both, and when each is the right tool.</p>
+<p>&gt; Code, sizes and diagrams on this page are illustrative.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers SIMD registers and lanes, Arm Neon and SVE, vectorising a loop, what stops vectorisation, the GPU execution model (SIMT, warps, divergence, occupancy), CPU versus GPU design, and the advantages and limits of GPUs. Multithreading in general is on <a href="#multithreading">Multithreading</a>.</p>
+<h2>The Stamping Analogy</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>One stamp</th>
+<th>A stamp with 4 heads</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Stamp one envelope per press</td><td>Stamp four envelopes per press</td></tr>
+<tr><td>100 envelopes = 100 presses</td><td>100 envelopes = 25 presses</td></tr>
+</tbody>
+</table></div>
+<p>SIMD is the 4-headed stamp. It only helps when the envelopes are lined up and all need the same stamp.</p>
+<h2>SIMD on a CPU</h2>
+<p>A SIMD register holds several values side by side, called <strong>lanes</strong>. One instruction operates on every lane.</p>
+<pre class="mermaid">flowchart LR
+    subgraph A["V1 (4 x 32-bit)"]
+        a0["1"] --- a1["2"] --- a2["3"] --- a3["4"]
+    end
+    subgraph B["V2"]
+        b0["10"] --- b1["20"] --- b2["30"] --- b3["40"]
+    end
+    subgraph C["V0 = V1 + V2  (one ADD)"]
+        c0["11"] --- c1["22"] --- c2["33"] --- c3["44"]
+    end
+    A --&gt; C
+    B --&gt; C
+</pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Register width</th>
+<th>Lanes of 8-bit</th>
+<th>16-bit</th>
+<th>32-bit</th>
+<th>64-bit</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>128 bits (Arm Neon)</td><td>16</td><td>8</td><td>4</td><td>2</td></tr>
+</tbody>
+</table></div>
+<h3>Arm Neon and SVE</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>Neon (Advanced SIMD)</th>
+<th>SVE / SVE2 (Scalable Vector Extension)</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Register width</td><td>Fixed 128 bits (<code>V0</code>-<code>V31</code>)</td><td>Chosen by the chip: 128 to 2048 bits, a multiple of 128 (<code>Z0</code>-<code>Z31</code>)</td></tr>
+<tr><td>Same binary on wider hardware goes faster?</td><td>No</td><td>Yes: code is written "vector-length agnostic"</td></tr>
+<tr><td>Loop tail (leftover elements)</td><td>Separate scalar loop</td><td>Handled by <strong>predicate</strong> registers (<code>P0</code>-<code>P15</code>) that switch lanes off</td></tr>
+</tbody>
+</table></div>
+<pre><code class="language-text">// illustrative:  for (i = 0; i &lt; n; i++) c[i] = a[i] + b[i];   (float)
+
+// Neon, 4 floats per step (tail loop not shown)
+loop:
+  LD1  {V0.4S}, [X0], #16     // load 4 floats from a
+  LD1  {V1.4S}, [X1], #16     // load 4 floats from b
+  FADD V2.4S, V0.4S, V1.4S    // 4 adds at once
+  ST1  {V2.4S}, [X2], #16     // store 4 floats to c
+  SUBS X3, X3, #4
+  B.GT loop
+
+// SVE, any vector length, tail handled by predicate
+  MOV     X4, #0
+  WHILELT P0.S, X4, X3        // lanes active while i &lt; n
+loop:
+  LD1W    Z0.S, P0/Z, [X0, X4, LSL #2]
+  LD1W    Z1.S, P0/Z, [X1, X4, LSL #2]
+  FADD    Z2.S, Z0.S, Z1.S
+  ST1W    Z2.S, P0, [X2, X4, LSL #2]
+  INCW    X4                  // i += number of 32-bit lanes
+  WHILELT P0.S, X4, X3
+  B.FIRST loop
+</code></pre>
+<pre class="mermaid">flowchart LR
+    subgraph Pred["Last SVE step, n = 10, 8 lanes, i = 8"]
+        p0["lane 0: i=8 ✔"] --- p1["lane 1: i=9 ✔"] --- p2["lane 2: off"] --- p3["... off"]
+    end
+</pre>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Single_instruction,_multiple_data" target="_blank" rel="noopener">Wikipedia: Single instruction, multiple data</a></p>
+<h3>Who Writes SIMD Code?</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Way</th>
+<th>Effort</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><strong>Auto-vectorisation</strong> by the compiler</td><td>None</td><td>Works for simple loops over arrays</td></tr>
+<tr><td><strong>Intrinsics</strong> (<code>vaddq_f32</code> in <code>arm_neon.h</code>)</td><td>Medium</td><td>Explicit control from C</td></tr>
+<tr><td>Assembly</td><td>High</td><td>Rarely needed</td></tr>
+<tr><td>Libraries (BLAS, image, ML)</td><td>None</td><td>Already optimised</td></tr>
+</tbody>
+</table></div>
+<h3>What Stops Vectorisation</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Example</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Loop-carried dependence</td><td><code>a[i] = a[i-1] + 1</code></td><td>Each element needs the previous one</td></tr>
+<tr><td>Possible aliasing</td><td><code>c</code> might overlap <code>a</code></td><td>Compiler can't prove lanes are independent (<code>restrict</code> helps)</td></tr>
+<tr><td>Irregular access</td><td><code>a[idx[i]]</code></td><td>Needs gather instructions; slower</td></tr>
+<tr><td>Branches inside the loop</td><td><code>if (a[i] &gt; 0) ...</code></td><td>Needs masks/predicates or <code>select</code></td></tr>
+<tr><td>Function calls</td><td><code>f(a[i])</code></td><td>Unless <code>f</code> can be inlined</td></tr>
+</tbody>
+</table></div>
+<h2>GPUs: SIMD at Enormous Scale</h2>
+<p>A CPU core is built to run <strong>one thread as fast as possible</strong>: big caches, branch prediction, out-of-order execution. A GPU is built to run <strong>huge numbers of simple threads</strong> for maximum total throughput.</p>
+<pre class="mermaid">flowchart LR
+    subgraph CPU["CPU: few powerful cores"]
+        direction TB
+        K1["Big core&lt;br/&gt;OoO, predictor"]
+        K2["Big core"]
+        K3["Big core"]
+        K4["Big core"]
+        BC["Large caches"]
+    end
+    subgraph GPU["GPU: many simple lanes"]
+        direction TB
+        S1["SM / compute unit&lt;br/&gt;32-64 lanes"]
+        S2["SM"]
+        S3["SM"]
+        S4["... dozens more"]
+        SC["Smaller caches,&lt;br/&gt;very high memory bandwidth"]
+    end
+</pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>CPU</th>
+<th>GPU</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Goal</td><td>Low latency for one thread</td><td>High throughput for many</td></tr>
+<tr><td>Cores</td><td>A few to a few dozen big ones</td><td>Dozens of compute units, thousands of lanes</td></tr>
+<tr><td>Hiding memory delay</td><td>Large caches, out-of-order execution</td><td>Switching between many resident threads</td></tr>
+<tr><td>Control logic per lane</td><td>Lots</td><td>Little: one instruction drives many lanes</td></tr>
+<tr><td>Memory</td><td>Lower bandwidth, low latency</td><td>Very high bandwidth</td></tr>
+<tr><td>Good at</td><td>Branchy, serial, irregular code</td><td>Regular, data-parallel code</td></tr>
+</tbody>
+</table></div>
+<h3>SIMT: Threads That Move in Lockstep</h3>
+<p>You program a GPU as if each data item had its own thread (CUDA, OpenCL, Vulkan compute):</p>
+<pre><code class="language-c">// illustrative CUDA-style kernel: each thread handles one element
+__global__ void add(float *a, float *b, float *c, int n) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i &lt; n) c[i] = a[i] + b[i];
+}
+// launched with about n threads
+</code></pre>
+<p>The hardware groups threads into <strong>warps</strong> (NVIDIA, 32 threads) or <strong>wavefronts</strong> (AMD, 32 or 64). All threads in a warp run the same instruction at the same time on different data. This is called <strong>SIMT</strong> (single instruction, multiple threads): SIMD hardware presented as threads.</p>
+<pre class="mermaid">flowchart TD
+    G["Grid: the whole job"] --&gt; B1["Block 0"]
+    G --&gt; B2["Block 1"]
+    G --&gt; B3["Block ..."]
+    B1 --&gt; W1["Warp 0: threads 0-31"]
+    B1 --&gt; W2["Warp 1: threads 32-63"]
+    W1 --&gt; L["32 lanes run one instruction together"]
+</pre>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Single_instruction,_multiple_threads" target="_blank" rel="noopener">Wikipedia: Single instruction, multiple threads</a></p>
+<h3>Branch Divergence</h3>
+<p>If threads in one warp take different sides of an <code>if</code>, the warp runs <strong>both</strong> sides, switching lanes off as needed:</p>
+<pre><code class="language-c">if (threadIdx.x % 2 == 0)  x = A();   // even lanes
+else                       x = B();   // odd lanes
+</code></pre>
+<pre class="mermaid">flowchart LR
+    S["Warp reaches if"] --&gt; P1["Run A()&lt;br/&gt;even lanes on, odd off"]
+    P1 --&gt; P2["Run B()&lt;br/&gt;odd lanes on, even off"]
+    P2 --&gt; J["Lanes rejoin"]
+</pre>
+<p>Half the lanes sit idle during each side, so a divergent branch can halve throughput. Branches where a whole warp goes the same way cost almost nothing.</p>
+<h3>Hiding Latency with Occupancy</h3>
+<p>Each compute unit keeps many warps resident and switches between them every cycle (<a href="#multithreading">Multithreading</a>). <strong>Occupancy</strong> is how many warps are resident compared with the maximum. More warps means more work available while others wait for memory, but each warp needs registers, so register-heavy kernels get fewer warps.</p>
+<h3>Memory Coalescing</h3>
+<p>GPU memory is fastest when the 32 threads of a warp access 32 neighbouring addresses: the hardware merges them into a few wide transactions. Scattered addresses turn one transaction into many.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Access by thread <em>i</em></th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>a[i]</code></td><td>Coalesced: one or a few transactions</td></tr>
+<tr><td><code>a[i * 32]</code></td><td>Strided: up to 32 transactions</td></tr>
+<tr><td><code>a[random[i]]</code></td><td>Scattered: slowest</td></tr>
+</tbody>
+</table></div>
+<h2>Advantages of GPUs</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Advantage</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Huge throughput on data-parallel work</td><td>Thousands of lanes; graphics, matrix maths, ML training and inference</td></tr>
+<tr><td>Performance per watt for such work</td><td>Little control logic per lane; most of the chip does arithmetic</td></tr>
+<tr><td>High memory bandwidth</td><td>Wide memory buses (GDDR, HBM)</td></tr>
+<tr><td>Latency tolerance</td><td>Many resident warps instead of large caches</td></tr>
+<tr><td>Specialised units</td><td>Texture units, and matrix units (tensor cores) for ML</td></tr>
+</tbody>
+</table></div>
+<h3>When a GPU Is the Wrong Tool</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Serial or branchy code</td><td>Divergence and no single-thread speed</td></tr>
+<tr><td>Small problems</td><td>Launch and data-copy overhead outweigh the gain</td></tr>
+<tr><td>Irregular pointer chasing</td><td>Poor coalescing, no big caches</td></tr>
+<tr><td>Frequent CPU↔GPU communication</td><td>Transfers over the bus are slow on discrete GPUs (less so on phones, where CPU and GPU share memory)</td></tr>
+</tbody>
+</table></div>
+<pre class="mermaid">flowchart TD
+    Q["Is the work the same operation on lots of independent data?"] --&gt;|"No"| CPU1["Use the CPU"]
+    Q --&gt;|"Yes"| S{"Is it small or short?"}
+    S --&gt;|"Yes"| SIMD["Use CPU SIMD (Neon / SVE)"]
+    S --&gt;|"No, large"| GPU1["Use the GPU"]
+</pre>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Graphics_processing_unit" target="_blank" rel="noopener">Wikipedia: Graphics processing unit</a>, <a href="https://en.wikipedia.org/wiki/Flynn%27s_taxonomy" target="_blank" rel="noopener">Wikipedia: Flynn's taxonomy</a></p>
+<h2>Key Points</h2>
+<ul>
+<li>SIMD runs one instruction on many lanes; Arm has fixed 128-bit Neon and scalable SVE with predicates.</li>
+<li>GPUs group threads into warps that run in lockstep (SIMT) and hide memory delay by switching warps.</li>
+<li>GPUs win on large, regular, data-parallel work; divergence, scattered memory and small jobs hurt them.</li>
+</ul><nav class="pager" aria-label="Page navigation"><a class="prev" href="#multithreading"><span>Previous</span><b>9 Multithreading in Hardware</b></a><a class="next" href="#glossary"><span>Next</span><b>11 Glossary and Summary</b></a></nav></section>
+<section class="page" id="page-glossary" data-id="glossary" data-num="11" hidden><h1>Glossary and Summary</h1>
+<details class="relsrc"><summary>Relevant source files</summary><p>The following references were used as context for generating this wiki page:</p><ul><li><a href="https://en.wikipedia.org/wiki/Computer_architecture" target="_blank" rel="noopener">Wikipedia: Computer architecture</a></li><li><a href="https://en.wikipedia.org/wiki/Memory_hierarchy" target="_blank" rel="noopener">Wikipedia: Memory hierarchy</a></li><li>Book: Patterson and Hennessy, <em>Computer Organization and Design</em> (Arm edition)</li><li>Book: Hennessy and Patterson, <em>Computer Architecture: A Quantitative Approach</em></li></ul></details>
+<p>This page puts the whole wiki on one diagram, lists every term used on earlier pages with a one-line meaning, and suggests some self-check questions.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers a one-picture summary, the glossary, self-check questions with answers, and further reading. It introduces no new ideas.</p>
+<h2>The Whole Wiki in One Picture</h2>
+<pre class="mermaid">flowchart TD
+    GOAL["Run programs faster&lt;br/&gt;Time = Instructions × CPI × Clock period"] --&gt; ONE["One instruction stream"]
+    GOAL --&gt; MANY["Many instruction streams"]
+    GOAL --&gt; DATA["Many data items"]
+    GOAL --&gt; MEMW["Waiting for memory"]
+
+    ONE --&gt; PIPE["Pipelining&lt;br/&gt;overlap stages"]
+    PIPE --&gt; HAZ["Hazards: structural, data, control"]
+    HAZ --&gt; FWD["Forwarding, stalls, reordering"]
+    HAZ --&gt; BP["Branch prediction, BTB, CSEL"]
+    ONE --&gt; ILP["ILP: superscalar, out-of-order,&lt;br/&gt;renaming, ROB, speculation"]
+
+    MANY --&gt; MC["Multicore&lt;br/&gt;Amdahl's law"]
+    MANY --&gt; MT["Hardware multithreading&lt;br/&gt;coarse, fine, SMT"]
+    MC --&gt; ORD["Memory ordering&lt;br/&gt;barriers, acquire/release"]
+    MC --&gt; COH["Cache coherence&lt;br/&gt;MESI, false sharing"]
+
+    DATA --&gt; SIMD["SIMD: Neon, SVE"]
+    DATA --&gt; GPU["GPU: SIMT, warps"]
+
+    MEMW --&gt; CACHE["Caches: lines, sets, AMAT"]
+    CACHE --&gt; COH
+    MT --&gt; GPU
+</pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>If your program is slow because...</th>
+<th>Look at</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>It waits for memory a lot</td><td><a href="#caches-coherence">Caches and Coherence</a>, <a href="#multithreading">Multithreading</a></td></tr>
+<tr><td>It has many unpredictable branches</td><td><a href="#branches">Branches and Remedies</a></td></tr>
+<tr><td>It is one long chain of dependent operations</td><td><a href="#ilp">ILP</a></td></tr>
+<tr><td>It runs on one core while others are idle</td><td><a href="#multicore">Multicore</a></td></tr>
+<tr><td>Threads slow each other down</td><td><a href="#caches-coherence">Caches and Coherence</a> (false sharing), <a href="#multicore">Multicore</a> (locks)</td></tr>
+<tr><td>It does the same arithmetic on big arrays</td><td><a href="#simd-gpu">SIMD and GPUs</a></td></tr>
+<tr><td>Multithreaded code works on x86 but fails on Arm</td><td><a href="#memory-ordering">Memory and Ordering</a></td></tr>
+</tbody>
+</table></div>
+<h2>Glossary</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Term</th>
+<th>Meaning</th>
+<th>Page</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Acquire / release</td><td>One-way ordering on a load (acquire) or store (release); Arm <code>LDAR</code> / <code>STLR</code></td><td><a href="#memory-ordering">Memory and Ordering</a></td></tr>
+<tr><td>ALU</td><td>Arithmetic logic unit: adds, compares, does logic</td><td><a href="#fundamentals">Fundamentals</a></td></tr>
+<tr><td>Amdahl's law</td><td>Speedup is limited by the serial fraction: 1 / ((1−p) + p/N)</td><td><a href="#multicore">Multicore</a></td></tr>
+<tr><td>AMAT</td><td>Average memory access time = hit time + miss rate × miss penalty</td><td><a href="#caches-coherence">Caches and Coherence</a></td></tr>
+<tr><td>Associativity</td><td>How many places (ways) in a cache a line may go</td><td><a href="#caches-coherence">Caches and Coherence</a></td></tr>
+<tr><td>Barrier (fence)</td><td>Instruction that orders memory accesses; Arm <code>DMB</code>, <code>DSB</code>, <code>ISB</code></td><td><a href="#memory-ordering">Memory and Ordering</a></td></tr>
+<tr><td>big.LITTLE</td><td>Mixing fast and efficient cores on one chip</td><td><a href="#multicore">Multicore</a></td></tr>
+<tr><td>Branch predictor</td><td>Hardware that guesses branch direction</td><td><a href="#branches">Branches and Remedies</a></td></tr>
+<tr><td>BTB</td><td>Branch target buffer: remembers where branches go</td><td><a href="#branches">Branches and Remedies</a></td></tr>
+<tr><td>Cache line</td><td>The unit a cache stores and moves, typically 64 bytes</td><td><a href="#caches-coherence">Caches and Coherence</a></td></tr>
+<tr><td>Coherence</td><td>Keeping all copies of one address consistent</td><td><a href="#caches-coherence">Caches and Coherence</a></td></tr>
+<tr><td>Commit (retire)</td><td>Making an instruction's result permanent, in program order</td><td><a href="#ilp">ILP</a></td></tr>
+<tr><td>CPI / IPC</td><td>Cycles per instruction / instructions per cycle</td><td><a href="#fundamentals">Fundamentals</a></td></tr>
+<tr><td>Critical path</td><td>Longest chain of dependent instructions</td><td><a href="#ilp">ILP</a></td></tr>
+<tr><td>Divergence</td><td>Threads in one GPU warp taking different branch paths</td><td><a href="#simd-gpu">SIMD and GPUs</a></td></tr>
+<tr><td>False sharing</td><td>Different variables in one cache line causing coherence traffic</td><td><a href="#caches-coherence">Caches and Coherence</a></td></tr>
+<tr><td>Forwarding (bypassing)</td><td>Sending a result straight to a waiting instruction</td><td><a href="#pipelining">Pipelining</a></td></tr>
+<tr><td>Hardware thread</td><td>A PC plus registers sharing one core's execution units</td><td><a href="#multithreading">Multithreading</a></td></tr>
+<tr><td>Hazard</td><td>Something that stops the next pipeline step: structural, data, control</td><td><a href="#pipelining">Pipelining</a></td></tr>
+<tr><td>ILP</td><td>Instruction-level parallelism: independent instructions run together</td><td><a href="#ilp">ILP</a></td></tr>
+<tr><td>ISA</td><td>Instruction set architecture: the contract between software and hardware</td><td><a href="#overview">Overview</a></td></tr>
+<tr><td>Lane</td><td>One element slot in a SIMD register or GPU warp</td><td><a href="#simd-gpu">SIMD and GPUs</a></td></tr>
+<tr><td>Latency / throughput</td><td>Time for one job / jobs per unit time</td><td><a href="#pipelining">Pipelining</a></td></tr>
+<tr><td>Locality</td><td>Temporal: reuse soon; spatial: use nearby data</td><td><a href="#caches-coherence">Caches and Coherence</a></td></tr>
+<tr><td>MESI</td><td>Cache line states: Modified, Exclusive, Shared, Invalid</td><td><a href="#caches-coherence">Caches and Coherence</a></td></tr>
+<tr><td>Microarchitecture</td><td>How a particular chip implements the ISA</td><td><a href="#overview">Overview</a></td></tr>
+<tr><td>Misprediction penalty</td><td>Cycles lost when a branch guess is wrong</td><td><a href="#branches">Branches and Remedies</a></td></tr>
+<tr><td>NUMA</td><td>Memory access time depends on which socket owns the memory</td><td><a href="#multicore">Multicore</a></td></tr>
+<tr><td>Neon</td><td>Arm's fixed 128-bit SIMD extension</td><td><a href="#simd-gpu">SIMD and GPUs</a></td></tr>
+<tr><td>Occupancy</td><td>How many warps are resident on a GPU compute unit</td><td><a href="#simd-gpu">SIMD and GPUs</a></td></tr>
+<tr><td>Out-of-order execution</td><td>Running instructions when their inputs are ready, not in program order</td><td><a href="#ilp">ILP</a></td></tr>
+<tr><td>Pipeline</td><td>Splitting instruction processing into overlapping stages</td><td><a href="#pipelining">Pipelining</a></td></tr>
+<tr><td>Predicate</td><td>A per-lane on/off mask (SVE <code>P</code> registers)</td><td><a href="#simd-gpu">SIMD and GPUs</a></td></tr>
+<tr><td>Program counter (PC)</td><td>Address of the next instruction</td><td><a href="#fundamentals">Fundamentals</a></td></tr>
+<tr><td>RAW / WAR / WAW</td><td>Read-after-write (true), write-after-read and write-after-write (false) dependences</td><td><a href="#pipelining">Pipelining</a></td></tr>
+<tr><td>Register renaming</td><td>Mapping architectural registers to many physical ones to remove false dependences</td><td><a href="#ilp">ILP</a></td></tr>
+<tr><td>ROB</td><td>Reorder buffer: tracks program order for in-order commit</td><td><a href="#ilp">ILP</a></td></tr>
+<tr><td>Sequential consistency</td><td>All cores see one interleaving that respects each core's program order</td><td><a href="#memory-ordering">Memory and Ordering</a></td></tr>
+<tr><td>SIMD</td><td>Single instruction, multiple data</td><td><a href="#simd-gpu">SIMD and GPUs</a></td></tr>
+<tr><td>SIMT</td><td>Single instruction, multiple threads: the GPU model</td><td><a href="#simd-gpu">SIMD and GPUs</a></td></tr>
+<tr><td>SMT</td><td>Simultaneous multithreading: several threads issue in one cycle</td><td><a href="#multithreading">Multithreading</a></td></tr>
+<tr><td>Speculation</td><td>Running instructions before knowing they are needed</td><td><a href="#ilp">ILP</a></td></tr>
+<tr><td>Stall (bubble)</td><td>A cycle where a pipeline stage does no useful work</td><td><a href="#pipelining">Pipelining</a></td></tr>
+<tr><td>Store buffer</td><td>Queue holding stores before they reach the cache</td><td><a href="#memory-ordering">Memory and Ordering</a></td></tr>
+<tr><td>Superscalar</td><td>Issuing more than one instruction per cycle</td><td><a href="#ilp">ILP</a></td></tr>
+<tr><td>SVE</td><td>Arm's Scalable Vector Extension, 128 to 2048 bits</td><td><a href="#simd-gpu">SIMD and GPUs</a></td></tr>
+<tr><td>TSO</td><td>Total store order: x86's memory model</td><td><a href="#memory-ordering">Memory and Ordering</a></td></tr>
+<tr><td>VLIW</td><td>Very long instruction word: compiler packs parallel operations</td><td><a href="#ilp">ILP</a></td></tr>
+<tr><td>Von Neumann bottleneck</td><td>Program and data share one path to memory</td><td><a href="#fundamentals">Fundamentals</a></td></tr>
+<tr><td>Warp / wavefront</td><td>Group of GPU threads running in lockstep (32 or 64)</td><td><a href="#simd-gpu">SIMD and GPUs</a></td></tr>
+<tr><td>Write-back / write-through</td><td>Update memory on eviction / on every store</td><td><a href="#caches-coherence">Caches and Coherence</a></td></tr>
+</tbody>
+</table></div>
+<h2>Self-Check Questions</h2>
+<ol>
+<li>A program runs 1 billion instructions at CPI 2 on a 1 GHz clock. How long does it take? <em>(2 s.)</em> (<a href="#fundamentals">Fundamentals</a>)</li>
+<li>Why does pipelining not make a single instruction finish sooner? <em>(It improves throughput, not latency.)</em> (<a href="#pipelining">Pipelining</a>)</li>
+<li><code>LDR X1,[X0]</code> is followed immediately by <code>ADD X2,X1,X3</code>. Why does forwarding not remove the stall completely? <em>(The load's data only arrives after MEM.)</em> (<a href="#pipelining">Pipelining</a>)</li>
+<li>Why does a 2-bit counter mispredict a 10-iteration loop only once per run, when a 1-bit predictor misses twice? (<a href="#branches">Branches and Remedies</a>)</li>
+<li>25% of instructions are branches, 4% are mispredicted, the penalty is 20 cycles, base CPI is 1. What is the CPI? <em>(1 + 0.25 × 0.04 × 20 = 1.2.)</em> (<a href="#branches">Branches and Remedies</a>)</li>
+<li>Which of RAW, WAR and WAW does register renaming remove? <em>(WAR and WAW.)</em> (<a href="#ilp">ILP</a>)</li>
+<li>In the message-passing example, what must the producer and consumer use on Arm? <em>(Store-release and load-acquire, or barriers.)</em> (<a href="#memory-ordering">Memory and Ordering</a>)</li>
+<li>A 64 KB, 8-way cache with 64-byte lines has how many sets? <em>(64 KB / 64 B = 1024 lines; / 8 = 128 sets.)</em> (<a href="#caches-coherence">Caches and Coherence</a>)</li>
+<li>Two threads increment two different counters in one struct and run slower with two cores than with one. Why? <em>(False sharing.)</em> (<a href="#caches-coherence">Caches and Coherence</a>)</li>
+<li>With 80% parallel code, what is the speedup on 8 cores, and the limit? <em>(1 / (0.2 + 0.1) = 3.33; limit 5.)</em> (<a href="#multicore">Multicore</a>)</li>
+<li>Why does SMT never double performance? <em>(Both threads share the same execution units and caches.)</em> (<a href="#multithreading">Multithreading</a>)</li>
+<li>Why is <code>if (threadIdx.x % 2)</code> slow on a GPU but <code>if (blockIdx.x % 2)</code> not? <em>(The first splits every warp; the second sends whole warps one way.)</em> (<a href="#simd-gpu">SIMD and GPUs</a>)</li>
+</ol>
+<h2>Further Reading</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Resource</th>
+<th>Good for</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Patterson and Hennessy, <em>Computer Organization and Design</em> (Arm edition)</td><td>A full beginner course: the material of pages 2-8 in depth</td></tr>
+<tr><td>Hennessy and Patterson, <em>Computer Architecture: A Quantitative Approach</em></td><td>The next step: ILP, memory hierarchy, multicore, GPUs</td></tr>
+<tr><td>Arm <em>Learn the architecture</em> guides (developer.arm.com): Memory Systems, Ordering, and Barriers (102336); Introducing Neon (102474); Introduction to SVE (102476)</td><td>Arm-specific detail for pages 6, 7 and 10</td></tr>
+<tr><td><em>Arm Architecture Reference Manual for A-profile</em> (DDI 0487)</td><td>The definitive rules, for reference rather than reading</td></tr>
+<tr><td>The Wikipedia articles linked from each page</td><td>Quick refreshers and further links</td></tr>
+</tbody>
+</table></div>
+<p>For how compilers make use of all this, see the <a href="llvm-backend-guide.html#sch-overview">Instruction Scheduling wiki</a> and the <a href="llvm-ir.html#overview">LLVM IR wiki</a>.</p><nav class="pager" aria-label="Page navigation"><a class="prev" href="#simd-gpu"><span>Previous</span><b>10 SIMD and GPUs</b></a></nav></section>
+    </main>
+    <aside class="toc" id="toc" aria-label="On this page"><h2>On this page</h2><ul id="toc-list"></ul></aside>
+  </div>
+</div>
+<div class="foot">
+  Pages cite llvm/llvm-project at commit <code>a2171756dd5d690faf30bafe63810d1dc6cdb342</code> (main). Line ranges link to that commit.
+  Written in the DeepWiki page format (numbered page tree, relevant source files, purpose and scope, diagrams, source citations); this site is not hosted by or affiliated with DeepWiki.
+  Output shown as MIR or assembly was produced by an LLVM 24.0.0git <code>llc</code> (release build) built from that commit; examples marked illustrative (the Toy target) are not tool output. Line numbers for AArch64ISelLowering.cpp come from the committed file, not the locally modified checkout.
+</div>
+
+<script>
+(function () {
+  var NAV = [{"id": "overview", "num": "1", "title": "Computer Architecture Overview", "depth": 0}, {"id": "fundamentals", "num": "2", "title": "Fundamentals: CPU, Memory and Instructions", "depth": 0}, {"id": "pipelining", "num": "3", "title": "Pipelining", "depth": 0}, {"id": "branches", "num": "4", "title": "Branches and Remedies", "depth": 0}, {"id": "ilp", "num": "5", "title": "Instruction-Level Parallelism", "depth": 0}, {"id": "memory-ordering", "num": "6", "title": "Memory and Ordering", "depth": 0}, {"id": "caches-coherence", "num": "7", "title": "Caches and Coherence", "depth": 0}, {"id": "multicore", "num": "8", "title": "Multicore", "depth": 0}, {"id": "multithreading", "num": "9", "title": "Multithreading in Hardware", "depth": 0}, {"id": "simd-gpu", "num": "10", "title": "SIMD and GPUs", "depth": 0}, {"id": "glossary", "num": "11", "title": "Glossary and Summary", "depth": 0}];
+  var tree = document.getElementById("tree");
+  var sections = Array.prototype.slice.call(document.querySelectorAll("section.page"));
+  var byId = {};
+  sections.forEach(function (s) { byId[s.dataset.id] = s; });
+
+  NAV.forEach(function (n) {
+    var li = document.createElement("li");
+    li.className = n.depth === 0 ? "top-lvl" : "d" + n.depth;
+    var a = document.createElement("a");
+    a.href = "#" + n.id;
+    a.dataset.id = n.id;
+    a.innerHTML = '<span class="n"></span><span class="t"></span>';
+    a.querySelector(".n").textContent = n.num;
+    a.querySelector(".t").textContent = n.title;
+    li.appendChild(a);
+    tree.appendChild(li);
+  });
+
+  var tocList = document.getElementById("toc-list");
+  var spyTargets = [];
+
+  function buildToc(sec) {
+    tocList.innerHTML = "";
+    spyTargets = [];
+    Array.prototype.forEach.call(sec.querySelectorAll("h2, h3"), function (h) {
+      var li = document.createElement("li");
+      li.className = h.tagName === "H3" ? "l3" : "l2";
+      var a = document.createElement("a");
+      a.href = "#" + sec.dataset.id;
+      a.textContent = h.textContent;
+      a.addEventListener("click", function (e) {
+        e.preventDefault();
+        h.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+      });
+      li.appendChild(a);
+      tocList.appendChild(li);
+      spyTargets.push({ el: h, a: a });
+    });
+  }
+
+  function spy() {
+    var cur = null;
+    var edge = 90;
+    spyTargets.forEach(function (t) { if (t.el.getBoundingClientRect().top <= edge) cur = t; });
+    spyTargets.forEach(function (t) { t.a.classList.toggle("on", t === cur); });
+  }
+
+  function show(id) {
+    if (!byId[id]) id = "overview";
+    sections.forEach(function (s) { s.hidden = s.dataset.id !== id; });
+    Array.prototype.forEach.call(tree.querySelectorAll("a"), function (a) {
+      if (a.dataset.id === id) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+    });
+    buildToc(byId[id]);
+    document.body.classList.remove("nav-open");
+    document.getElementById("menu-btn").setAttribute("aria-expanded", "false");
+    window.scrollTo(0, 0);
+    spy();
+  }
+
+  window.addEventListener("hashchange", function () { show(location.hash.slice(1)); });
+  window.addEventListener("scroll", spy, { passive: true });
+  document.getElementById("menu-btn").addEventListener("click", function () {
+    var open = document.body.classList.toggle("nav-open");
+    this.setAttribute("aria-expanded", open ? "true" : "false");
+  });
+  document.addEventListener("click", function (e) {
+    if (document.body.classList.contains("nav-open") && !e.target.closest("#side") && !e.target.closest("#menu-btn")) {
+      document.body.classList.remove("nav-open");
+    }
+  });
+  document.getElementById("filter").addEventListener("input", function () {
+    var q = this.value.trim().toLowerCase();
+    Array.prototype.forEach.call(tree.children, function (li) {
+      li.hidden = q && li.textContent.toLowerCase().indexOf(q) === -1;
+    });
+  });
+
+  /* If the viewer's built-in renderer has not turned a diagram into an SVG after a while, show its source instead of a blank box. */
+  function checkDiagrams() {
+    var active = document.querySelector("section.page:not([hidden])");
+    if (!active) return;
+    Array.prototype.forEach.call(active.querySelectorAll("pre.mermaid"), function (p) {
+      if (p.querySelector("svg")) p.classList.remove("mermaid-raw");
+      else p.classList.add("mermaid-raw");
+    });
+  }
+  var lastShown = null;
+  var showOrig = show;
+  show = function (id) {
+    showOrig(id);
+    clearTimeout(lastShown);
+    lastShown = setTimeout(checkDiagrams, 2500);
+  };
+
+  show(location.hash.slice(1));
+})();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js"></script>
+<script>
+(function () {
+  if (!window.mermaid) return;
+  var dark = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches;
+  mermaid.initialize({ startOnLoad: false, theme: dark ? "dark" : "neutral", securityLevel: "loose" });
+  function run() {
+    var a = document.querySelector("section.page:not([hidden])");
+    if (!a) return;
+    var n = Array.prototype.filter.call(a.querySelectorAll("pre.mermaid"), function (p) { return !p.querySelector("svg") && !p.getAttribute("data-processed"); });
+    if (n.length) mermaid.run({ nodes: n }).catch(function () {});
+  }
+  window.addEventListener("hashchange", function () { setTimeout(run, 50); });
+  setTimeout(run, 50);
+})();
+</script>
+</body>
+</html>
