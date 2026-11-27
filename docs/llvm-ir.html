@@ -1,0 +1,2063 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>[hidden]{display:none!important} body{margin:0}</style>
+<title>LLVM IR Wiki</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout concept: a wiki reader. Fixed page tree on the left, one article in the middle, an outline of the current page on the right.
+   Palette: cool graphite neutrals with a single blue accent. Type: Inter for reading, JetBrains Mono for code, file paths and node dumps. */
+:root {
+  --bg: #f7f8fa;
+  --surface: #ffffff;
+  --surface-2: #f0f2f6;
+  --line: #e0e4ea;
+  --fg: #19202b;
+  --muted: #566274;
+  --accent: #2563d6;
+  --accent-soft: #e6eefc;
+  --code-bg: #f1f3f7;
+  --warn-bg: #fff6e0;
+  --syn-kw: #7a3fd0;
+  --syn-type: #0b7a75;
+  --syn-str: #b2400f;
+  --syn-com: #6b7686;
+  --syn-num: #1d6fb8;
+  --syn-fn: #1f4fc2;
+  --font-text: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
+  --header-h: 52px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1218; --surface: #141a22; --surface-2: #1a212b; --line: #26303c; --fg: #e5e9f0; --muted: #9aa5b6;
+    --accent: #6fa2ff; --accent-soft: #15233d; --code-bg: #111720; --warn-bg: #2c2410;
+    --syn-kw: #c19bff; --syn-type: #5fd1c8; --syn-str: #f0a37a; --syn-com: #7f8a9b; --syn-num: #7cc0ff; --syn-fn: #8fb4ff;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1218; --surface: #141a22; --surface-2: #1a212b; --line: #26303c; --fg: #e5e9f0; --muted: #9aa5b6;
+  --accent: #6fa2ff; --accent-soft: #15233d; --code-bg: #111720; --warn-bg: #2c2410;
+  --syn-kw: #c19bff; --syn-type: #5fd1c8; --syn-str: #f0a37a; --syn-com: #7f8a9b; --syn-num: #7cc0ff; --syn-fn: #8fb4ff;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-padding-top: calc(var(--header-h) + env(safe-area-inset-top, 0px) + 12px); }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-text); font-size: 15.5px; line-height: 1.65; margin: 0; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--surface); }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; height: var(--header-h); background: var(--surface); border-bottom: 1px solid var(--line);
+  display: flex; align-items: center; gap: 12px; padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px)); }
+.menu-btn { display: none; background: none; border: 1px solid var(--line); color: var(--fg); border-radius: 8px; height: 34px; width: 38px; cursor: pointer; font: inherit; }
+.brand { font-weight: 650; letter-spacing: -0.01em; font-size: 16px; color: var(--fg); }
+.brand:hover { text-decoration: none; }
+.repo { font-family: var(--font-mono); font-size: 12px; color: var(--muted); background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.spacer { flex: 1; }
+
+.shell { display: grid; grid-template-columns: 296px minmax(0, 1fr); max-width: 1560px; margin-inline: auto;
+  padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px)); gap: 0 36px; }
+.side { position: sticky; top: calc(var(--header-h) + env(safe-area-inset-top, 0px)); align-self: start; max-height: calc(100vh - var(--header-h) - env(safe-area-inset-top, 0px));
+  overflow-y: auto; padding: 20px 8px 40px 0; border-right: 1px solid var(--line); min-width: 0; }
+.side h2 { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px 10px; font-weight: 600; }
+.filter { width: 100%; font: inherit; font-size: 13.5px; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; margin: 0 0 12px; }
+.tree { list-style: none; margin: 0; padding: 0; }
+.tree a { display: grid; grid-template-columns: 2.4em 1fr; gap: 4px; padding: 5px 10px; border-radius: 7px; color: var(--fg); font-size: 14px; line-height: 1.4; }
+.tree a:hover { background: var(--surface-2); text-decoration: none; }
+.tree a .n { color: var(--muted); font-variant-numeric: tabular-nums; }
+.tree li.d1 a { padding-left: 24px; font-size: 13.5px; }
+.tree li.top-lvl a { font-weight: 550; }
+.tree a[aria-current="page"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.tree a[aria-current="page"] .n { color: var(--accent); }
+
+.main { display: grid; grid-template-columns: minmax(0, 1fr) 232px; gap: 40px; min-width: 0; }
+.doc { min-width: 0; max-width: 860px; padding: 28px 0 80px; }
+.toc { position: sticky; top: calc(var(--header-h) + env(safe-area-inset-top, 0px) + 24px); align-self: start; font-size: 13px; padding-top: 28px; max-height: calc(100vh - 100px); overflow-y: auto; min-width: 0; }
+.toc h2 { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; font-weight: 600; }
+.toc ul { list-style: none; margin: 0; padding: 0; border-left: 1px solid var(--line); }
+.toc a { display: block; color: var(--muted); padding: 3px 0 3px 12px; margin-left: -1px; border-left: 2px solid transparent; line-height: 1.4; }
+.toc a:hover { color: var(--fg); text-decoration: none; }
+.toc a.on { color: var(--accent); border-left-color: var(--accent); }
+.toc li.l3 a { padding-left: 24px; font-size: 12.5px; }
+
+/* article */
+.page h1 { font-size: 31px; line-height: 1.2; letter-spacing: -0.02em; margin: 0 0 18px; font-weight: 700; text-wrap: balance; }
+.page h2 { font-size: 22px; line-height: 1.3; letter-spacing: -0.012em; margin: 44px 0 14px; padding-bottom: 8px; border-bottom: 1px solid var(--line); font-weight: 650; text-wrap: balance; }
+.page h3 { font-size: 17.5px; line-height: 1.35; margin: 30px 0 10px; font-weight: 650; text-wrap: balance; }
+.page h4 { font-size: 15.5px; margin: 22px 0 8px; font-weight: 650; }
+.page p { margin: 0 0 14px; }
+.page ul, .page ol { margin: 0 0 16px; padding-left: 1.5em; }
+.page li { margin: 4px 0; }
+.page li > ul, .page li > ol { margin: 4px 0 4px; }
+.page strong { font-weight: 650; }
+.page hr { border: 0; border-top: 1px solid var(--line); margin: 28px 0; }
+.page code { font-family: var(--font-mono); font-size: 0.86em; background: var(--code-bg); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; overflow-wrap: anywhere; }
+.page pre { margin: 0 0 18px; }
+.page .hl, .page pre:not(.mermaid) { background: var(--code-bg); border: 1px solid var(--line); border-radius: 9px; overflow-x: auto; }
+.page .hl pre, .page > pre:not(.mermaid) { margin: 0; padding: 14px 16px; font-family: var(--font-mono); font-size: 12.9px; line-height: 1.55; background: transparent; border: 0; }
+.page pre code { background: none; border: 0; padding: 0; font-size: inherit; overflow-wrap: normal; }
+.page pre, .page code { font-variant-ligatures: none; }
+.page blockquote { margin: 0 0 16px; padding: 10px 16px; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 0 8px 8px 0; }
+.page blockquote p:last-child { margin-bottom: 0; }
+.table-wrap { overflow-x: auto; margin: 0 0 20px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); }
+.page table { border-collapse: collapse; width: 100%; font-size: 13.8px; line-height: 1.5; }
+.page th { text-align: left; background: var(--surface-2); font-weight: 600; white-space: nowrap; }
+.page th, .page td { padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.page tr:last-child td { border-bottom: 0; }
+.page td code, .page th code { font-size: 0.84em; }
+pre.mermaid { display: block; text-align: center; overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px 12px; margin: 0 0 20px; font-family: var(--font-text); font-size: 13px; color: var(--fg); white-space: pre; }
+pre.mermaid.mermaid-raw { text-align: left; font-family: var(--font-mono); font-size: 12.5px; background: var(--code-bg); color: var(--fg); }
+pre.mermaid.mermaid-raw::before { content: "Diagram source (the diagram did not render in this viewer)"; display: block; font-family: var(--font-text); font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+a.src { font-family: var(--font-mono); font-size: 12px; word-break: break-all; }
+p.sources { font-size: 13px; color: var(--muted); border-left: 3px solid var(--line); padding: 2px 0 2px 12px; margin: 0 0 22px; }
+p.sources strong { color: var(--muted); font-weight: 600; margin-right: 4px; }
+details.relsrc { margin: 0 0 22px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); }
+details.relsrc summary { cursor: pointer; padding: 9px 14px; font-size: 13.5px; font-weight: 600; color: var(--muted); list-style-position: inside; }
+details.relsrc p { margin: 0; padding: 0 14px 6px; font-size: 13px; color: var(--muted); }
+details.relsrc ul { margin: 0; padding: 0 14px 12px 34px; font-size: 13px; }
+details.relsrc li { margin: 2px 0; }
+.pager { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 56px; padding-top: 22px; border-top: 1px solid var(--line); }
+.pager a { display: block; border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 12px 16px; color: var(--fg); min-width: 0; }
+.pager a:hover { border-color: var(--accent); text-decoration: none; }
+.pager a span { display: block; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.pager a b { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.pager .next { text-align: right; grid-column: 2; }
+.pager .prev { grid-column: 1; }
+.foot { max-width: 1560px; margin-inline: auto; padding: 22px max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px)); color: var(--muted); font-size: 12.5px; border-top: 1px solid var(--line); }
+.foot code { font-family: var(--font-mono); font-size: 12px; }
+
+/* syntax tokens (Pygments class names) */
+.hl .k, .hl .kd, .hl .kn, .hl .kr, .hl .kc, .hl .kp, .hl .ow { color: var(--syn-kw); }
+.hl .kt, .hl .nc, .hl .nn, .hl .no { color: var(--syn-type); }
+.hl .nf, .hl .fm, .hl .nb { color: var(--syn-fn); }
+.hl .s, .hl .s1, .hl .s2, .hl .sc, .hl .sa, .hl .sb, .hl .se, .hl .si { color: var(--syn-str); }
+.hl .c, .hl .c1, .hl .cm, .hl .cp, .hl .cs, .hl .ch, .hl .cpf { color: var(--syn-com); font-style: italic; }
+.hl .m, .hl .mi, .hl .mf, .hl .mh, .hl .mb, .hl .il { color: var(--syn-num); }
+.hl .nl, .hl .nv, .hl .vg, .hl .vi { color: var(--syn-fn); }
+
+@media (max-width: 1239px) {
+  .main { grid-template-columns: minmax(0, 1fr); }
+  .toc { display: none; }
+}
+@media (max-width: 899px) {
+  .shell { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .menu-btn { display: inline-flex; align-items: center; justify-content: center; }
+  .side { position: fixed; z-index: 25; top: calc(var(--header-h) + env(safe-area-inset-top, 0px)); left: 0; bottom: 0; width: min(340px, 88vw); max-height: none; background: var(--surface);
+    padding: 16px 12px 40px max(16px, env(safe-area-inset-left, 0px)); border-right: 1px solid var(--line); transform: translateX(-102%); transition: transform 0.18s ease; }
+  body.nav-open .side { transform: none; }
+  body.nav-open::after { content: ""; position: fixed; inset: 0; z-index: 24; background: rgba(8, 12, 18, 0.45); }
+  .page h1 { font-size: 26px; }
+  .doc { padding-top: 20px; }
+  .pager { grid-template-columns: 1fr; }
+  .pager .next, .pager .prev { grid-column: 1; text-align: left; }
+  .repo { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .side { transition: none; } }
+</style>
+
+<header class="top">
+  <button class="menu-btn" id="menu-btn" type="button" aria-label="Open page list" aria-expanded="false">&#9776;</button>
+  <a class="brand" href="#overview">LLVM IR Wiki</a>
+  <span class="repo" title="Pinned to this commit of llvm/llvm-project">llvm/llvm-project &middot; a217175</span>
+  <span class="spacer"></span>
+</header>
+
+<div class="shell">
+  <aside class="side" id="side" aria-label="Pages">
+    <h2>Pages</h2>
+    <input class="filter" id="filter" type="search" placeholder="Filter pages" aria-label="Filter pages" autocomplete="off">
+    <ul class="tree" id="tree"></ul>
+  </aside>
+  <div class="main">
+    <main class="doc" id="doc">
+<section class="page" id="page-overview" data-id="overview" data-num="1" hidden><h1>LLVM IR Overview</h1>
+<details class="relsrc"><summary>Relevant source files</summary><p>The following files were used as context for generating this wiki page:</p><ul><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Instruction.def" target="_blank" rel="noopener">llvm/include/llvm/IR/Instruction.def</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Value.h" target="_blank" rel="noopener">llvm/include/llvm/IR/Value.h</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Function.h" target="_blank" rel="noopener">llvm/include/llvm/IR/Function.h</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Passes/PassRegistry.def" target="_blank" rel="noopener">llvm/lib/Passes/PassRegistry.def</a></li></ul></details>
+<p>LLVM IR (intermediate representation) is the language that sits between a front end such as Clang and a back end such as the AArch64 code generator. A front end translates source code into IR, the optimizer rewrites IR into faster IR, and a back end translates IR into machine code. This wiki explains IR from the ground up: what it looks like, what each instruction does, and the analyses (CFG, dominance, data flow) that passes use to transform it.</p>
+<p>&gt; <strong>Note on examples.</strong> Every IR listing in this wiki is <strong>illustrative</strong>: hand-written to match what LLVM produces, but not captured from a tool run. The local build at the time of writing had no <code>clang</code> or <code>opt</code>. Line-numbered source citations were checked against the LLVM checkout at commit <code>a2171756</code>.</p>
+<h2>Purpose and Scope</h2>
+<p>This wiki is for readers who have never worked with LLVM IR. It covers:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Topic</th>
+<th>Page</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>How a module is organised</td><td><a href="#structure">Structure</a></td></tr>
+<tr><td>Types</td><td><a href="#types">Type System</a></td></tr>
+<tr><td>The instruction set</td><td><a href="#arithmetic">Arithmetic</a>, <a href="#compare">Compare and Select</a>, <a href="#memory">Memory</a>, <a href="#control-flow">Control Flow</a></td></tr>
+<tr><td>SSA form and <code>phi</code></td><td><a href="#ssa-phi">SSA and Phi</a></td></tr>
+<tr><td>Program analysis</td><td><a href="#cfg">CFG and Loops</a>, <a href="#dominance">Dominance</a>, <a href="#dataflow">Data-flow Analysis</a></td></tr>
+<tr><td>Writing and using passes</td><td><a href="#writing-a-pass">Writing a Pass</a>, <a href="#common-passes">Common Passes</a></td></tr>
+<tr><td>Practice</td><td><a href="#tooling-glossary">Exercises, Tooling and Glossary</a></td></tr>
+</tbody>
+</table></div>
+<p>What happens after the optimizer, when IR becomes machine instructions, is covered by the <a href="llvm-backend-guide.html#sdag-overview">SelectionDAG wiki</a> and the <a href="llvm-backend-guide.html#bu-overview">Target Bring-up wiki</a>.</p>
+<h2>Why an IR Exists</h2>
+<p>Without a shared IR, every language would need its own optimizer and its own back end for every processor: <em>N</em> languages times <em>M</em> targets. With one IR in the middle, each front end only emits IR and each back end only consumes it, so the work is <em>N + M</em>, and every optimization written once on IR benefits every language and every target.</p>
+<pre class="mermaid">flowchart LR
+    C["C / C++ (Clang)"] --&gt; IR["LLVM IR"]
+    R["Rust (rustc)"] --&gt; IR
+    S["Swift"] --&gt; IR
+    IR --&gt; OPT["Optimizer (opt passes)"]
+    OPT --&gt; IR2["Optimized IR"]
+    IR2 --&gt; A64["AArch64 back end"]
+    IR2 --&gt; X86["X86 back end"]
+    IR2 --&gt; GPU["GPU back ends"]
+</pre>
+<p>LLVM IR has three properties that make it convenient to optimize:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Property</th>
+<th>Meaning</th>
+<th>Why it helps</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Typed</td><td>Every value has a type such as <code>i32</code>, <code>double</code> or <code>ptr</code></td><td>Passes can check that a rewrite keeps types consistent; the verifier rejects ill-typed IR</td></tr>
+<tr><td>SSA (static single assignment)</td><td>Each value is assigned exactly once</td><td>The definition of a value is a single instruction, so "where did this come from?" is a pointer lookup, see <a href="#ssa-phi">SSA and Phi</a></td></tr>
+<tr><td>Low level but target independent</td><td>Instructions are close to machine operations (add, load, branch) but there are unlimited virtual registers and no fixed calling convention</td><td>Optimizations can reason about real costs without knowing the target</td></tr>
+</tbody>
+</table></div>
+<h2>A First Look</h2>
+<p>This C function:</p>
+<pre><code class="language-c">int add(int a, int b) { return a + b; }
+</code></pre>
+<p>becomes, after optimization, roughly this IR (illustrative):</p>
+<pre><code class="language-llvm">define i32 @add(i32 %a, i32 %b) {
+entry:
+  %sum = add nsw i32 %a, %b
+  ret i32 %sum
+}
+</code></pre>
+<p>Reading it line by line:</p>
+<ul>
+<li><code>define i32 @add(i32 %a, i32 %b)</code> defines a function named <code>@add</code> that returns an <code>i32</code> (32-bit integer). Names starting with <code>@</code> are global (functions and global variables); names starting with <code>%</code> are local to the function.</li>
+<li><code>entry:</code> is the label of a basic block, a straight-line list of instructions.</li>
+<li><code>%sum = add nsw i32 %a, %b</code> adds two <code>i32</code> values. <code>nsw</code> ("no signed wrap") records that C signed overflow is undefined, see <a href="#arithmetic">Arithmetic</a>.</li>
+<li><code>ret i32 %sum</code> returns the result. Every basic block ends with exactly one such <em>terminator</em> instruction.</li>
+</ul>
+<h2>The Three Forms</h2>
+<p>The same IR exists in three interchangeable forms:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Form</th>
+<th>File</th>
+<th>Produced by</th>
+<th>Read by</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Text assembly</td><td><code>.ll</code></td><td><code>clang -S -emit-llvm</code>, <code>llvm-dis</code>, <code>opt -S</code></td><td>Humans, <code>llvm-as</code>, <code>opt</code>, <code>llc</code></td></tr>
+<tr><td>Bitcode</td><td><code>.bc</code></td><td><code>clang -c -emit-llvm</code>, <code>llvm-as</code>, <code>opt</code></td><td><code>opt</code>, <code>llc</code>, <code>llvm-dis</code>, the linker for LTO</td></tr>
+<tr><td>In memory</td><td>C++ objects</td><td>The IR parser or bitcode reader</td><td>Passes</td></tr>
+</tbody>
+</table></div>
+<pre class="mermaid">flowchart LR
+    LL[".ll text"] --&gt;|llvm-as| BC[".bc bitcode"]
+    BC --&gt;|llvm-dis| LL
+    LL --&gt;|parse| MEM["In-memory Module&lt;br/&gt;(Function, BasicBlock, Instruction)"]
+    BC --&gt;|read| MEM
+    MEM --&gt;|print| LL
+    MEM --&gt;|write| BC
+</pre>
+<p>The text and bitcode forms are lossless encodings of the in-memory form. Passes only ever see the in-memory form: a <code>Module</code> containing <code>Function</code>s, each containing <code>BasicBlock</code>s, each containing <code>Instruction</code>s, all of which derive from <code>Value</code>.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Value.h#L75" target="_blank" rel="noopener">llvm/include/llvm/IR/Value.h:75</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Function.h#L65" target="_blank" rel="noopener">llvm/include/llvm/IR/Function.h:65</a></p>
+<h2>The Instruction Set at a Glance</h2>
+<p>All IR opcodes are listed in one file, <code>Instruction.def</code>, grouped by kind:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Lines</th>
+<th>Examples</th>
+<th>Page</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Terminators</td><td>126-139</td><td><code>ret</code>, <code>br</code>, <code>switch</code>, <code>invoke</code>, <code>unreachable</code></td><td><a href="#control-flow">Control Flow</a></td></tr>
+<tr><td>Unary</td><td>142-144</td><td><code>fneg</code></td><td><a href="#arithmetic">Arithmetic</a></td></tr>
+<tr><td>Binary</td><td>147-168</td><td><code>add</code>, <code>fmul</code>, <code>sdiv</code>, <code>shl</code>, <code>xor</code></td><td><a href="#arithmetic">Arithmetic</a></td></tr>
+<tr><td>Memory</td><td>171-179</td><td><code>alloca</code>, <code>load</code>, <code>store</code>, <code>getelementptr</code>, atomics</td><td><a href="#memory">Memory</a></td></tr>
+<tr><td>Casts</td><td>184-199</td><td><code>trunc</code>, <code>zext</code>, <code>sext</code>, <code>sitofp</code>, <code>bitcast</code></td><td><a href="#arithmetic">Arithmetic</a></td></tr>
+<tr><td>Other</td><td>207-223</td><td><code>icmp</code>, <code>fcmp</code>, <code>phi</code>, <code>call</code>, <code>select</code>, <code>freeze</code></td><td><a href="#compare">Compare</a>, <a href="#ssa-phi">SSA and Phi</a></td></tr>
+</tbody>
+</table></div>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Instruction.def#L126-L223" target="_blank" rel="noopener">llvm/include/llvm/IR/Instruction.def:126-223</a></p>
+<h2>Where Passes Fit</h2>
+<p>The optimizer is a sequence of <em>passes</em>. Each pass either analyses IR (computing facts such as the dominator tree) or transforms it (for example promoting stack variables to registers). <code>opt</code> runs passes by name; the names are registered in <code>PassRegistry.def</code>, for example <code>mem2reg</code> at line 491 and <code>print&lt;domtree&gt;</code> at line 522.</p>
+<pre><code class="language-text">opt -S -passes=mem2reg in.ll -o out.ll
+opt -disable-output -passes='print&lt;domtree&gt;' in.ll
+</code></pre>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Passes/PassRegistry.def#L491" target="_blank" rel="noopener">llvm/lib/Passes/PassRegistry.def:491</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Passes/PassRegistry.def#L522" target="_blank" rel="noopener">llvm/lib/Passes/PassRegistry.def:522</a></p>
+<h2>How to Read This Wiki</h2>
+<ol>
+<li><a href="#overview">Overview</a> (this page).</li>
+<li><a href="#structure">Structure</a>: modules, functions, blocks, instructions, values and uses.</li>
+<li><a href="#types">Type System</a>.</li>
+<li><a href="#arithmetic">Arithmetic, Bitwise and Casts</a>.</li>
+<li><a href="#compare">Compare and Select</a>.</li>
+<li><a href="#memory">Memory</a>.</li>
+<li><a href="#control-flow">Control Flow</a>.</li>
+<li><a href="#ssa-phi">SSA and Phi</a>.</li>
+<li><a href="#cfg">CFG and Loops</a>.</li>
+<li><a href="#dominance">Dominance</a>.</li>
+<li><a href="#dataflow">Data-flow Analysis</a>.</li>
+<li><a href="#writing-a-pass">Writing a Pass</a>.</li>
+<li><a href="#common-passes">Common Passes</a>.</li>
+<li><a href="#tooling-glossary">Exercises, Tooling and Glossary</a>.</li>
+</ol><nav class="pager" aria-label="Page navigation"><span></span><a class="next" href="#structure"><span>Next</span><b>2 Structure: Modules, Functions, Blocks and Values</b></a></nav></section>
+<section class="page" id="page-structure" data-id="structure" data-num="2" hidden><h1>Structure: Modules, Functions, Blocks and Values</h1>
+<details class="relsrc"><summary>Relevant source files</summary><p>The following files were used as context for generating this wiki page:</p><ul><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Function.h" target="_blank" rel="noopener">llvm/include/llvm/IR/Function.h</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/BasicBlock.h" target="_blank" rel="noopener">llvm/include/llvm/IR/BasicBlock.h</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Value.h" target="_blank" rel="noopener">llvm/include/llvm/IR/Value.h</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/User.h" target="_blank" rel="noopener">llvm/include/llvm/IR/User.h</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Use.h" target="_blank" rel="noopener">llvm/include/llvm/IR/Use.h</a></li></ul></details>
+<p>An LLVM IR program is a tree of containers: a module holds functions and globals, a function holds basic blocks, and a basic block holds instructions. On top of that tree sits a graph: every instruction that uses a value points to it, and every value keeps a list of its uses. This page explains both.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers the containers (<code>Module</code>, <code>Function</code>, <code>BasicBlock</code>, <code>Instruction</code>), the value hierarchy (<code>Value</code>, <code>User</code>, <code>Use</code>), globals, attributes and metadata. Instruction semantics are on the following pages, starting with <a href="#arithmetic">Arithmetic</a>.</p>
+<h2>The Containment Tree</h2>
+<pre class="mermaid">flowchart TD
+    M["Module (one .ll file)"] --&gt; G["GlobalVariable @counter"]
+    M --&gt; F1["Function @main"]
+    M --&gt; F2["Function @helper (declaration only)"]
+    F1 --&gt; A["Argument %argc"]
+    F1 --&gt; B1["BasicBlock entry"]
+    F1 --&gt; B2["BasicBlock loop"]
+    B1 --&gt; I1["Instruction %x = add ..."]
+    B1 --&gt; I2["Terminator br label %loop"]
+</pre>
+<p>A complete module (illustrative):</p>
+<pre><code class="language-llvm">; ModuleID = 'example.c'
+source_filename = "example.c"
+target datalayout = "e-m:e-i64:64-i128:128-n32:64-S128"
+target triple = "aarch64-unknown-linux-gnu"
+
+@counter = global i32 0, align 4          ; a global variable
+
+declare i32 @puts(ptr)                     ; a declaration: no body
+
+define i32 @bump(i32 %by) #0 {             ; a definition: has blocks
+entry:
+  %old = load i32, ptr @counter, align 4
+  %new = add i32 %old, %by
+  store i32 %new, ptr @counter, align 4
+  ret i32 %new
+}
+
+attributes #0 = { nounwind }
+</code></pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Level</th>
+<th>Class</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Module</td><td><code>Module</code></td><td>Globals, functions, the target triple and data layout, named metadata</td></tr>
+<tr><td>Function</td><td><code>Function</code></td><td>Arguments, a list of basic blocks (none for a <code>declare</code>), attributes</td></tr>
+<tr><td>Basic block</td><td><code>BasicBlock</code></td><td>A list of instructions; the last one is a terminator</td></tr>
+<tr><td>Instruction</td><td><code>Instruction</code></td><td>An opcode, a type and operands</td></tr>
+</tbody>
+</table></div>
+<p><code>Function</code> derives from <code>GlobalObject</code>: a function is a global value, and its name <code>@bump</code> is its address. <code>BasicBlock</code> derives from <code>Value</code>, which is why a block label such as <code>label %loop</code> can be an operand of a branch.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Function.h#L65" target="_blank" rel="noopener">llvm/include/llvm/IR/Function.h:65</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/BasicBlock.h#L61" target="_blank" rel="noopener">llvm/include/llvm/IR/BasicBlock.h:61</a></p>
+<h2>Basic Blocks and Terminators</h2>
+<p>A basic block is a sequence of instructions with one entry (the top) and one exit (the terminator at the bottom). Control never jumps into the middle of a block. Two rules follow:</p>
+<ol>
+<li>Every block ends in exactly one terminator (<code>ret</code>, <code>br</code>, <code>switch</code>, <code>unreachable</code>, ...). <code>BasicBlock::getTerminator()</code> returns it, or null if the block is malformed.</li>
+<li><code>phi</code> instructions, if any, must come first in the block, see <a href="#ssa-phi">SSA and Phi</a>.</li>
+</ol>
+<p>The first block of a function is its <em>entry block</em>. It has no predecessors, and it is where <code>alloca</code>s for local variables are conventionally placed.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/BasicBlock.h#L237" target="_blank" rel="noopener">llvm/include/llvm/IR/BasicBlock.h:237</a></p>
+<h2>Values, Users and Uses</h2>
+<p>Almost everything in IR is a <code>Value</code>: arguments, instructions, basic blocks, functions, globals and constants. A <code>User</code> is a value that has operands, which includes every instruction. Each operand slot is a <code>Use</code>, which links the user to the value it uses.</p>
+<pre class="mermaid">classDiagram
+    Value &lt;|-- Argument
+    Value &lt;|-- BasicBlock
+    Value &lt;|-- User
+    User &lt;|-- Instruction
+    User &lt;|-- Constant
+    Constant &lt;|-- GlobalValue
+    GlobalValue &lt;|-- GlobalObject
+    GlobalObject &lt;|-- Function
+    GlobalObject &lt;|-- GlobalVariable
+    class Value { type, name, use list }
+    class User { operand list of Use }
+    class Use { Val, Parent user }
+</pre>
+<p>For <code>%new = add i32 %old, %by</code>:</p>
+<ul>
+<li>The <code>add</code> instruction is a <code>User</code> with two <code>Use</code>s.</li>
+<li>Use 0 points to <code>%old</code> (the <code>load</code>), use 1 points to <code>%by</code> (an <code>Argument</code>).</li>
+<li><code>%old</code> keeps the <code>add</code> on its use list, so <code>%old-&gt;users()</code> finds it.</li>
+</ul>
+<p>Because SSA gives each value exactly one definition, the def-use graph is just these pointers. <code>V-&gt;replaceAllUsesWith(W)</code> walks <code>V</code>'s use list and redirects every <code>Use</code> to <code>W</code>; this is the basic move of most transformations.</p>
+<pre><code class="language-cpp">// Illustrative: print every instruction that uses value V.
+for (User *U : V-&gt;users())
+  if (auto *I = dyn_cast&lt;Instruction&gt;(U))
+    errs() &lt;&lt; *I &lt;&lt; "\n";
+</code></pre>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Value.h#L75" target="_blank" rel="noopener">llvm/include/llvm/IR/Value.h:75</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/User.h#L44" target="_blank" rel="noopener">llvm/include/llvm/IR/User.h:44</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Use.h#L35" target="_blank" rel="noopener">llvm/include/llvm/IR/Use.h:35</a></p>
+<h2>Names and Numbering</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Prefix</th>
+<th>Scope</th>
+<th>Examples</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>@</code></td><td>Module (global)</td><td><code>@main</code>, <code>@counter</code>, <code>@puts</code></td></tr>
+<tr><td><code>%</code></td><td>Function (local)</td><td><code>%a</code>, <code>%sum</code>, <code>%entry</code></td></tr>
+<tr><td><code>!</code></td><td>Metadata</td><td><code>!0</code>, <code>!dbg</code>, <code>!tbaa</code></td></tr>
+<tr><td><code>#</code></td><td>Attribute group</td><td><code>#0</code></td></tr>
+</tbody>
+</table></div>
+<p>Names are optional. An unnamed value is printed with a number, <code>%0</code>, <code>%1</code>, ..., assigned in order through the function, which is why Clang output is full of <code>%0</code>, <code>%1</code>. Names are only for humans; passes compare <code>Value*</code> pointers, never names.</p>
+<h2>Attributes and Metadata</h2>
+<p><strong>Attributes</strong> are facts attached to functions, parameters or return values that passes may rely on:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Attribute</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>nounwind</code></td><td>The function never throws an exception</td></tr>
+<tr><td><code>readnone</code> / <code>memory(none)</code></td><td>The function does not touch memory</td></tr>
+<tr><td><code>noalias</code> on a <code>ptr</code> parameter</td><td>No other pointer visible to the function aliases it (like C <code>restrict</code>)</td></tr>
+<tr><td><code>nonnull</code>, <code>dereferenceable(N)</code></td><td>Pointer facts</td></tr>
+<tr><td><code>noinline</code>, <code>alwaysinline</code>, <code>optnone</code></td><td>Inliner and optimizer controls</td></tr>
+</tbody>
+</table></div>
+<p><strong>Metadata</strong> is extra information that may be dropped without changing the meaning of the program: debug locations (<code>!dbg</code>), type-based alias info (<code>!tbaa</code>), loop hints (<code>!llvm.loop</code>), branch weights (<code>!prof</code>). It is written after the instruction:</p>
+<pre><code class="language-llvm">%v = load i32, ptr %p, align 4, !tbaa !5   ; illustrative
+</code></pre>
+<h2>Key Points</h2>
+<ul>
+<li>Module, function, block, instruction is a strict containment tree.</li>
+<li>Every block ends in exactly one terminator.</li>
+<li>Everything is a <code>Value</code>; operands are <code>Use</code>s; use lists give def-use chains for free.</li>
+</ul><nav class="pager" aria-label="Page navigation"><a class="prev" href="#overview"><span>Previous</span><b>1 LLVM IR Overview</b></a><a class="next" href="#types"><span>Next</span><b>3 Type System</b></a></nav></section>
+<section class="page" id="page-types" data-id="types" data-num="3" hidden><h1>Type System</h1>
+<details class="relsrc"><summary>Relevant source files</summary><p>The following files were used as context for generating this wiki page:</p><ul><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Type.h" target="_blank" rel="noopener">llvm/include/llvm/IR/Type.h</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/DerivedTypes.h" target="_blank" rel="noopener">llvm/include/llvm/IR/DerivedTypes.h</a></li></ul></details>
+<p>Every value in LLVM IR has a type, and every instruction states the types it works on. Types are simple and structural: there are no classes, no signed versus unsigned integers, and only one kind of pointer. This page lists the types a beginner meets and how they are written.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers integer, floating-point, pointer, vector, array, struct, function, <code>void</code> and <code>label</code> types, and how they are represented in C++ by <code>Type</code> and its subclasses. How instructions use these types is covered in <a href="#arithmetic">Arithmetic</a> and <a href="#memory">Memory</a>.</p>
+<h2>The Type Kinds</h2>
+<p>Each <code>Type</code> object has a <code>TypeID</code> that says which kind it is. The enum is in <code>Type.h</code>:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Written as</th>
+<th><code>TypeID</code></th>
+<th>C++ class</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Integer</td><td><code>i1</code>, <code>i8</code>, <code>i32</code>, <code>i64</code>, any <code>iN</code></td><td><code>IntegerTyID</code></td><td><code>IntegerType</code></td></tr>
+<tr><td>Floating point</td><td><code>half</code>, <code>bfloat</code>, <code>float</code>, <code>double</code>, <code>fp128</code></td><td><code>HalfTyID</code>, <code>FloatTyID</code>, <code>DoubleTyID</code>, ...</td><td><code>Type</code></td></tr>
+<tr><td>Pointer</td><td><code>ptr</code>, <code>ptr addrspace(N)</code></td><td><code>PointerTyID</code></td><td><code>PointerType</code></td></tr>
+<tr><td>Fixed vector</td><td><code>&lt;4 x i32&gt;</code>, <code>&lt;2 x double&gt;</code></td><td><code>FixedVectorTyID</code></td><td><code>FixedVectorType</code></td></tr>
+<tr><td>Scalable vector</td><td><code>&lt;vscale x 4 x i32&gt;</code></td><td><code>ScalableVectorTyID</code></td><td><code>ScalableVectorType</code></td></tr>
+<tr><td>Array</td><td><code>[10 x i32]</code></td><td><code>ArrayTyID</code></td><td><code>ArrayType</code></td></tr>
+<tr><td>Struct</td><td><code>{ i32, ptr }</code>, <code>%struct.Point</code></td><td><code>StructTyID</code></td><td><code>StructType</code></td></tr>
+<tr><td>Function</td><td><code>i32 (i32, ptr)</code></td><td><code>FunctionTyID</code></td><td><code>FunctionType</code></td></tr>
+<tr><td>Void</td><td><code>void</code></td><td><code>VoidTyID</code></td><td><code>Type</code></td></tr>
+<tr><td>Label</td><td><code>label</code> (a basic block)</td><td><code>LabelTyID</code></td><td><code>Type</code></td></tr>
+</tbody>
+</table></div>
+<p><code>Type</code> provides predicates such as <code>isIntegerTy()</code>, <code>isPointerTy()</code>, <code>isStructTy()</code> and <code>isArrayTy()</code> that test the <code>TypeID</code>.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Type.h#L46-L79" target="_blank" rel="noopener">llvm/include/llvm/IR/Type.h:46-79</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Type.h#L257-L282" target="_blank" rel="noopener">llvm/include/llvm/IR/Type.h:257-282</a></p>
+<h2>Integers Have No Sign</h2>
+<p><code>i32</code> is just 32 bits. Whether those bits are signed is decided by the <em>instruction</em>: <code>sdiv</code> versus <code>udiv</code>, <code>icmp slt</code> versus <code>icmp ult</code>, <code>sext</code> versus <code>zext</code>. C <code>int</code> and <code>unsigned</code> both become <code>i32</code>.</p>
+<p><code>i1</code> is the boolean type: comparisons produce it and conditional branches consume it.</p>
+<pre><code class="language-llvm">; illustrative
+%q1 = sdiv i32 %a, %b        ; signed division
+%q2 = udiv i32 %a, %b        ; unsigned division of the same bits
+%lt = icmp slt i32 %a, %b    ; i1 result
+</code></pre>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/DerivedTypes.h#L42" target="_blank" rel="noopener">llvm/include/llvm/IR/DerivedTypes.h:42</a></p>
+<h2>Pointers Are Opaque</h2>
+<p>Older LLVM had typed pointers such as <code>i32*</code>. Current LLVM has one pointer type, <code>ptr</code>, that says nothing about what it points to. The type of the data comes from the instruction that accesses it:</p>
+<pre><code class="language-llvm">; illustrative
+%x = load i32, ptr %p          ; read 4 bytes as i32
+%y = load double, ptr %p       ; read 8 bytes as double from the same pointer
+</code></pre>
+<p>Only the address space can differ (<code>ptr addrspace(1)</code> is common on GPUs). If you read old tutorials, mentally replace every <code>T*</code> with <code>ptr</code> and remove the <code>bitcast</code>s between pointer types.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/DerivedTypes.h#L758" target="_blank" rel="noopener">llvm/include/llvm/IR/DerivedTypes.h:758</a></p>
+<h2>Aggregates: Arrays and Structs</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Type</th>
+<th>Example</th>
+<th>Element access</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Array</td><td><code>[4 x float]</code></td><td>Same type for every element; index can be a variable in <code>getelementptr</code></td></tr>
+<tr><td>Struct (literal)</td><td><code>{ i32, double }</code></td><td>Fields can differ; field index must be a constant</td></tr>
+<tr><td>Struct (identified)</td><td><code>%struct.Point = type { i32, i32 }</code></td><td>Same, but has a name and can be recursive through <code>ptr</code></td></tr>
+<tr><td>Packed struct</td><td><code>&lt;{ i8, i32 }&gt;</code></td><td>No padding between fields</td></tr>
+</tbody>
+</table></div>
+<pre><code class="language-llvm">; illustrative
+%struct.Node = type { i32, ptr }         ; int value; struct Node *next
+@table = global [3 x i32] [i32 1, i32 2, i32 3]
+</code></pre>
+<p>How these map to byte offsets (alignment and padding) is decided by the module's <code>target datalayout</code> string. See <a href="#memory">Memory</a> for the <code>getelementptr</code> arithmetic.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/DerivedTypes.h#L278" target="_blank" rel="noopener">llvm/include/llvm/IR/DerivedTypes.h:278</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/DerivedTypes.h#L458" target="_blank" rel="noopener">llvm/include/llvm/IR/DerivedTypes.h:458</a></p>
+<h2>Vectors</h2>
+<p>A vector type holds a fixed number of scalars that one instruction processes together, for SIMD:</p>
+<pre><code class="language-llvm">; illustrative
+%s = add &lt;4 x i32&gt; %a, %b                       ; four adds at once
+%e = extractelement &lt;4 x i32&gt; %s, i32 0          ; take lane 0
+</code></pre>
+<p>Scalable vectors, <code>&lt;vscale x 4 x i32&gt;</code>, have a length that is a multiple of a runtime constant <code>vscale</code>; they model AArch64 SVE and RISC-V V.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/DerivedTypes.h#L490" target="_blank" rel="noopener">llvm/include/llvm/IR/DerivedTypes.h:490</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/DerivedTypes.h#L650" target="_blank" rel="noopener">llvm/include/llvm/IR/DerivedTypes.h:650</a></p>
+<h2>Function Types</h2>
+<p>A function type is a return type and a list of parameter types, optionally variadic:</p>
+<pre><code class="language-llvm">; illustrative
+declare i32 @printf(ptr, ...)       ; type: i32 (ptr, ...)
+declare void @free(ptr)             ; type: void (ptr)
+</code></pre>
+<p>Functions themselves are values of type <code>ptr</code>; the function type is stored separately and used by <code>call</code>.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/DerivedTypes.h#L165" target="_blank" rel="noopener">llvm/include/llvm/IR/DerivedTypes.h:165</a></p>
+<h2>Types Are Unique</h2>
+<p>Types are created once per <code>LLVMContext</code> and shared: there is exactly one <code>i32</code> object, so passes compare types by pointer, <code>A-&gt;getType() == B-&gt;getType()</code>. In C++ you get them with calls such as <code>Type::getInt32Ty(Ctx)</code>, <code>PointerType::getUnqual(Ctx)</code> and <code>ArrayType::get(Elt, N)</code>.</p>
+<h2>Key Points</h2>
+<ul>
+<li>Integers carry no sign; instructions decide signedness.</li>
+<li>There is one pointer type, <code>ptr</code>; loads and stores state the accessed type.</li>
+<li>Struct and array layout comes from the data layout string.</li>
+</ul><nav class="pager" aria-label="Page navigation"><a class="prev" href="#structure"><span>Previous</span><b>2 Structure: Modules, Functions, Blocks and Values</b></a><a class="next" href="#arithmetic"><span>Next</span><b>4 Arithmetic, Bitwise and Cast Instructions</b></a></nav></section>
+<section class="page" id="page-arithmetic" data-id="arithmetic" data-num="4" hidden><h1>Arithmetic, Bitwise and Cast Instructions</h1>
+<details class="relsrc"><summary>Relevant source files</summary><p>The following files were used as context for generating this wiki page:</p><ul><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Instruction.def" target="_blank" rel="noopener">llvm/include/llvm/IR/Instruction.def</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/InstrTypes.h" target="_blank" rel="noopener">llvm/include/llvm/IR/InstrTypes.h</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Operator.h" target="_blank" rel="noopener">llvm/include/llvm/IR/Operator.h</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/FMF.h" target="_blank" rel="noopener">llvm/include/llvm/IR/FMF.h</a></li></ul></details>
+<p>Arithmetic instructions take two operands of the same type and produce a result of that type. Cast instructions change a value from one type to another. Both groups also carry optional <em>flags</em> (<code>nsw</code>, <code>nuw</code>, <code>exact</code>, fast-math flags) that record extra facts the optimizer may use.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers the binary operators (integer, floating point, shifts and bitwise), the unary <code>fneg</code>, the poison-generating flags, fast-math flags and the cast instructions. Comparisons are on <a href="#compare">Compare and Select</a>.</p>
+<h2>Binary Operators</h2>
+<p>Every binary operator has the form <code>%r = &lt;op&gt; [flags] &lt;type&gt; %a, %b</code>. Both operands and the result have the same type, which may be a scalar or a vector.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Integer</th>
+<th>Floating point</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>add</code></td><td><code>fadd</code></td><td>Addition</td></tr>
+<tr><td><code>sub</code></td><td><code>fsub</code></td><td>Subtraction</td></tr>
+<tr><td><code>mul</code></td><td><code>fmul</code></td><td>Multiplication</td></tr>
+<tr><td><code>udiv</code>, <code>sdiv</code></td><td><code>fdiv</code></td><td>Division (unsigned, signed)</td></tr>
+<tr><td><code>urem</code>, <code>srem</code></td><td><code>frem</code></td><td>Remainder</td></tr>
+<tr><td><code>shl</code></td><td></td><td>Shift left</td></tr>
+<tr><td><code>lshr</code>, <code>ashr</code></td><td></td><td>Shift right: logical (fill with 0) or arithmetic (copy sign bit)</td></tr>
+<tr><td><code>and</code>, <code>or</code>, <code>xor</code></td><td></td><td>Bitwise operations</td></tr>
+</tbody>
+</table></div>
+<p>The unary <code>fneg</code> negates a floating-point value. In C++ all of these are <code>BinaryOperator</code> (or <code>UnaryOperator</code> for <code>fneg</code>), and <code>I-&gt;getOpcode()</code> tells them apart.</p>
+<pre><code class="language-llvm">; illustrative: (a * 4 + b) &gt;&gt; 1, all unsigned 32-bit
+%m = mul i32 %a, 4
+%s = add i32 %m, %b
+%r = lshr i32 %s, 1
+</code></pre>
+<p>There is no <code>neg</code> or <code>not</code> instruction: <code>-x</code> is <code>sub i32 0, %x</code> and <code>~x</code> is <code>xor i32 %x, -1</code>.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Instruction.def#L142-L168" target="_blank" rel="noopener">llvm/include/llvm/IR/Instruction.def:142-168</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/InstrTypes.h#L206" target="_blank" rel="noopener">llvm/include/llvm/IR/InstrTypes.h:206</a></p>
+<h2>Undefined Behaviour: Poison and the Wrap Flags</h2>
+<p>Integer <code>add</code>, <code>sub</code>, <code>mul</code> and <code>shl</code> wrap around by default (modulo 2^N), like C unsigned arithmetic. Flags add a promise:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Applies to</th>
+<th>Promise</th>
+<th>If broken</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>nuw</code></td><td><code>add</code>, <code>sub</code>, <code>mul</code>, <code>shl</code></td><td>No unsigned overflow</td><td>Result is <strong>poison</strong></td></tr>
+<tr><td><code>nsw</code></td><td><code>add</code>, <code>sub</code>, <code>mul</code>, <code>shl</code></td><td>No signed overflow</td><td>Result is poison</td></tr>
+<tr><td><code>exact</code></td><td><code>udiv</code>, <code>sdiv</code>, <code>lshr</code>, <code>ashr</code></td><td>No non-zero remainder / no bits shifted out</td><td>Result is poison</td></tr>
+<tr><td><code>disjoint</code></td><td><code>or</code></td><td>No bit is set in both operands</td><td>Result is poison</td></tr>
+</tbody>
+</table></div>
+<p>Clang puts <code>nsw</code> on signed <code>int</code> arithmetic because signed overflow is undefined in C. That lets passes reason like a mathematician: with <code>nsw</code>, <code>(x + 1) &gt; x</code> folds to <code>true</code>; without it, it does not, because <code>INT_MAX + 1</code> wraps to <code>INT_MIN</code>.</p>
+<p><em>Poison</em> is a special value meaning "this computation went wrong". It is not immediate undefined behaviour: it spreads through later arithmetic, and only becomes undefined behaviour when it reaches something with a side effect, such as a branch condition or a store address. <code>freeze</code> turns poison into an arbitrary but fixed value.</p>
+<p>Division by zero is immediate undefined behaviour, not poison, which is why passes are careful about moving <code>udiv</code> and <code>sdiv</code>.</p>
+<p>In C++, <code>OverflowingBinaryOperator</code> exposes <code>hasNoUnsignedWrap()</code> and <code>hasNoSignedWrap()</code>, and <code>PossiblyExactOperator</code> exposes <code>isExact()</code>.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Operator.h#L78-L84" target="_blank" rel="noopener">llvm/include/llvm/IR/Operator.h:78-84</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Operator.h#L156" target="_blank" rel="noopener">llvm/include/llvm/IR/Operator.h:156</a></p>
+<h2>Fast-Math Flags</h2>
+<p>Floating-point instructions follow IEEE-754 by default, so <code>(a + b) + c</code> cannot be reassociated. Fast-math flags relax that per instruction:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Allows</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>reassoc</code></td><td>Reassociation, <code>(a+b)+c</code> to <code>a+(b+c)</code></td></tr>
+<tr><td><code>nnan</code></td><td>Assume no NaN inputs or results</td></tr>
+<tr><td><code>ninf</code></td><td>Assume no infinities</td></tr>
+<tr><td><code>nsz</code></td><td>Ignore the sign of zero</td></tr>
+<tr><td><code>arcp</code></td><td>Use <code>a * (1/b)</code> for <code>a / b</code></td></tr>
+<tr><td><code>contract</code></td><td>Fuse <code>a*b + c</code> into a fused multiply-add</td></tr>
+<tr><td><code>afn</code></td><td>Use approximate math library functions</td></tr>
+<tr><td><code>fast</code></td><td>All of the above</td></tr>
+</tbody>
+</table></div>
+<pre><code class="language-llvm">%s = fadd fast float %a, %b     ; illustrative, from -ffast-math
+</code></pre>
+<p>These flags live in <code>FastMathFlags</code> and are reached through <code>FPMathOperator</code>.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/FMF.h#L23-L33" target="_blank" rel="noopener">llvm/include/llvm/IR/FMF.h:23-33</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Operator.h#L202" target="_blank" rel="noopener">llvm/include/llvm/IR/Operator.h:202</a></p>
+<h2>Casts</h2>
+<p>A cast is written <code>%r = &lt;cast&gt; &lt;srcty&gt; %v to &lt;dstty&gt;</code>.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Cast</th>
+<th>From</th>
+<th>To</th>
+<th>Example C source</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>trunc</code></td><td>wider integer</td><td>narrower integer</td><td><code>(char)i</code></td></tr>
+<tr><td><code>zext</code></td><td>narrower integer</td><td>wider, filling with zeros</td><td><code>(unsigned long)u</code></td></tr>
+<tr><td><code>sext</code></td><td>narrower integer</td><td>wider, copying the sign bit</td><td><code>(long)i</code></td></tr>
+<tr><td><code>fptrunc</code>, <code>fpext</code></td><td>float type</td><td>smaller / larger float type</td><td><code>(float)d</code>, <code>(double)f</code></td></tr>
+<tr><td><code>fptoui</code>, <code>fptosi</code></td><td>float</td><td>integer</td><td><code>(int)f</code></td></tr>
+<tr><td><code>uitofp</code>, <code>sitofp</code></td><td>integer</td><td>float</td><td><code>(double)i</code></td></tr>
+<tr><td><code>ptrtoint</code>, <code>inttoptr</code></td><td>pointer / integer</td><td>integer / pointer</td><td><code>(uintptr_t)p</code></td></tr>
+<tr><td><code>ptrtoaddr</code></td><td>pointer</td><td>integer address only</td><td>(new in this LLVM version)</td></tr>
+<tr><td><code>bitcast</code></td><td>any</td><td>same size, reinterpret the bits</td><td><code>memcpy</code> type punning</td></tr>
+<tr><td><code>addrspacecast</code></td><td>pointer</td><td>pointer in another address space</td><td>GPU code</td></tr>
+</tbody>
+</table></div>
+<pre><code class="language-llvm">; illustrative: long f(char c) { return c; }
+%w = sext i8 %c to i64
+</code></pre>
+<p><code>zext</code> can carry <code>nneg</code> (the input is non-negative) and <code>trunc</code> can carry <code>nuw</code>/<code>nsw</code> (no bits lost); breaking these promises gives poison.</p>
+<p>All casts derive from <code>CastInst</code>.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Instruction.def#L184-L199" target="_blank" rel="noopener">llvm/include/llvm/IR/Instruction.def:184-199</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/InstrTypes.h#L512" target="_blank" rel="noopener">llvm/include/llvm/IR/InstrTypes.h:512</a></p>
+<h2>Key Points</h2>
+<ul>
+<li>Binary operators require matching operand and result types; signedness is in the opcode.</li>
+<li><code>nsw</code>, <code>nuw</code> and <code>exact</code> are promises; breaking one gives poison, not a wrong number.</li>
+<li>Fast-math flags are per instruction, so one function can mix strict and fast code.</li>
+</ul><nav class="pager" aria-label="Page navigation"><a class="prev" href="#types"><span>Previous</span><b>3 Type System</b></a><a class="next" href="#compare"><span>Next</span><b>5 Compare and Select</b></a></nav></section>
+<section class="page" id="page-compare" data-id="compare" data-num="5" hidden><h1>Compare and Select</h1>
+<details class="relsrc"><summary>Relevant source files</summary><p>The following files were used as context for generating this wiki page:</p><ul><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/InstrTypes.h" target="_blank" rel="noopener">llvm/include/llvm/IR/InstrTypes.h</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Instructions.h" target="_blank" rel="noopener">llvm/include/llvm/IR/Instructions.h</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Instruction.def" target="_blank" rel="noopener">llvm/include/llvm/IR/Instruction.def</a></li></ul></details>
+<p>Comparisons produce an <code>i1</code> (true or false). <code>icmp</code> compares integers and pointers, <code>fcmp</code> compares floating-point values, and <code>select</code> picks one of two values based on an <code>i1</code>. Together they express every <code>if</code>, <code>?:</code>, <code>min</code> and <code>max</code> in a program.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers <code>icmp</code> and its ten predicates, <code>fcmp</code> and its sixteen predicates (including what "ordered" means), and <code>select</code>. Using an <code>i1</code> to branch is on <a href="#control-flow">Control Flow</a>.</p>
+<h2>icmp</h2>
+<p>The form is <code>%c = icmp &lt;pred&gt; &lt;type&gt; %a, %b</code>. Because integers carry no sign (see <a href="#types">Type System</a>), the predicate says whether to compare as signed or unsigned:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Predicate</th>
+<th>Meaning</th>
+<th>C example (<code>int a, b</code>)</th>
+<th>C example (<code>unsigned a, b</code>)</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>eq</code></td><td>equal</td><td><code>a == b</code></td><td><code>a == b</code></td></tr>
+<tr><td><code>ne</code></td><td>not equal</td><td><code>a != b</code></td><td><code>a != b</code></td></tr>
+<tr><td><code>sgt</code> / <code>ugt</code></td><td>greater than</td><td><code>a &gt; b</code></td><td><code>a &gt; b</code></td></tr>
+<tr><td><code>sge</code> / <code>uge</code></td><td>greater or equal</td><td><code>a &gt;= b</code></td><td><code>a &gt;= b</code></td></tr>
+<tr><td><code>slt</code> / <code>ult</code></td><td>less than</td><td><code>a &lt; b</code></td><td><code>a &lt; b</code></td></tr>
+<tr><td><code>sle</code> / <code>ule</code></td><td>less or equal</td><td><code>a &lt;= b</code></td><td><code>a &lt;= b</code></td></tr>
+</tbody>
+</table></div>
+<pre><code class="language-llvm">; illustrative: int is_neg(int x) { return x &lt; 0; }
+%c = icmp slt i32 %x, 0
+%r = zext i1 %c to i32
+ret i32 %r
+</code></pre>
+<p>The same bits give different answers: for <code>%x = -1</code> (all ones), <code>icmp slt i32 %x, 0</code> is true but <code>icmp ult i32 %x, 0</code> is false, because unsigned all-ones is the largest value.</p>
+<p><code>icmp</code> also works on vectors, giving a vector of <code>i1</code>, and on <code>ptr</code>, comparing addresses.</p>
+<p>In C++ the predicates are the <code>CmpInst::Predicate</code> enum; <code>ICMP_EQ</code> is 32 through <code>ICMP_SLE</code> at 41.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/InstrTypes.h#L728" target="_blank" rel="noopener">llvm/include/llvm/IR/InstrTypes.h:728</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/InstrTypes.h#L761-L773" target="_blank" rel="noopener">llvm/include/llvm/IR/InstrTypes.h:761-773</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Instructions.h#L1262" target="_blank" rel="noopener">llvm/include/llvm/IR/Instructions.h:1262</a></p>
+<h2>fcmp and NaN</h2>
+<p>Floating-point comparison has a complication: NaN (not a number) is unordered, it is neither less than, equal to nor greater than anything, including itself. Every <code>fcmp</code> predicate therefore states what to return when either operand is NaN:</p>
+<ul>
+<li><strong>Ordered</strong> predicates (<code>o</code> prefix) return false if either operand is NaN.</li>
+<li><strong>Unordered</strong> predicates (<code>u</code> prefix) return true if either operand is NaN.</li>
+</ul>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Ordered</th>
+<th>Unordered</th>
+<th>Relation</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>oeq</code></td><td><code>ueq</code></td><td>equal</td></tr>
+<tr><td><code>one</code></td><td><code>une</code></td><td>not equal</td></tr>
+<tr><td><code>ogt</code></td><td><code>ugt</code></td><td>greater than</td></tr>
+<tr><td><code>oge</code></td><td><code>uge</code></td><td>greater or equal</td></tr>
+<tr><td><code>olt</code></td><td><code>ult</code></td><td>less than</td></tr>
+<tr><td><code>ole</code></td><td><code>ule</code></td><td>less or equal</td></tr>
+<tr><td><code>ord</code></td><td><code>uno</code></td><td>"neither is NaN" / "at least one is NaN"</td></tr>
+<tr><td><code>false</code></td><td><code>true</code></td><td>always false / always true</td></tr>
+</tbody>
+</table></div>
+<p>C's <code>a == b</code> on doubles is <code>fcmp oeq</code>; C's <code>a != b</code> is <code>fcmp une</code>, because <code>NaN != NaN</code> is true in C. <code>isnan(x)</code> can be written <code>fcmp uno double %x, %x</code>.</p>
+<p>The enum comment in <code>InstrTypes.h</code> shows the encoding: four bits U, L, G, E (unordered, less, greater, equal), and each predicate is the set of outcomes for which it is true. For example <code>FCMP_OEQ = 1</code> is just E and <code>FCMP_UNO = 8</code> is just U.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/InstrTypes.h#L740-L760" target="_blank" rel="noopener">llvm/include/llvm/IR/InstrTypes.h:740-760</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Instructions.h#L1495" target="_blank" rel="noopener">llvm/include/llvm/IR/Instructions.h:1495</a></p>
+<h2>select</h2>
+<p><code>%r = select i1 %c, &lt;type&gt; %t, &lt;type&gt; %f</code> is <code>c ? t : f</code> without a branch. Both <code>%t</code> and <code>%f</code> are already computed; <code>select</code> only chooses.</p>
+<pre><code class="language-llvm">; illustrative: int max(int a, int b) { return a &gt; b ? a : b; }
+define i32 @max(i32 %a, i32 %b) {
+entry:
+  %gt = icmp sgt i32 %a, %b
+  %r = select i1 %gt, i32 %a, i32 %b
+  ret i32 %r
+}
+</code></pre>
+<p>The optimizer turns small <code>if</code>/<code>else</code> diamonds into <code>select</code> when both sides are cheap and safe to compute (<code>simplifycfg</code> does this, see <a href="#common-passes">Common Passes</a>), because a select avoids a branch that may be mispredicted. The back end can lower <code>select</code> to a conditional move such as AArch64 <code>csel</code>.</p>
+<p>A vector <code>select</code> takes a vector of <code>i1</code> and picks per lane. Recognised <code>select</code> shapes such as <code>min</code>/<code>max</code> are often rewritten to intrinsics such as <code>llvm.smax.i32</code>.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Instructions.h#L1776" target="_blank" rel="noopener">llvm/include/llvm/IR/Instructions.h:1776</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Instruction.def#L207-L212" target="_blank" rel="noopener">llvm/include/llvm/IR/Instruction.def:207-212</a></p>
+<h2>Key Points</h2>
+<ul>
+<li><code>icmp</code> predicates pick signed or unsigned; <code>fcmp</code> predicates pick what NaN means.</li>
+<li>Results are <code>i1</code>; use <code>zext</code> to turn one into a C <code>int</code>.</li>
+<li><code>select</code> chooses between two already computed values without branching.</li>
+</ul><nav class="pager" aria-label="Page navigation"><a class="prev" href="#arithmetic"><span>Previous</span><b>4 Arithmetic, Bitwise and Cast Instructions</b></a><a class="next" href="#memory"><span>Next</span><b>6 Memory: alloca, load, store and getelementptr</b></a></nav></section>
+<section class="page" id="page-memory" data-id="memory" data-num="6" hidden><h1>Memory: alloca, load, store and getelementptr</h1>
+<details class="relsrc"><summary>Relevant source files</summary><p>The following files were used as context for generating this wiki page:</p><ul><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Instruction.def" target="_blank" rel="noopener">llvm/include/llvm/IR/Instruction.def</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Instructions.h" target="_blank" rel="noopener">llvm/include/llvm/IR/Instructions.h</a></li></ul></details>
+<p>SSA values live in unlimited virtual registers, but programs also need memory: stack variables, globals, the heap and anything reached through a pointer. LLVM IR touches memory only through a few explicit instructions. <code>alloca</code> reserves stack space, <code>load</code> reads, <code>store</code> writes, and <code>getelementptr</code> computes addresses without touching memory at all.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers <code>alloca</code>, <code>load</code>, <code>store</code>, <code>getelementptr</code> (with worked offset calculations), and gives a short introduction to atomics and fences. How <code>mem2reg</code> removes most <code>alloca</code>s is on <a href="#ssa-phi">SSA and Phi</a>.</p>
+<h2>The Memory Instructions</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Opcode</th>
+<th>C++ class</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>alloca</code></td><td><code>AllocaInst</code></td><td>Reserve space in the current function's stack frame</td></tr>
+<tr><td><code>load</code></td><td><code>LoadInst</code></td><td>Read a value of a stated type from an address</td></tr>
+<tr><td><code>store</code></td><td><code>StoreInst</code></td><td>Write a value to an address</td></tr>
+<tr><td><code>getelementptr</code></td><td><code>GetElementPtrInst</code></td><td>Compute an address from a base pointer and indices</td></tr>
+<tr><td><code>fence</code></td><td><code>FenceInst</code></td><td>Order memory operations between threads</td></tr>
+<tr><td><code>cmpxchg</code></td><td><code>AtomicCmpXchgInst</code></td><td>Atomic compare and exchange</td></tr>
+<tr><td><code>atomicrmw</code></td><td><code>AtomicRMWInst</code></td><td>Atomic read-modify-write (<code>add</code>, <code>xchg</code>, <code>max</code>, ...)</td></tr>
+</tbody>
+</table></div>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Instruction.def#L171-L179" target="_blank" rel="noopener">llvm/include/llvm/IR/Instruction.def:171-179</a></p>
+<h2>alloca</h2>
+<pre><code class="language-llvm">%x = alloca i32, align 4             ; illustrative: int x;
+%buf = alloca [16 x i8], align 1     ; char buf[16];
+</code></pre>
+<p><code>alloca</code> returns a <code>ptr</code> to fresh stack memory that is freed automatically when the function returns. The memory starts uninitialised. Clang puts every local variable, and every parameter, in an <code>alloca</code> in the entry block, because that is easy to generate; <code>mem2reg</code> later turns most of them into SSA values.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Instructions.h#L65" target="_blank" rel="noopener">llvm/include/llvm/IR/Instructions.h:65</a></p>
+<h2>load and store</h2>
+<pre><code class="language-llvm">; illustrative: x = x + 1;
+%old = load i32, ptr %x, align 4
+%new = add nsw i32 %old, 1
+store i32 %new, ptr %x, align 4
+</code></pre>
+<ul>
+<li><code>load &lt;type&gt;, ptr &lt;addr&gt;</code> reads. Because pointers are opaque, the type is written on the instruction.</li>
+<li><code>store &lt;type&gt; &lt;value&gt;, ptr &lt;addr&gt;</code> writes. The value comes first, then the address. <code>store</code> produces no value.</li>
+<li><code>align N</code> promises that the address is a multiple of N. Lying about alignment is undefined behaviour.</li>
+<li><code>volatile</code> (<code>load volatile i32, ...</code>) forbids the optimizer from removing or merging the access, for memory-mapped hardware.</li>
+</ul>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Instructions.h#L197" target="_blank" rel="noopener">llvm/include/llvm/IR/Instructions.h:197</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Instructions.h#L338" target="_blank" rel="noopener">llvm/include/llvm/IR/Instructions.h:338</a></p>
+<h2>getelementptr</h2>
+<p><code>getelementptr</code> (GEP) computes <code>base + offset</code>, where the offset comes from walking a type with a list of indices. <strong>It never reads memory</strong>; it only does arithmetic. Its form is:</p>
+<pre><code class="language-text">%p = getelementptr [inbounds] &lt;source element type&gt;, ptr %base, &lt;idx0&gt;, &lt;idx1&gt;, ...
+</code></pre>
+<p>The rules:</p>
+<ol>
+<li>The first index steps over whole copies of the source element type, as in C pointer arithmetic <code>base + idx0</code>.</li>
+<li>Each later index steps into the current type: an array index picks an element, a struct index (always a constant <code>i32</code>) picks a field.</li>
+</ol>
+<h3>Worked Examples</h3>
+<p>These assume the AArch64 data layout: <code>i32</code> is 4 bytes, <code>ptr</code> and <code>i64</code> are 8 bytes, aligned to their size.</p>
+<p><strong>Array element.</strong> <code>int a[10]; ... &amp;a[i]</code></p>
+<pre><code class="language-llvm">; illustrative
+@a = global [10 x i32] zeroinitializer
+%p = getelementptr inbounds [10 x i32], ptr @a, i64 0, i64 %i
+</code></pre>
+<p>Index 0 steps over 0 whole arrays, index <code>%i</code> picks element <code>i</code>: offset = 0 * 40 + i * 4.</p>
+<p>The same address can be written with a simpler source type, and newer Clang usually emits this form:</p>
+<pre><code class="language-llvm">%p = getelementptr inbounds i32, ptr @a, i64 %i      ; offset = i * 4
+</code></pre>
+<p><strong>Struct field.</strong> <code>struct Point { int x; int y; }; ... &amp;pts[1].y</code></p>
+<pre><code class="language-llvm">; illustrative
+%struct.Point = type { i32, i32 }
+%q = getelementptr inbounds %struct.Point, ptr %pts, i64 1, i32 1
+</code></pre>
+<p>Index 1 steps over one whole <code>Point</code> (8 bytes); field index 1 picks <code>y</code> at offset 4 within it. Total offset 12.</p>
+<p><strong>Struct with padding.</strong> <code>struct Node { int v; struct Node *next; }; ... &amp;n-&gt;next</code></p>
+<pre><code class="language-llvm">; illustrative
+%struct.Node = type { i32, ptr }
+%nx = getelementptr inbounds %struct.Node, ptr %n, i64 0, i32 1
+</code></pre>
+<p><code>ptr</code> is 8-byte aligned, so there are 4 padding bytes after <code>v</code> and <code>next</code> is at offset 8, not 4. The data layout decides this, not the GEP.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Example</th>
+<th>Indices</th>
+<th>Offset in bytes</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>&amp;a[i]</code></td><td><code>0, %i</code> on <code>[10 x i32]</code></td><td><code>4*i</code></td></tr>
+<tr><td><code>&amp;pts[1].y</code></td><td><code>1, 1</code> on <code>{i32, i32}</code></td><td><code>8 + 4 = 12</code></td></tr>
+<tr><td><code>&amp;n-&gt;next</code></td><td><code>0, 1</code> on <code>{i32, ptr}</code></td><td><code>8</code></td></tr>
+</tbody>
+</table></div>
+<h3>inbounds</h3>
+<p><code>inbounds</code> promises that the base and the result point into the same allocated object (or one past its end). If that is false the result is poison. It lets alias analysis assume that <code>&amp;a[i]</code> cannot point into some other variable.</p>
+<p>A common beginner mistake is to think GEP dereferences a pointer. <code>p-&gt;next-&gt;v</code> needs two GEPs with a <code>load</code> between them, because following <code>next</code> reads memory:</p>
+<pre><code class="language-llvm">; illustrative: p-&gt;next-&gt;v
+%nextaddr = getelementptr inbounds %struct.Node, ptr %p, i64 0, i32 1
+%next = load ptr, ptr %nextaddr, align 8
+%vaddr = getelementptr inbounds %struct.Node, ptr %next, i64 0, i32 0
+%v = load i32, ptr %vaddr, align 4
+</code></pre>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Instructions.h#L1034" target="_blank" rel="noopener">llvm/include/llvm/IR/Instructions.h:1034</a></p>
+<h2>Atomics, Briefly</h2>
+<p>For multi-threaded code, loads and stores can be atomic with an ordering, and there are three extra instructions:</p>
+<pre><code class="language-llvm">; illustrative
+%v = load atomic i32, ptr %p acquire, align 4
+store atomic i32 1, ptr %p release, align 4
+%old = atomicrmw add ptr %counter, i32 1 seq_cst
+%pair = cmpxchg ptr %p, i32 %expected, i32 %new seq_cst seq_cst
+fence seq_cst
+</code></pre>
+<p>The orderings (<code>monotonic</code>, <code>acquire</code>, <code>release</code>, <code>acq_rel</code>, <code>seq_cst</code>) follow the C++11 memory model. <code>cmpxchg</code> returns a <code>{ i32, i1 }</code> struct: the old value and whether the exchange happened. Most optimizations leave atomics alone.</p>
+<h2>Key Points</h2>
+<ul>
+<li>Only <code>load</code>, <code>store</code>, atomics and calls touch memory; <code>getelementptr</code> is pure arithmetic.</li>
+<li>The first GEP index steps over whole objects; later indices step into arrays and structs.</li>
+<li>Clang emits an <code>alloca</code> per local variable; <code>mem2reg</code> removes most of them.</li>
+</ul><nav class="pager" aria-label="Page navigation"><a class="prev" href="#compare"><span>Previous</span><b>5 Compare and Select</b></a><a class="next" href="#control-flow"><span>Next</span><b>7 Control Flow: br, switch, ret and call</b></a></nav></section>
+<section class="page" id="page-control-flow" data-id="control-flow" data-num="7" hidden><h1>Control Flow: br, switch, ret and call</h1>
+<details class="relsrc"><summary>Relevant source files</summary><p>The following files were used as context for generating this wiki page:</p><ul><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Instruction.def" target="_blank" rel="noopener">llvm/include/llvm/IR/Instruction.def</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Instructions.h" target="_blank" rel="noopener">llvm/include/llvm/IR/Instructions.h</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/AsmParser/LLParser.cpp" target="_blank" rel="noopener">llvm/lib/AsmParser/LLParser.cpp</a></li></ul></details>
+<p>Inside a basic block, instructions run top to bottom. Between blocks, control moves only through the <em>terminator</em> at the end of each block. A terminator either jumps to other blocks (<code>br</code>, <code>switch</code>), leaves the function (<code>ret</code>), or states that control can never reach that point (<code>unreachable</code>). <code>call</code> is not a terminator: execution comes back to the next instruction after the call.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers <code>ret</code>, unconditional and conditional <code>br</code>, <code>switch</code>, <code>unreachable</code> and <code>call</code>, and gives a short introduction to <code>invoke</code> and exceptions. How terminators form a graph is on <a href="#cfg">CFG and Loops</a>.</p>
+<h2>The Terminators</h2>
+<p><code>Instruction.def</code> lists the terminators first, in lines 126-139:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Opcode (text)</th>
+<th>C++ class</th>
+<th>Successors</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>ret</code></td><td><code>ReturnInst</code></td><td>none</td><td>Return from the function</td></tr>
+<tr><td><code>br label %d</code></td><td><code>UncondBrInst</code></td><td>1</td><td>Unconditional jump</td></tr>
+<tr><td><code>br i1 %c, label %t, label %f</code></td><td><code>CondBrInst</code></td><td>2</td><td>Two-way conditional jump</td></tr>
+<tr><td><code>switch</code></td><td><code>SwitchInst</code></td><td>many</td><td>Multi-way jump on an integer</td></tr>
+<tr><td><code>indirectbr</code></td><td><code>IndirectBrInst</code></td><td>many</td><td>Jump to a computed block address</td></tr>
+<tr><td><code>invoke</code></td><td><code>InvokeInst</code></td><td>2</td><td>Call that may throw</td></tr>
+<tr><td><code>resume</code>, <code>cleanupret</code>, <code>catchret</code>, <code>catchswitch</code></td><td>...</td><td></td><td>Exception handling</td></tr>
+<tr><td><code>unreachable</code></td><td><code>UnreachableInst</code></td><td>none</td><td>Control never gets here</td></tr>
+<tr><td><code>callbr</code></td><td><code>CallBrInst</code></td><td>many</td><td><code>asm goto</code></td></tr>
+</tbody>
+</table></div>
+<p>&gt; <strong>Version note.</strong> Older LLVM releases, and most tutorials, use a single <code>BranchInst</code> class for both kinds of <code>br</code>. In this checkout it is split into <code>UncondBrInst</code> and <code>CondBrInst</code>. The text syntax is unchanged: the parser reads <code>br</code> and creates one class or the other depending on whether a condition is present.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Instruction.def#L126-L139" target="_blank" rel="noopener">llvm/include/llvm/IR/Instruction.def:126-139</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/AsmParser/LLParser.cpp#L8050-L8071" target="_blank" rel="noopener">llvm/lib/AsmParser/LLParser.cpp:8050-8071</a></p>
+<h2>ret</h2>
+<pre><code class="language-llvm">ret i32 %v        ; illustrative: return a value
+ret void          ; return from a void function
+</code></pre>
+<p>The type must match the function's return type. A function may contain several <code>ret</code> instructions, one in each exit block.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Instructions.h#L3065" target="_blank" rel="noopener">llvm/include/llvm/IR/Instructions.h:3065</a></p>
+<h2>br</h2>
+<pre><code class="language-llvm">; illustrative: int abs(int x) { if (x &lt; 0) x = -x; return x; }
+define i32 @abs(i32 %x) {
+entry:
+  %neg = icmp slt i32 %x, 0
+  br i1 %neg, label %then, label %done     ; conditional: CondBrInst
+
+then:
+  %nx = sub nsw i32 0, %x
+  br label %done                           ; unconditional: UncondBrInst
+
+done:
+  %r = phi i32 [ %nx, %then ], [ %x, %entry ]
+  ret i32 %r
+}
+</code></pre>
+<ul>
+<li>The condition of a conditional <code>br</code> must be an <code>i1</code>, usually from <code>icmp</code> or <code>fcmp</code>.</li>
+<li>Targets are written <code>label %name</code>. A label is a <code>BasicBlock</code> value used as an operand.</li>
+<li>If the condition is poison, the behaviour is undefined (see <a href="#arithmetic">Arithmetic</a>).</li>
+<li>The <code>phi</code> in <code>done</code> chooses <code>%x</code> or <code>%nx</code> depending on which block came before; this is explained on <a href="#ssa-phi">SSA and Phi</a>.</li>
+</ul>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Instructions.h#L3151" target="_blank" rel="noopener">llvm/include/llvm/IR/Instructions.h:3151</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Instructions.h#L3217" target="_blank" rel="noopener">llvm/include/llvm/IR/Instructions.h:3217</a></p>
+<h2>switch</h2>
+<pre><code class="language-llvm">; illustrative: switch (op) { case 0: ...; case 1: ...; default: ... }
+switch i32 %op, label %default [
+  i32 0, label %case0
+  i32 1, label %case1
+]
+</code></pre>
+<p>A <code>switch</code> names a default target, then a list of constant values and their targets. The back end lowers it to a jump table, a binary search of compares, or a bit test, whichever is cheaper. <code>simplifycfg</code> may turn a short chain of <code>icmp</code>/<code>br</code> into a <code>switch</code>, or the reverse.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Instructions.h#L3296" target="_blank" rel="noopener">llvm/include/llvm/IR/Instructions.h:3296</a></p>
+<h2>unreachable</h2>
+<p><code>unreachable</code> says that execution can never get here. Clang emits it after a call to a <code>noreturn</code> function such as <code>abort()</code>, and at the end of a non-void function that falls off its end. Optimizers treat reaching it as undefined behaviour, so they may delete any code path that must lead to it.</p>
+<pre><code class="language-llvm">call void @abort()        ; illustrative
+unreachable
+</code></pre>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Instructions.h#L4662" target="_blank" rel="noopener">llvm/include/llvm/IR/Instructions.h:4662</a></p>
+<h2>call</h2>
+<pre><code class="language-llvm">; illustrative
+%r = call i32 @add(i32 %a, i32 %b)
+call void @free(ptr %p)
+%r2 = tail call i32 %fnptr(i32 1)          ; indirect call through a pointer
+%m = call i32 @llvm.smax.i32(i32 %a, i32 %b) ; an intrinsic
+</code></pre>
+<ul>
+<li>The callee is a <code>ptr</code>: either a function name (direct call) or any pointer value (indirect call).</li>
+<li>The function type is written on the call, so with opaque pointers the call itself states the parameter types.</li>
+<li><code>tail</code> is a hint that the call can reuse the caller's stack frame; <code>musttail</code> makes that required.</li>
+<li>Functions whose names start with <code>llvm.</code> are <em>intrinsics</em>: built-in operations such as <code>llvm.memcpy</code>, <code>llvm.smax</code> or <code>llvm.dbg.value</code> that passes and back ends understand directly.</li>
+</ul>
+<p>How a call becomes argument registers and a branch-and-link instruction is covered by the <a href="llvm-backend-guide.html#cc-overview">Calling Conventions wiki</a>.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Instructions.h#L1597" target="_blank" rel="noopener">llvm/include/llvm/IR/Instructions.h:1597</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Instruction.def#L211" target="_blank" rel="noopener">llvm/include/llvm/IR/Instruction.def:211</a></p>
+<h2>invoke and landingpad, Briefly</h2>
+<p>In C++, a call that may throw must say where to go if it does. <code>invoke</code> is a call that is also a terminator with two successors:</p>
+<pre><code class="language-llvm">; illustrative
+%r = invoke i32 @may_throw()
+        to label %ok unwind label %lpad
+
+ok:
+  ret i32 %r
+
+lpad:
+  %ex = landingpad { ptr, i32 } cleanup
+  ; run destructors, then:
+  resume { ptr, i32 } %ex
+}
+</code></pre>
+<p>On a normal return control goes to <code>%ok</code>. If an exception is thrown it goes to <code>%lpad</code>, whose first instruction must be a <code>landingpad</code>. A plain <code>call</code> inside a function compiled with exceptions enabled is allowed only if the callee is <code>nounwind</code>, or if an exception may simply propagate out of the caller.</p>
+<h2>Key Points</h2>
+<ul>
+<li>Every block ends in exactly one terminator, and only terminators move control between blocks.</li>
+<li>In this checkout <code>br</code> is two classes, <code>UncondBrInst</code> and <code>CondBrInst</code>; the text form is still <code>br</code>.</li>
+<li><code>call</code> returns to the next instruction; <code>invoke</code> is a call that is also a terminator.</li>
+</ul><nav class="pager" aria-label="Page navigation"><a class="prev" href="#memory"><span>Previous</span><b>6 Memory: alloca, load, store and getelementptr</b></a><a class="next" href="#ssa-phi"><span>Next</span><b>8 SSA and Phi</b></a></nav></section>
+<section class="page" id="page-ssa-phi" data-id="ssa-phi" data-num="8" hidden><h1>SSA and Phi</h1>
+<details class="relsrc"><summary>Relevant source files</summary><p>The following files were used as context for generating this wiki page:</p><ul><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Instructions.h" target="_blank" rel="noopener">llvm/include/llvm/IR/Instructions.h</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Transforms/Utils/PromoteMemoryToRegister.cpp" target="_blank" rel="noopener">llvm/lib/Transforms/Utils/PromoteMemoryToRegister.cpp</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/Analysis/IteratedDominanceFrontier.h" target="_blank" rel="noopener">llvm/include/llvm/Analysis/IteratedDominanceFrontier.h</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Passes/PassRegistry.def" target="_blank" rel="noopener">llvm/lib/Passes/PassRegistry.def</a></li></ul></details>
+<p>SSA (static single assignment) form means every value is assigned exactly once in the program text. A C variable that is assigned in several places becomes several IR values. Where control paths join and different paths carry different values, a <code>phi</code> instruction picks the right one. This page explains why LLVM uses SSA, how <code>phi</code> works, and how the <code>mem2reg</code> pass builds SSA from the simpler code Clang emits.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers the SSA rule, the <code>phi</code> instruction and its placement rules, and the <code>mem2reg</code> pass with a before/after example. Dominance, which decides where <code>phi</code>s are needed, is explained in depth on <a href="#dominance">Dominance</a>.</p>
+<h2>The SSA Rule</h2>
+<p>In this C code <code>x</code> is assigned twice:</p>
+<pre><code class="language-c">int x = a;
+x = x + 1;
+return x * 2;
+</code></pre>
+<p>In SSA each assignment creates a new name (illustrative):</p>
+<pre><code class="language-llvm">%x1 = add i32 %a, 1
+%x2 = mul i32 %x1, 2
+ret i32 %x2
+</code></pre>
+<p>Because every value has one definition:</p>
+<ul>
+<li>"Which definition reaches this use?" has one answer: the operand pointer itself.</li>
+<li>A value can be replaced everywhere with <code>replaceAllUsesWith</code>, with no need to check for other assignments.</li>
+<li>Many analyses (constant propagation, dead code, value numbering) become simple walks over def-use chains.</li>
+</ul>
+<p>A second rule goes with it: <strong>a definition must dominate all its uses</strong>. Every path from the entry block to a use must pass through the definition, so the value always exists when it is used. The verifier checks this.</p>
+<h2>Why phi Is Needed</h2>
+<p>Straight-line code is easy. The problem is a join point:</p>
+<pre><code class="language-c">int x;
+if (c) x = 1; else x = 2;
+return x;
+</code></pre>
+<p>After the <code>if</code>, <code>x</code> is 1 or 2 depending on which branch ran. Neither definition dominates the <code>return</code>. A <code>phi</code> creates a new value that is selected by the edge control arrived on (illustrative):</p>
+<pre><code class="language-llvm">define i32 @pick(i1 %c) {
+entry:
+  br i1 %c, label %then, label %else
+then:
+  br label %join
+else:
+  br label %join
+join:
+  %x = phi i32 [ 1, %then ], [ 2, %else ]
+  ret i32 %x
+}
+</code></pre>
+<p><code>phi i32 [ 1, %then ], [ 2, %else ]</code> means "1 if we came from <code>%then</code>, 2 if we came from <code>%else</code>".</p>
+<pre class="mermaid">flowchart TD
+    E["entry: br %c"] --&gt; T["then"]
+    E --&gt; F["else"]
+    T --&gt;|"x = 1"| J["join: %x = phi [1,%then],[2,%else]"]
+    F --&gt;|"x = 2"| J
+</pre>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Instructions.h#L2727" target="_blank" rel="noopener">llvm/include/llvm/IR/Instructions.h:2727</a></p>
+<h2>phi Rules</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Reason</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>phi</code>s must be at the top of a block, before any other instruction</td><td>They conceptually run "on the edge", all at once, as control enters</td></tr>
+<tr><td>One incoming entry per predecessor edge</td><td>Each way in must say what value it brings</td></tr>
+<tr><td>Every incoming value has the same type as the <code>phi</code></td><td>Same as any other instruction</td></tr>
+<tr><td>An incoming value only needs to be available at the end of its predecessor, not in the <code>phi</code>'s block</td><td>The value travels along the edge</td></tr>
+</tbody>
+</table></div>
+<p>All <code>phi</code>s at the top of a block are evaluated together, so in a loop this swap is correct (illustrative):</p>
+<pre><code class="language-llvm">loop:
+  %a = phi i32 [ 0, %entry ], [ %b, %loop ]
+  %b = phi i32 [ 1, %entry ], [ %a, %loop ]
+</code></pre>
+<p><code>phi</code> is not a real machine instruction. Before register allocation the back end replaces each <code>phi</code> with copies at the end of the predecessor blocks; see the <a href="llvm-backend-guide.html#ra-phi-two-address">Register Allocation wiki</a>.</p>
+<p>In C++, <code>PHINode</code> has <code>getNumIncomingValues()</code>, <code>getIncomingValue(i)</code>, <code>getIncomingBlock(i)</code> and <code>addIncoming(V, BB)</code>. <code>BasicBlock::phis()</code> iterates over the <code>phi</code>s at the top of a block.</p>
+<h2>Clang Does Not Emit SSA for Variables</h2>
+<p>Building SSA directly is fiddly, so Clang does something simpler. At <code>-O0</code>, and as the first step at higher levels, every local variable gets an <code>alloca</code>, every read is a <code>load</code>, and every write is a <code>store</code>. Memory is not subject to the single-assignment rule, so this is valid IR. Then the <code>mem2reg</code> pass (or the more general <code>sroa</code>) promotes those stack slots to SSA values and inserts the <code>phi</code>s.</p>
+<h3>Before mem2reg</h3>
+<pre><code class="language-c">int pick(int c) { int x; if (c) x = 1; else x = 2; return x; }
+</code></pre>
+<p>(illustrative, shaped like <code>clang -O0 -Xclang -disable-O0-optnone -S -emit-llvm</code>)</p>
+<pre><code class="language-llvm">define i32 @pick(i32 %c) {
+entry:
+  %c.addr = alloca i32, align 4
+  %x = alloca i32, align 4
+  store i32 %c, ptr %c.addr, align 4
+  %0 = load i32, ptr %c.addr, align 4
+  %tobool = icmp ne i32 %0, 0
+  br i1 %tobool, label %if.then, label %if.else
+
+if.then:
+  store i32 1, ptr %x, align 4
+  br label %if.end
+
+if.else:
+  store i32 2, ptr %x, align 4
+  br label %if.end
+
+if.end:
+  %1 = load i32, ptr %x, align 4
+  ret i32 %1
+}
+</code></pre>
+<h3>After <code>opt -S -passes=mem2reg</code></h3>
+<p>(illustrative)</p>
+<pre><code class="language-llvm">define i32 @pick(i32 %c) {
+entry:
+  %tobool = icmp ne i32 %c, 0
+  br i1 %tobool, label %if.then, label %if.else
+
+if.then:
+  br label %if.end
+
+if.else:
+  br label %if.end
+
+if.end:
+  %x.0 = phi i32 [ 1, %if.then ], [ 2, %if.else ]
+  ret i32 %x.0
+}
+</code></pre>
+<p>The <code>alloca</code>s, <code>load</code>s and <code>store</code>s are gone. The load of <code>%c.addr</code> was replaced by <code>%c</code> directly, because only one store reached it. The load of <code>%x</code> became a <code>phi</code>, because two different stores reached it. <code>simplifycfg</code> would then turn the empty diamond into a <code>select</code>, see <a href="#common-passes">Common Passes</a>.</p>
+<p><code>mem2reg</code> is registered in <code>PassRegistry.def</code> as <code>FUNCTION_PASS("mem2reg", PromotePass())</code>.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Passes/PassRegistry.def#L491" target="_blank" rel="noopener">llvm/lib/Passes/PassRegistry.def:491</a></p>
+<h2>How mem2reg Works</h2>
+<p><code>PromoteMemoryToRegister.cpp</code> implements the classic algorithm (Cytron et al., 1991) in four steps:</p>
+<ol>
+<li><strong>Pick promotable allocas.</strong> <code>isAllocaPromotable</code> accepts an <code>alloca</code> only if it is used just by simple <code>load</code>s and <code>store</code>s (and a few harmless intrinsics). If its address escapes, for example by being passed to a call, it must stay in memory.</li>
+<li><strong>Find where the variable is live.</strong> <code>ComputeLiveInBlocks</code> finds the blocks where the variable's value is needed on entry. A <code>phi</code> in a block where it is not live would be dead, so these blocks restrict placement.</li>
+<li><strong>Place phis at the iterated dominance frontier.</strong> The blocks containing <code>store</code>s are the definition blocks. A <code>phi</code> is needed exactly where two different definitions first meet, which is the <em>dominance frontier</em> of the definition blocks, and repeated because each new <code>phi</code> is itself a definition. <code>ForwardIDFCalculator</code> computes this set, and <code>QueuePhiNode</code> inserts an empty <code>phi</code> in each block.</li>
+<li><strong>Rename.</strong> A walk over the CFG in dominator-tree order keeps the "current value" of each variable. A <code>store</code> updates it, a <code>load</code> is replaced by it, and on each edge the current value is added as an incoming value of the successor's <code>phi</code>s. Finally the <code>alloca</code>s and <code>store</code>s are deleted.</li>
+</ol>
+<pre class="mermaid">flowchart LR
+    A["Promotable allocas&lt;br/&gt;isAllocaPromotable"] --&gt; L["Live-in blocks&lt;br/&gt;ComputeLiveInBlocks"]
+    L --&gt; P["Insert phis at IDF&lt;br/&gt;ForwardIDFCalculator, QueuePhiNode"]
+    P --&gt; R["Rename loads/stores&lt;br/&gt;along dominator tree"]
+    R --&gt; D["Delete allocas"]
+</pre>
+<p>The public entry point used by passes is <code>PromoteMemToReg(Allocas, DT, ...)</code>, which needs a dominator tree.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Transforms/Utils/PromoteMemoryToRegister.cpp#L66" target="_blank" rel="noopener">llvm/lib/Transforms/Utils/PromoteMemoryToRegister.cpp:66</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Transforms/Utils/PromoteMemoryToRegister.cpp#L809" target="_blank" rel="noopener">llvm/lib/Transforms/Utils/PromoteMemoryToRegister.cpp:809</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Transforms/Utils/PromoteMemoryToRegister.cpp#L879-L895" target="_blank" rel="noopener">llvm/lib/Transforms/Utils/PromoteMemoryToRegister.cpp:879-895</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Transforms/Utils/PromoteMemoryToRegister.cpp#L1039" target="_blank" rel="noopener">llvm/lib/Transforms/Utils/PromoteMemoryToRegister.cpp:1039</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Transforms/Utils/PromoteMemoryToRegister.cpp#L1108" target="_blank" rel="noopener">llvm/lib/Transforms/Utils/PromoteMemoryToRegister.cpp:1108</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Transforms/Utils/PromoteMemoryToRegister.cpp#L1259" target="_blank" rel="noopener">llvm/lib/Transforms/Utils/PromoteMemoryToRegister.cpp:1259</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/Analysis/IteratedDominanceFrontier.h#L39-L55" target="_blank" rel="noopener">llvm/include/llvm/Analysis/IteratedDominanceFrontier.h:39-55</a></p>
+<h2>A Loop Example</h2>
+<p>A loop always needs a <code>phi</code> in its header, because the header is reached both from before the loop and from the end of the previous iteration (illustrative, after <code>mem2reg</code>):</p>
+<pre><code class="language-c">int sum(int n) { int s = 0; for (int i = 0; i &lt; n; i++) s += i; return s; }
+</code></pre>
+<pre><code class="language-llvm">define i32 @sum(i32 %n) {
+entry:
+  br label %for.cond
+
+for.cond:
+  %s.0 = phi i32 [ 0, %entry ], [ %add, %for.body ]
+  %i.0 = phi i32 [ 0, %entry ], [ %inc, %for.body ]
+  %cmp = icmp slt i32 %i.0, %n
+  br i1 %cmp, label %for.body, label %for.end
+
+for.body:
+  %add = add nsw i32 %s.0, %i.0
+  %inc = add nsw i32 %i.0, 1
+  br label %for.cond
+
+for.end:
+  ret i32 %s.0
+}
+</code></pre>
+<p>Here <code>%add</code> is used by a <code>phi</code> in <code>%for.cond</code> even though <code>%for.body</code> comes "later" in the text. That is allowed: the use is on the edge from <code>%for.body</code>, and <code>%add</code> dominates the end of <code>%for.body</code>.</p>
+<h2>Key Points</h2>
+<ul>
+<li>SSA: one definition per value, and the definition dominates every use.</li>
+<li><code>phi</code> picks a value by incoming edge; <code>phi</code>s sit at the top of a block.</li>
+<li>Clang emits <code>alloca</code>/<code>load</code>/<code>store</code>; <code>mem2reg</code> inserts <code>phi</code>s at the iterated dominance frontier and renames.</li>
+</ul><nav class="pager" aria-label="Page navigation"><a class="prev" href="#control-flow"><span>Previous</span><b>7 Control Flow: br, switch, ret and call</b></a><a class="next" href="#cfg"><span>Next</span><b>9 Control Flow Graph and Loops</b></a></nav></section>
+<section class="page" id="page-cfg" data-id="cfg" data-num="9" hidden><h1>Control Flow Graph and Loops</h1>
+<details class="relsrc"><summary>Relevant source files</summary><p>The following files were used as context for generating this wiki page:</p><ul><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/CFG.h" target="_blank" rel="noopener">llvm/include/llvm/IR/CFG.h</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Analysis/CFG.cpp" target="_blank" rel="noopener">llvm/lib/Analysis/CFG.cpp</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/Support/GenericLoopInfo.h" target="_blank" rel="noopener">llvm/include/llvm/Support/GenericLoopInfo.h</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/Analysis/LoopInfo.h" target="_blank" rel="noopener">llvm/include/llvm/Analysis/LoopInfo.h</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Passes/PassRegistry.def" target="_blank" rel="noopener">llvm/lib/Passes/PassRegistry.def</a></li></ul></details>
+<p>The control flow graph (CFG) of a function has one node per basic block and one edge for each way a terminator can jump. LLVM does not store the CFG as a separate data structure: successors are read from the terminator's operands, and predecessors are found by walking the block's use list. Loops are found from the CFG by the <code>LoopInfo</code> analysis.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers predecessors and successors, the entry and exit blocks, critical edges, and natural loops with their header, preheader, latch and exits. The dominance theory that loop detection relies on is on <a href="#dominance">Dominance</a>.</p>
+<h2>Successors and Predecessors</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Query</th>
+<th>How LLVM answers it</th>
+<th>Cost</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>successors(BB)</code></td><td>The block operands of <code>BB</code>'s terminator</td><td>Constant per successor</td></tr>
+<tr><td><code>predecessors(BB)</code></td><td>Users of <code>BB</code> (as a <code>Value</code>) that are terminators</td><td>Walks the use list</td></tr>
+<tr><td><code>pred_empty(BB)</code></td><td>No predecessors (entry block, or unreachable)</td><td></td></tr>
+<tr><td><code>BB-&gt;getSinglePredecessor()</code></td><td>The one predecessor, or null</td><td></td></tr>
+</tbody>
+</table></div>
+<pre><code class="language-cpp">// Illustrative: print the CFG edges of a function.
+for (BasicBlock &amp;BB : F)
+  for (BasicBlock *Succ : successors(&amp;BB))
+    errs() &lt;&lt; BB.getName() &lt;&lt; " -&gt; " &lt;&lt; Succ-&gt;getName() &lt;&lt; "\n";
+</code></pre>
+<p>Because a block is a <code>Value</code> and every branch uses it as an operand, the predecessor list is just the block's use list filtered to terminators. That is why <code>pred_begin</code> is an iterator over uses.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/CFG.h#L99-L119" target="_blank" rel="noopener">llvm/include/llvm/IR/CFG.h:99-119</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/CFG.h#L147" target="_blank" rel="noopener">llvm/include/llvm/IR/CFG.h:147</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/CFG.h#L170" target="_blank" rel="noopener">llvm/include/llvm/IR/CFG.h:170</a></p>
+<h2>A Worked CFG</h2>
+<p>Using <code>@sum</code> from <a href="#ssa-phi">SSA and Phi</a>:</p>
+<pre class="mermaid">flowchart TD
+    E["entry"] --&gt; C["for.cond&lt;br/&gt;(phis, icmp, br)"]
+    C --&gt;|true| B["for.body"]
+    C --&gt;|false| X["for.end&lt;br/&gt;ret"]
+    B --&gt;|back edge| C
+</pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Block</th>
+<th>Predecessors</th>
+<th>Successors</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>entry</code></td><td>none</td><td><code>for.cond</code></td></tr>
+<tr><td><code>for.cond</code></td><td><code>entry</code>, <code>for.body</code></td><td><code>for.body</code>, <code>for.end</code></td></tr>
+<tr><td><code>for.body</code></td><td><code>for.cond</code></td><td><code>for.cond</code></td></tr>
+<tr><td><code>for.end</code></td><td><code>for.cond</code></td><td>none (returns)</td></tr>
+</tbody>
+</table></div>
+<p><code>opt -passes=dot-cfg in.ll</code> writes one Graphviz <code>.dot</code> file per function (<code>.sum.dot</code> here), which <code>dot -Tpng</code> turns into a picture. The pass is registered as <code>FUNCTION_PASS("dot-cfg", CFGPrinterPass())</code>.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Passes/PassRegistry.def#L436" target="_blank" rel="noopener">llvm/lib/Passes/PassRegistry.def:436</a></p>
+<h2>Unreachable Blocks</h2>
+<p>A block with no path from the entry block is <em>unreachable</em>. It is valid IR, but analyses such as the dominator tree treat it specially and most passes skip it. <code>simplifycfg</code> deletes such blocks.</p>
+<h2>Critical Edges</h2>
+<p>An edge A → B is <strong>critical</strong> if A has more than one successor and B has more than one predecessor. In the diamond below, the edge <code>entry → join</code> is critical:</p>
+<pre class="mermaid">flowchart TD
+    E["entry: br %c, %then, %join"] --&gt; T["then"]
+    E --&gt;|critical| J["join"]
+    T --&gt; J
+</pre>
+<p>There is nowhere to put code that should run only on that edge: putting it at the end of <code>entry</code> also runs it on the way to <code>then</code>, and putting it at the start of <code>join</code> also runs it when coming from <code>then</code>. Passes that need to insert code on edges, such as PHI elimination or partial redundancy elimination, <em>split</em> the edge by inserting a new empty block between A and B. <code>isCriticalEdge(TI, SuccNum)</code> tests an edge, and <code>SplitCriticalEdge</code> in <code>BasicBlockUtils</code> splits it.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Analysis/CFG.cpp#L106-L112" target="_blank" rel="noopener">llvm/lib/Analysis/CFG.cpp:106-112</a></p>
+<h2>Natural Loops</h2>
+<p>A <strong>back edge</strong> is an edge whose target dominates its source (the target is always reached before the source). Each back edge defines a natural loop: the target is the loop <strong>header</strong>, and the loop body is every block that can reach the back edge's source without going through the header.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Definition</th>
+<th>In <code>@sum</code></th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Header</td><td>The single entry block of the loop; dominates every block in it</td><td><code>for.cond</code></td></tr>
+<tr><td>Latch</td><td>A block with a back edge to the header</td><td><code>for.body</code></td></tr>
+<tr><td>Preheader</td><td>The single block outside the loop that branches to the header, and only to it</td><td><code>entry</code></td></tr>
+<tr><td>Exiting block</td><td>A loop block with a successor outside the loop</td><td><code>for.cond</code></td></tr>
+<tr><td>Exit block</td><td>A block outside the loop reached from an exiting block</td><td><code>for.end</code></td></tr>
+</tbody>
+</table></div>
+<p>Loops nest: an inner loop's blocks are a subset of the outer loop's. <code>LoopInfo</code> builds a forest of <code>Loop</code> objects, each with its blocks and its sub-loops. The accessors are on <code>LoopBase</code>: <code>getHeader()</code> returns the first block, <code>getLoopPreheader()</code> and <code>getLoopLatch()</code> return null if there is no unique one.</p>
+<p>Many loop passes need a preheader (a place to hoist code into) and a single latch. The <code>loop-simplify</code> pass creates them, which is why it runs before <code>licm</code> and other loop passes.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/Support/GenericLoopInfo.h#L59" target="_blank" rel="noopener">llvm/include/llvm/Support/GenericLoopInfo.h:59</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/Support/GenericLoopInfo.h#L105" target="_blank" rel="noopener">llvm/include/llvm/Support/GenericLoopInfo.h:105</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/Support/GenericLoopInfo.h#L310-L320" target="_blank" rel="noopener">llvm/include/llvm/Support/GenericLoopInfo.h:310-320</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/Analysis/LoopInfo.h#L40" target="_blank" rel="noopener">llvm/include/llvm/Analysis/LoopInfo.h:40</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/Analysis/LoopInfo.h#L433" target="_blank" rel="noopener">llvm/include/llvm/Analysis/LoopInfo.h:433</a></p>
+<h2>Printing Loops</h2>
+<p><code>opt -disable-output -passes='print&lt;loops&gt;' sum.ll</code> prints the loop forest. For <code>@sum</code> the output has this shape (illustrative):</p>
+<pre><code class="language-text">Loop info for function 'sum':
+Loop at depth 1 containing: %for.cond&lt;header&gt;&lt;exiting&gt;,%for.body&lt;latch&gt;
+</code></pre>
+<p>The printer is <code>LoopPrinterPass</code>, registered as <code>print&lt;loops&gt;</code>; the analysis it prints is <code>LoopAnalysis</code>.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/Analysis/LoopInfo.h#L594-L605" target="_blank" rel="noopener">llvm/include/llvm/Analysis/LoopInfo.h:594-605</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Passes/PassRegistry.def#L526" target="_blank" rel="noopener">llvm/lib/Passes/PassRegistry.def:526</a></p>
+<h2>Key Points</h2>
+<ul>
+<li>The CFG is implicit: successors come from terminators, predecessors from use lists.</li>
+<li>A critical edge goes from a multi-successor block to a multi-predecessor block; split it to insert code on it.</li>
+<li>A natural loop has one header; <code>loop-simplify</code> gives it a preheader and a single latch.</li>
+</ul><nav class="pager" aria-label="Page navigation"><a class="prev" href="#ssa-phi"><span>Previous</span><b>8 SSA and Phi</b></a><a class="next" href="#dominance"><span>Next</span><b>10 Dominance, Dominator Tree and Dominance Frontier</b></a></nav></section>
+<section class="page" id="page-dominance" data-id="dominance" data-num="10" hidden><h1>Dominance, Dominator Tree and Dominance Frontier</h1>
+<details class="relsrc"><summary>Relevant source files</summary><p>The following files were used as context for generating this wiki page:</p><ul><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Dominators.h" target="_blank" rel="noopener">llvm/include/llvm/IR/Dominators.h</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/Support/GenericDomTree.h" target="_blank" rel="noopener">llvm/include/llvm/Support/GenericDomTree.h</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/Analysis/DominanceFrontier.h" target="_blank" rel="noopener">llvm/include/llvm/Analysis/DominanceFrontier.h</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/Analysis/PostDominators.h" target="_blank" rel="noopener">llvm/include/llvm/Analysis/PostDominators.h</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Passes/PassRegistry.def" target="_blank" rel="noopener">llvm/lib/Passes/PassRegistry.def</a></li></ul></details>
+<p>Block A <em>dominates</em> block B if every path from the entry block to B passes through A. Dominance answers "is this value guaranteed to have been computed here?", which is what SSA, loop detection, code motion and <code>phi</code> placement all need. LLVM computes it once per function as a <em>dominator tree</em> and keeps it up to date as passes change the CFG.</p>
+<h2>Purpose and Scope</h2>
+<p>This page defines dominance, immediate dominators, the dominator tree, the dominance frontier and post-dominance, works through an example, and shows the LLVM classes and printer passes. Use of these in <code>mem2reg</code> is on <a href="#ssa-phi">SSA and Phi</a>.</p>
+<h2>Definitions</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Term</th>
+<th>Definition</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>A <strong>dominates</strong> B</td><td>Every path from entry to B goes through A. Every block dominates itself.</td></tr>
+<tr><td>A <strong>strictly</strong> (properly) dominates B</td><td>A dominates B and A ≠ B</td></tr>
+<tr><td><strong>Immediate dominator</strong> idom(B)</td><td>The strict dominator of B closest to B. Every block except entry has exactly one.</td></tr>
+<tr><td><strong>Dominator tree</strong></td><td>Tree with an edge idom(B) → B for every B. The entry block is the root.</td></tr>
+<tr><td><strong>Dominance frontier</strong> DF(A)</td><td>Blocks B such that A dominates a predecessor of B but does not strictly dominate B: where A's dominance "ends"</td></tr>
+<tr><td>A <strong>post-dominates</strong> B</td><td>Every path from B to a function exit goes through A</td></tr>
+</tbody>
+</table></div>
+<h2>A Worked Example</h2>
+<p>(illustrative CFG)</p>
+<pre class="mermaid">flowchart TD
+    E["entry"] --&gt; A["A"]
+    A --&gt; B["B"]
+    A --&gt; C["C"]
+    B --&gt; D["D"]
+    C --&gt; D
+    D --&gt; A
+    D --&gt; X["exit"]
+</pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Block</th>
+<th>Dominators</th>
+<th>idom</th>
+<th>Dominance frontier</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>entry</td><td>entry</td><td>none</td><td>{}</td></tr>
+<tr><td>A</td><td>entry, A</td><td>entry</td><td>{A} (via the back edge from D)</td></tr>
+<tr><td>B</td><td>entry, A, B</td><td>A</td><td>{D}</td></tr>
+<tr><td>C</td><td>entry, A, C</td><td>A</td><td>{D}</td></tr>
+<tr><td>D</td><td>entry, A, D</td><td>A</td><td>{A}</td></tr>
+<tr><td>exit</td><td>entry, A, D, exit</td><td>D</td><td>{}</td></tr>
+</tbody>
+</table></div>
+<p>Neither B nor C dominates D, because D can be reached through the other one. So D's idom is A. The dominator tree is:</p>
+<pre class="mermaid">flowchart TD
+    E["entry"] --&gt; A["A"]
+    A --&gt; B["B"]
+    A --&gt; C["C"]
+    A --&gt; D["D"]
+    D --&gt; X["exit"]
+</pre>
+<p>Reading the frontier: a variable assigned in B needs a <code>phi</code> in D, where B's value meets C's. A variable assigned in D needs a <code>phi</code> in A, where the value from the previous iteration meets the value from <code>entry</code>. That is exactly the rule <code>mem2reg</code> uses, with the frontier iterated because each new <code>phi</code> is itself a definition.</p>
+<p>Since D → A goes to a block that dominates its source, it is a back edge, and A is a loop header; see <a href="#cfg">CFG and Loops</a>.</p>
+<h2>The Dominator Tree in LLVM</h2>
+<p><code>DominatorTree</code> is a <code>DominatorTreeBase&lt;BasicBlock, false&gt;</code> (the <code>false</code> means "not post-dominators"). Each node is a <code>DomTreeNode</code> with <code>getIDom()</code> and its children. The main queries:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Call</th>
+<th>Answers</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>DT.dominates(A, B)</code> on blocks</td><td>Does block A dominate block B</td></tr>
+<tr><td><code>DT.dominates(Def, UseInst)</code></td><td>Is <code>Def</code> available at instruction <code>UseInst</code> (handles instructions in the same block by order)</td></tr>
+<tr><td><code>DT.dominates(Def, U)</code> on a <code>Use</code></td><td>Is <code>Def</code> available at this use; for a <code>phi</code> use, checks the end of the incoming block</td></tr>
+<tr><td><code>DT.properlyDominates(A, B)</code></td><td>Strict dominance</td></tr>
+<tr><td><code>DT.getNode(BB)-&gt;getIDom()</code></td><td>Immediate dominator</td></tr>
+<tr><td><code>DT.findNearestCommonDominator(A, B)</code></td><td>Lowest block dominating both</td></tr>
+</tbody>
+</table></div>
+<p>A pass obtains it from the analysis manager:</p>
+<pre><code class="language-cpp">// Illustrative
+DominatorTree &amp;DT = AM.getResult&lt;DominatorTreeAnalysis&gt;(F);
+if (DT.dominates(Def, UserInst)) { /* safe to use Def here */ }
+</code></pre>
+<p>LLVM builds the tree with the Semi-NCA algorithm and can update it incrementally (<code>DomTreeUpdater</code>) when a pass adds or removes edges, rather than recomputing.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Dominators.h#L122" target="_blank" rel="noopener">llvm/include/llvm/IR/Dominators.h:122</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Dominators.h#L140-L175" target="_blank" rel="noopener">llvm/include/llvm/IR/Dominators.h:140-175</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Dominators.h#L241" target="_blank" rel="noopener">llvm/include/llvm/IR/Dominators.h:241</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/Support/GenericDomTree.h#L112" target="_blank" rel="noopener">llvm/include/llvm/Support/GenericDomTree.h:112</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/Support/GenericDomTree.h#L440-L449" target="_blank" rel="noopener">llvm/include/llvm/Support/GenericDomTree.h:440-449</a></p>
+<h2>Printing the Tree</h2>
+<pre><code class="language-text">opt -disable-output -passes='print&lt;domtree&gt;' example.ll
+</code></pre>
+<p>The output lists the tree with indentation by depth and DFS numbers in braces. For the example above it has this shape (illustrative):</p>
+<pre><code class="language-text">DominatorTree for function: example
+=============================--------------------------------
+Inorder Dominator Tree: DFSNumbers invalid: 0 slow queries.
+  [1] %entry {4294967295,4294967295} [0]
+    [2] %A {4294967295,4294967295} [1]
+      [3] %B {4294967295,4294967295} [2]
+      [3] %C {4294967295,4294967295} [2]
+      [3] %D {4294967295,4294967295} [2]
+        [4] %exit {4294967295,4294967295} [3]
+Roots: %entry
+</code></pre>
+<p>The number in the first brackets is the depth. <code>print&lt;postdomtree&gt;</code> prints the post-dominator tree the same way.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Dominators.h#L254" target="_blank" rel="noopener">llvm/include/llvm/IR/Dominators.h:254</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Passes/PassRegistry.def#L522" target="_blank" rel="noopener">llvm/lib/Passes/PassRegistry.def:522</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Passes/PassRegistry.def#L530" target="_blank" rel="noopener">llvm/lib/Passes/PassRegistry.def:530</a></p>
+<h2>Dominance Frontier</h2>
+<p><code>DominanceFrontier</code> stores DF(B) for every block. Most passes do not need the full table: <code>mem2reg</code> and SSA updating use <code>IDFCalculator</code>, which computes the <em>iterated</em> frontier of a set of blocks directly from the dominator tree (see <a href="#ssa-phi">SSA and Phi</a>).</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/Analysis/DominanceFrontier.h#L43" target="_blank" rel="noopener">llvm/include/llvm/Analysis/DominanceFrontier.h:43</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/Analysis/DominanceFrontier.h#L94" target="_blank" rel="noopener">llvm/include/llvm/Analysis/DominanceFrontier.h:94</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/Analysis/DominanceFrontier.h#L134" target="_blank" rel="noopener">llvm/include/llvm/Analysis/DominanceFrontier.h:134</a></p>
+<h2>Post-Dominance</h2>
+<p>Post-dominance is dominance on the reversed CFG, with the function exits as roots. In the example, D post-dominates B and C (both must pass through D to exit), and <code>exit</code> post-dominates everything.</p>
+<p>It answers "if B runs, is A certain to run afterwards?". Uses include:</p>
+<ul>
+<li><strong>Control dependence</strong>: B is control dependent on a branch if B post-dominates one successor of the branch but not the branch itself. Aggressive dead code elimination (<code>adce</code>) uses this to delete branches whose outcome does not matter.</li>
+<li>Sinking code to a point that is executed whenever the original was.</li>
+</ul>
+<p><code>PostDominatorTree</code> and <code>PostDominatorTreeAnalysis</code> are in <code>PostDominators.h</code>.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/Analysis/PostDominators.h#L29" target="_blank" rel="noopener">llvm/include/llvm/Analysis/PostDominators.h:29</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/Analysis/PostDominators.h#L48-L64" target="_blank" rel="noopener">llvm/include/llvm/Analysis/PostDominators.h:48-64</a></p>
+<h2>Key Points</h2>
+<ul>
+<li>A dominates B if every entry-to-B path goes through A; idom links form the dominator tree.</li>
+<li>The dominance frontier is where a block's dominance ends; <code>phi</code>s go at the iterated frontier of definitions.</li>
+<li>Post-dominance is dominance on the reversed CFG and gives control dependence.</li>
+</ul><nav class="pager" aria-label="Page navigation"><a class="prev" href="#cfg"><span>Previous</span><b>9 Control Flow Graph and Loops</b></a><a class="next" href="#dataflow"><span>Next</span><b>11 Data-flow Analysis</b></a></nav></section>
+<section class="page" id="page-dataflow" data-id="dataflow" data-num="11" hidden><h1>Data-flow Analysis</h1>
+<details class="relsrc"><summary>Relevant source files</summary><p>The following files were used as context for generating this wiki page:</p><ul><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Value.h" target="_blank" rel="noopener">llvm/include/llvm/IR/Value.h</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Use.h" target="_blank" rel="noopener">llvm/include/llvm/IR/Use.h</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Transforms/Utils/PromoteMemoryToRegister.cpp" target="_blank" rel="noopener">llvm/lib/Transforms/Utils/PromoteMemoryToRegister.cpp</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Transforms/Scalar/DCE.cpp" target="_blank" rel="noopener">llvm/lib/Transforms/Scalar/DCE.cpp</a></li></ul></details>
+<p>Data-flow analysis computes facts that hold at each point of a program, such as "which variables may still be read later" or "which assignments may reach here", by propagating information along CFG edges until nothing changes. Classic compiler textbooks present it on non-SSA code. In LLVM IR, SSA makes several of these analyses almost free, but the framework is still the way to think about anything that involves memory or whole-block facts.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers the general framework (direction, transfer function, meet, fixed point), three classic analyses (liveness, reaching definitions, available expressions), the worklist algorithm, and how SSA use-def chains replace much of this in LLVM. All examples are illustrative and worked by hand.</p>
+<h2>The Framework</h2>
+<p>Every data-flow analysis is defined by four choices:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Choice</th>
+<th>Meaning</th>
+<th>Options</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Domain</td><td>What a fact is</td><td>Usually a set: of variables, definitions or expressions</td></tr>
+<tr><td>Direction</td><td>Which way facts flow</td><td><strong>Forward</strong> (from entry, along edges) or <strong>backward</strong> (from exits, against edges)</td></tr>
+<tr><td>Transfer function</td><td>How a block changes the facts</td><td>Typically <code>OUT = GEN ∪ (IN − KILL)</code></td></tr>
+<tr><td>Meet</td><td>How facts from several edges combine</td><td><strong>Union</strong> ("may" analyses) or <strong>intersection</strong> ("must" analyses)</td></tr>
+</tbody>
+</table></div>
+<p>For a forward analysis on block B:</p>
+<pre><code class="language-text">IN[B]  = meet of OUT[P] over all predecessors P
+OUT[B] = GEN[B] ∪ (IN[B] − KILL[B])
+</code></pre>
+<p>For a backward analysis swap the roles: <code>OUT[B]</code> is the meet over successors, and <code>IN[B]</code> is computed from <code>OUT[B]</code>.</p>
+<p>Because loops make <code>IN</code> depend on <code>OUT</code> of later blocks, the equations are solved by iterating until no set changes: the <em>fixed point</em>. With finite sets and transfer functions that only ever grow (or only shrink) the sets, this always terminates.</p>
+<h2>The Three Classic Analyses</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Analysis</th>
+<th>Question</th>
+<th>Direction</th>
+<th>Meet</th>
+<th>GEN[B]</th>
+<th>KILL[B]</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Liveness</td><td>Will this variable be read before being overwritten?</td><td>Backward</td><td>Union</td><td>Variables used in B before any assignment in B</td><td>Variables assigned in B</td></tr>
+<tr><td>Reaching definitions</td><td>Which assignments may have produced the value here?</td><td>Forward</td><td>Union</td><td>Last assignment to each variable in B</td><td>Other assignments to the variables B assigns</td></tr>
+<tr><td>Available expressions</td><td>Has <code>a+b</code> already been computed on <em>every</em> path, with <code>a</code>, <code>b</code> unchanged?</td><td>Forward</td><td>Intersection</td><td>Expressions computed in B and not later invalidated in B</td><td>Expressions using a variable assigned in B</td></tr>
+</tbody>
+</table></div>
+<p>Uses: liveness drives register allocation and dead store elimination; reaching definitions drives constant propagation on non-SSA code; available expressions drives common subexpression elimination.</p>
+<h2>Worked Example: Liveness</h2>
+<p>Non-SSA pseudo-code (illustrative), a loop that sums <code>i</code> into <code>s</code>:</p>
+<pre class="mermaid">flowchart TD
+    B1["B1: s = 0; i = 0"] --&gt; B2["B2: if i &lt; n"]
+    B2 --&gt;|true| B3["B3: s = s + i; i = i + 1"]
+    B3 --&gt; B2
+    B2 --&gt;|false| B4["B4: return s"]
+</pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Block</th>
+<th>USE (GEN)</th>
+<th>DEF (KILL)</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>B1</td><td>{}</td><td>{s, i}</td></tr>
+<tr><td>B2</td><td>{i, n}</td><td>{}</td></tr>
+<tr><td>B3</td><td>{s, i}</td><td>{s, i}</td></tr>
+<tr><td>B4</td><td>{s}</td><td>{}</td></tr>
+</tbody>
+</table></div>
+<p>Equations: <code>OUT[B] = ∪ IN[S]</code> over successors S, <code>IN[B] = USE[B] ∪ (OUT[B] − DEF[B])</code>. Start with every set empty and process blocks in reverse order:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Iteration</th>
+<th>IN[B4]</th>
+<th>IN[B3]</th>
+<th>IN[B2]</th>
+<th>IN[B1]</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>1</td><td>{s}</td><td>{s, i} (OUT = IN[B2] = {} so far)</td><td>{i, n, s}</td><td>{n}</td></tr>
+<tr><td>2</td><td>{s}</td><td>{s, i, n} (OUT = {i, n, s})</td><td>{i, n, s}</td><td>{n}</td></tr>
+<tr><td>3</td><td>no change</td><td>no change</td><td>no change</td><td>no change</td></tr>
+</tbody>
+</table></div>
+<p>Result: <code>n</code> is live into the function, as expected for a parameter, and <code>s</code>, <code>i</code>, <code>n</code> are all live around the loop. In iteration 2 only B3 changed, which is why a worklist (below) is better than sweeping every block each time.</p>
+<h2>The Worklist Algorithm</h2>
+<p>Instead of re-sweeping all blocks, keep a worklist of blocks whose input may have changed:</p>
+<pre><code class="language-text">for each block B: OUT[B] = {}            (backward analysis shown)
+worklist = all blocks
+while worklist not empty:
+    B = worklist.pop()
+    OUT[B] = ∪ IN[S] for S in successors(B)
+    newIN  = USE[B] ∪ (OUT[B] − DEF[B])
+    if newIN != IN[B]:
+        IN[B] = newIN
+        for P in predecessors(B): worklist.push(P)   (their OUT depends on IN[B])
+</code></pre>
+<p>Order matters for speed, not for the answer: forward analyses converge fastest in reverse post-order, backward analyses in post-order.</p>
+<h3>A Real Worklist in LLVM</h3>
+<p><code>mem2reg</code> needs to know in which blocks a stack variable is live on entry, so it can avoid inserting dead <code>phi</code>s. <code>PromoteMem2Reg::ComputeLiveInBlocks</code> is a small backward liveness analysis for one variable: it seeds a worklist with the blocks that load the variable before storing to it, then walks predecessors, adding each to the live-in set until it reaches a block that stores to the variable (a KILL).</p>
+<p><code>DCE.cpp</code> uses the same idea for a different fact, "this instruction is dead": <code>eliminateDeadCode</code> deletes trivially dead instructions, and each deletion pushes the instruction's operands onto a worklist because they may have just become dead.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Transforms/Utils/PromoteMemoryToRegister.cpp#L1039" target="_blank" rel="noopener">llvm/lib/Transforms/Utils/PromoteMemoryToRegister.cpp:1039</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Transforms/Scalar/DCE.cpp#L55-L110" target="_blank" rel="noopener">llvm/lib/Transforms/Scalar/DCE.cpp:55-110</a></p>
+<h2>What SSA Changes</h2>
+<p>In SSA every value has exactly one definition, and that definition dominates its uses. So:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Classic analysis</th>
+<th>In LLVM SSA</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Reaching definitions</td><td>Not needed for SSA values: the operand <em>is</em> the single reaching definition (a use-def chain)</td></tr>
+<tr><td>Def-use chains</td><td>Stored directly: <code>V-&gt;users()</code> / <code>V-&gt;uses()</code></td></tr>
+<tr><td>Liveness of a value</td><td>A value is live from its definition to its last use; computed from use lists and the dominator tree when needed (the back end does this for virtual registers)</td></tr>
+<tr><td>Constant propagation</td><td>Sparse: propagate along def-use edges, not over every block (<code>sccp</code>)</td></tr>
+<tr><td>Available expressions</td><td>Replaced by value numbering on SSA values (<code>gvn</code>, <code>early-cse</code>)</td></tr>
+</tbody>
+</table></div>
+<p>These are called <em>sparse</em> analyses: information is attached to values and flows along def-use edges, instead of a set at every program point. They are much cheaper.</p>
+<p>Classic dense data-flow is still needed for <strong>memory</strong>, which is not in SSA form: "has this location been written since?" depends on every store and call on every path. LLVM answers such questions with alias analysis and <code>MemorySSA</code>, which puts memory operations into an SSA-like form so the same sparse techniques work.</p>
+<pre><code class="language-cpp">// Illustrative: walking use-def and def-use chains.
+for (Use &amp;U : I-&gt;operands())       // use-def: what I reads
+  errs() &lt;&lt; "uses " &lt;&lt; *U.get() &lt;&lt; "\n";
+for (User *Usr : I-&gt;users())       // def-use: who reads I
+  errs() &lt;&lt; "used by " &lt;&lt; *Usr &lt;&lt; "\n";
+</code></pre>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Value.h#L75" target="_blank" rel="noopener">llvm/include/llvm/IR/Value.h:75</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Use.h#L35" target="_blank" rel="noopener">llvm/include/llvm/IR/Use.h:35</a></p>
+<h2>Key Points</h2>
+<ul>
+<li>A data-flow analysis is a domain, a direction, a transfer function and a meet; iterate to a fixed point.</li>
+<li>A worklist only revisits blocks whose inputs changed.</li>
+<li>SSA turns reaching definitions and def-use chains into pointers; dense analysis remains for memory.</li>
+</ul><nav class="pager" aria-label="Page navigation"><a class="prev" href="#dominance"><span>Previous</span><b>10 Dominance, Dominator Tree and Dominance Frontier</b></a><a class="next" href="#writing-a-pass"><span>Next</span><b>12 Writing an IR Pass</b></a></nav></section>
+<section class="page" id="page-writing-a-pass" data-id="writing-a-pass" data-num="12" hidden><h1>Writing an IR Pass</h1>
+<details class="relsrc"><summary>Relevant source files</summary><p>The following files were used as context for generating this wiki page:</p><ul><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/PassManager.h" target="_blank" rel="noopener">llvm/include/llvm/IR/PassManager.h</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/Transforms/Utils/HelloWorld.h" target="_blank" rel="noopener">llvm/include/llvm/Transforms/Utils/HelloWorld.h</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Transforms/Utils/HelloWorld.cpp" target="_blank" rel="noopener">llvm/lib/Transforms/Utils/HelloWorld.cpp</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/Plugins/PassPlugin.h" target="_blank" rel="noopener">llvm/include/llvm/Plugins/PassPlugin.h</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/Passes/PassBuilder.h" target="_blank" rel="noopener">llvm/include/llvm/Passes/PassBuilder.h</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Passes/PassRegistry.def" target="_blank" rel="noopener">llvm/lib/Passes/PassRegistry.def</a></li></ul></details>
+<p>A pass is a C++ class with a <code>run</code> method that the pass manager calls on a module, function or loop. LLVM's current ("new") pass manager has no base class with virtual methods: a pass is any type with the right <code>run</code> signature, plus a mixin that supplies its name. This page builds three passes: a function pass that counts instructions, an analysis that other passes can query, and a small peephole transformation. It then loads them into <code>opt</code> as a plugin.</p>
+<p>&gt; All C++ on this page is <strong>illustrative</strong>: written against the headers at commit <code>a2171756</code> but not compiled or run for this wiki, because the local build had no <code>opt</code>.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers the pass interface (<code>run</code>, <code>PreservedAnalyses</code>, the info mixins), analyses and the analysis manager, registering passes through a plugin, and running them with <code>opt -load-pass-plugin</code>. Passes already in LLVM are described on <a href="#common-passes">Common Passes</a>.</p>
+<h2>The Smallest Pass: HelloWorld</h2>
+<p>LLVM ships a minimal pass. The header declares it:</p>
+<pre><code class="language-cpp">class HelloWorldPass : public OptionalPassInfoMixin&lt;HelloWorldPass&gt; {
+public:
+  LLVM_ABI PreservedAnalyses run(Function &amp;F, FunctionAnalysisManager &amp;AM);
+};
+</code></pre>
+<p>and the implementation prints the function name and changes nothing:</p>
+<pre><code class="language-cpp">PreservedAnalyses HelloWorldPass::run(Function &amp;F,
+                                      FunctionAnalysisManager &amp;AM) {
+  errs() &lt;&lt; F.getName() &lt;&lt; "\n";
+  return PreservedAnalyses::all();
+}
+</code></pre>
+<p>It is built into <code>opt</code> and registered as <code>helloworld</code>, so <code>opt -disable-output -passes=helloworld in.ll</code> prints every function name.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/Transforms/Utils/HelloWorld.h#L16-L19" target="_blank" rel="noopener">llvm/include/llvm/Transforms/Utils/HelloWorld.h:16-19</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Transforms/Utils/HelloWorld.cpp#L14-L18" target="_blank" rel="noopener">llvm/lib/Transforms/Utils/HelloWorld.cpp:14-18</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Passes/PassRegistry.def#L456" target="_blank" rel="noopener">llvm/lib/Passes/PassRegistry.def:456</a></p>
+<h2>The Pass Interface</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Piece</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>run(IRUnit &amp;, AnalysisManager &amp;)</code></td><td>Called once per unit: <code>Module</code>, <code>Function</code>, <code>Loop</code> or call-graph SCC</td></tr>
+<tr><td><code>PreservedAnalyses</code> return value</td><td>Tells the manager which cached analyses are still valid. <code>all()</code> if nothing changed, <code>none()</code> if you are unsure</td></tr>
+<tr><td><code>OptionalPassInfoMixin&lt;T&gt;</code></td><td>Supplies <code>name()</code>. The pass may be skipped, for example for <code>optnone</code> functions</td></tr>
+<tr><td><code>RequiredPassInfoMixin&lt;T&gt;</code></td><td>Same, but the pass always runs (verifiers, printers)</td></tr>
+<tr><td><code>AnalysisInfoMixin&lt;T&gt;</code></td><td>For analyses; also supplies the unique <code>Key</code></td></tr>
+</tbody>
+</table></div>
+<p><code>PassManager.h</code> notes that real passes should inherit from <code>RequiredPassInfoMixin</code> or <code>OptionalPassInfoMixin</code> rather than <code>PassInfoMixin</code> directly.</p>
+<p>Returning the wrong <code>PreservedAnalyses</code> is the most common bug: if a pass changes the CFG but claims everything is preserved, later passes will use a stale dominator tree.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/PassManager.h#L75-L90" target="_blank" rel="noopener">llvm/include/llvm/IR/PassManager.h:75-90</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/PassManager.h#L117" target="_blank" rel="noopener">llvm/include/llvm/IR/PassManager.h:117</a></p>
+<h2>Pass 1: Count Instructions</h2>
+<pre><code class="language-cpp">// CountInsts.cpp (illustrative)
+#include "llvm/IR/PassManager.h"
+#include "llvm/IR/Function.h"
+#include "llvm/IR/InstIterator.h"
+#include "llvm/Support/raw_ostream.h"
+using namespace llvm;
+
+namespace {
+struct CountInstsPass : OptionalPassInfoMixin&lt;CountInstsPass&gt; {
+  PreservedAnalyses run(Function &amp;F, FunctionAnalysisManager &amp;) {
+    unsigned N = 0, Loads = 0;
+    for (Instruction &amp;I : instructions(F)) {
+      ++N;
+      if (isa&lt;LoadInst&gt;(I)) ++Loads;
+    }
+    errs() &lt;&lt; F.getName() &lt;&lt; ": " &lt;&lt; N &lt;&lt; " instructions, "
+           &lt;&lt; Loads &lt;&lt; " loads\n";
+    return PreservedAnalyses::all();   // read-only
+  }
+};
+} // namespace
+</code></pre>
+<p><code>instructions(F)</code> iterates over every instruction in every block. <code>isa&lt;&gt;</code>, <code>dyn_cast&lt;&gt;</code> and <code>cast&lt;&gt;</code> are LLVM's type tests for the <code>Value</code> hierarchy.</p>
+<h2>Pass 2: An Analysis</h2>
+<p>An analysis computes a result that the manager caches until a pass invalidates it.</p>
+<pre><code class="language-cpp">// illustrative
+struct BlockCountAnalysis : AnalysisInfoMixin&lt;BlockCountAnalysis&gt; {
+  using Result = unsigned;
+  Result run(Function &amp;F, FunctionAnalysisManager &amp;) { return F.size(); }
+private:
+  friend AnalysisInfoMixin&lt;BlockCountAnalysis&gt;;
+  static AnalysisKey Key;
+};
+AnalysisKey BlockCountAnalysis::Key;
+
+// A pass that uses it, and the dominator tree:
+struct ReportPass : OptionalPassInfoMixin&lt;ReportPass&gt; {
+  PreservedAnalyses run(Function &amp;F, FunctionAnalysisManager &amp;AM) {
+    unsigned Blocks = AM.getResult&lt;BlockCountAnalysis&gt;(F);
+    DominatorTree &amp;DT = AM.getResult&lt;DominatorTreeAnalysis&gt;(F);
+    errs() &lt;&lt; F.getName() &lt;&lt; ": " &lt;&lt; Blocks &lt;&lt; " blocks, root "
+           &lt;&lt; DT.getRoot()-&gt;getName() &lt;&lt; "\n";
+    return PreservedAnalyses::all();
+  }
+};
+</code></pre>
+<p><code>AM.getResult&lt;X&gt;(F)</code> runs <code>X</code> if no valid result is cached. <code>AM.getCachedResult&lt;X&gt;(F)</code> returns null instead of computing.</p>
+<h2>Pass 3: A Peephole Transformation</h2>
+<p>This pass rewrites <code>x * 2^k</code> into <code>x &lt;&lt; k</code>, an <code>instcombine</code>-style rewrite.</p>
+<pre><code class="language-cpp">// illustrative
+#include "llvm/IR/PatternMatch.h"
+#include "llvm/IR/IRBuilder.h"
+using namespace llvm::PatternMatch;
+
+struct MulToShiftPass : OptionalPassInfoMixin&lt;MulToShiftPass&gt; {
+  PreservedAnalyses run(Function &amp;F, FunctionAnalysisManager &amp;) {
+    bool Changed = false;
+    for (Instruction &amp;I : make_early_inc_range(instructions(F))) {
+      Value *X; const APInt *C;
+      if (!match(&amp;I, m_Mul(m_Value(X), m_APInt(C))) || !C-&gt;isPowerOf2())
+        continue;
+      IRBuilder&lt;&gt; B(&amp;I);
+      Value *Shl = B.CreateShl(X, C-&gt;logBase2(), I.getName());
+      I.replaceAllUsesWith(Shl);
+      I.eraseFromParent();
+      Changed = true;
+    }
+    if (!Changed) return PreservedAnalyses::all();
+    PreservedAnalyses PA;
+    PA.preserveSet&lt;CFGAnalyses&gt;();   // no blocks or edges changed
+    return PA;
+  }
+};
+</code></pre>
+<p>Points to notice:</p>
+<ul>
+<li><code>make_early_inc_range</code> lets the loop erase the current instruction safely.</li>
+<li><code>match(..., m_Mul(m_Value(X), m_APInt(C)))</code> is the <code>PatternMatch</code> library, which <code>instcombine</code> uses throughout.</li>
+<li><code>IRBuilder</code> inserts new instructions before <code>&amp;I</code>.</li>
+<li><code>replaceAllUsesWith</code> then <code>eraseFromParent</code> is the standard replace-and-delete pattern.</li>
+<li>The CFG is unchanged, so CFG analyses such as the dominator tree are preserved. The pass drops <code>nsw</code>/<code>nuw</code> because it does not copy them, which is always safe.</li>
+</ul>
+<p>Before and after (illustrative):</p>
+<pre><code class="language-llvm">%y = mul i32 %x, 8      ; before
+%y = shl i32 %x, 3      ; after
+</code></pre>
+<h2>Registering as a Plugin</h2>
+<p>A plugin is a shared library exporting <code>llvmGetPassPluginInfo</code>, which returns a <code>PassPluginLibraryInfo</code>: an API version, a name, a version string and a callback that registers passes with the <code>PassBuilder</code>.</p>
+<pre><code class="language-cpp">// illustrative
+#include "llvm/Plugins/PassPlugin.h"
+#include "llvm/Passes/PassBuilder.h"
+
+extern "C" LLVM_ATTRIBUTE_WEAK ::llvm::PassPluginLibraryInfo
+llvmGetPassPluginInfo() {
+  return {LLVM_PLUGIN_API_VERSION, "IRWikiPasses", "v0.1",
+          [](PassBuilder &amp;PB) {
+            PB.registerAnalysisRegistrationCallback(
+                [](FunctionAnalysisManager &amp;FAM) {
+                  FAM.registerPass([] { return BlockCountAnalysis(); });
+                });
+            PB.registerPipelineParsingCallback(
+                [](StringRef Name, FunctionPassManager &amp;FPM,
+                   ArrayRef&lt;PassBuilder::PipelineElement&gt;) {
+                  if (Name == "count-insts") { FPM.addPass(CountInstsPass()); return true; }
+                  if (Name == "report")      { FPM.addPass(ReportPass());     return true; }
+                  if (Name == "mul-to-shift"){ FPM.addPass(MulToShiftPass()); return true; }
+                  return false;
+                });
+          }};
+}
+</code></pre>
+<p>In this checkout the header is <code>llvm/Plugins/PassPlugin.h</code>; older tutorials use <code>llvm/Passes/PassPlugin.h</code>. <code>LLVM_PLUGIN_API_VERSION</code> is 2 here.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/Plugins/PassPlugin.h#L36" target="_blank" rel="noopener">llvm/include/llvm/Plugins/PassPlugin.h:36</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/Plugins/PassPlugin.h#L45-L56" target="_blank" rel="noopener">llvm/include/llvm/Plugins/PassPlugin.h:45-56</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/Plugins/PassPlugin.h#L125-L138" target="_blank" rel="noopener">llvm/include/llvm/Plugins/PassPlugin.h:125-138</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/Passes/PassBuilder.h#L586-L610" target="_blank" rel="noopener">llvm/include/llvm/Passes/PassBuilder.h:586-610</a></p>
+<h2>Building and Running</h2>
+<p>A minimal out-of-tree CMake file (illustrative):</p>
+<pre><code class="language-cmake">cmake_minimum_required(VERSION 3.20)
+project(IRWikiPasses)
+find_package(LLVM REQUIRED CONFIG)
+include_directories(${LLVM_INCLUDE_DIRS})
+add_definitions(${LLVM_DEFINITIONS})
+add_library(IRWikiPasses MODULE CountInsts.cpp)
+</code></pre>
+<p>Then:</p>
+<pre><code class="language-text">opt -load-pass-plugin=./libIRWikiPasses.so -disable-output -passes=count-insts in.ll
+opt -load-pass-plugin=./libIRWikiPasses.so -S -passes='mem2reg,mul-to-shift' in.ll
+</code></pre>
+<p>On Windows, plugins need an LLVM built with plugin support (<code>LLVM_ENABLE_PLUGINS</code>) and the <code>.dll</code> must link against the same LLVM. If that is not available, an alternative is to add the pass to LLVM itself: put it in <code>lib/Transforms/Utils/</code>, add a <code>FUNCTION_PASS("count-insts", CountInstsPass())</code> line to <code>PassRegistry.def</code> next to <code>helloworld</code>, and rebuild <code>opt</code>.</p>
+<p>Always run <code>-passes='your-pass,verify'</code> while developing: the verifier catches broken SSA, missing terminators and type errors right after your pass.</p>
+<h2>Key Points</h2>
+<ul>
+<li>A pass is a class with <code>run(Unit&amp;, AnalysisManager&amp;)</code> returning <code>PreservedAnalyses</code>.</li>
+<li>Analyses use <code>AnalysisInfoMixin</code> and a static <code>AnalysisKey</code>, and are fetched with <code>AM.getResult&lt;&gt;</code>.</li>
+<li>A plugin exports <code>llvmGetPassPluginInfo</code> and registers names with <code>registerPipelineParsingCallback</code>.</li>
+</ul><nav class="pager" aria-label="Page navigation"><a class="prev" href="#dataflow"><span>Previous</span><b>11 Data-flow Analysis</b></a><a class="next" href="#common-passes"><span>Next</span><b>13 Common Passes</b></a></nav></section>
+<section class="page" id="page-common-passes" data-id="common-passes" data-num="13" hidden><h1>Common Passes</h1>
+<details class="relsrc"><summary>Relevant source files</summary><p>The following files were used as context for generating this wiki page:</p><ul><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Passes/PassRegistry.def" target="_blank" rel="noopener">llvm/lib/Passes/PassRegistry.def</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Transforms/Utils/PromoteMemoryToRegister.cpp" target="_blank" rel="noopener">llvm/lib/Transforms/Utils/PromoteMemoryToRegister.cpp</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Transforms/InstCombine/InstructionCombining.cpp" target="_blank" rel="noopener">llvm/lib/Transforms/InstCombine/InstructionCombining.cpp</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Transforms/Scalar/SimplifyCFGPass.cpp" target="_blank" rel="noopener">llvm/lib/Transforms/Scalar/SimplifyCFGPass.cpp</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Transforms/Scalar/GVN.cpp" target="_blank" rel="noopener">llvm/lib/Transforms/Scalar/GVN.cpp</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Transforms/Scalar/LICM.cpp" target="_blank" rel="noopener">llvm/lib/Transforms/Scalar/LICM.cpp</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Transforms/Scalar/DCE.cpp" target="_blank" rel="noopener">llvm/lib/Transforms/Scalar/DCE.cpp</a></li></ul></details>
+<p>A handful of passes do most of the work in every optimization pipeline. Each is simple to describe in terms of the ideas from earlier pages: <code>mem2reg</code> builds SSA, <code>instcombine</code> rewrites instruction patterns, <code>simplifycfg</code> cleans up the CFG, <code>gvn</code> removes redundant computations, <code>licm</code> moves work out of loops, and <code>dce</code> deletes unused code. This page shows what each one does with a small before/after example.</p>
+<p>&gt; All before/after IR on this page is <strong>illustrative</strong>, written by hand to show the typical effect of each pass. It was not produced by running <code>opt</code>.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers six passes, the analyses each relies on, and the source location of each <code>run</code> method. It is not a full description of any of them: <code>instcombine</code> alone has thousands of rewrite rules. Writing your own pass is on <a href="#writing-a-pass">Writing a Pass</a>.</p>
+<h2>Summary</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Pass name</th>
+<th>What it does</th>
+<th>Relies on</th>
+<th>Entry point</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>mem2reg</code></td><td>Promote <code>alloca</code>s to SSA values, insert <code>phi</code>s</td><td>Dominator tree</td><td><code>PromoteMemToReg</code></td></tr>
+<tr><td><code>instcombine</code></td><td>Local algebraic rewrites and canonicalisation</td><td>Known bits, simplify queries</td><td><code>InstCombinePass::run</code></td></tr>
+<tr><td><code>simplifycfg</code></td><td>Merge, remove and simplify blocks and branches</td><td>CFG only</td><td><code>SimplifyCFGPass::run</code></td></tr>
+<tr><td><code>gvn</code></td><td>Remove redundant computations and loads</td><td>Dominator tree, memory dependence, alias analysis</td><td><code>GVNPass::run</code></td></tr>
+<tr><td><code>licm</code></td><td>Hoist loop-invariant code out of loops, sink code below them</td><td>Loop info, dominator tree, MemorySSA</td><td><code>LICMPass::run</code></td></tr>
+<tr><td><code>dce</code> / <code>adce</code></td><td>Delete instructions whose results are unused</td><td>Use lists; <code>adce</code> also post-dominators</td><td><code>DCEPass::run</code></td></tr>
+</tbody>
+</table></div>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Passes/PassRegistry.def#L410" target="_blank" rel="noopener">llvm/lib/Passes/PassRegistry.def:410</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Passes/PassRegistry.def#L432" target="_blank" rel="noopener">llvm/lib/Passes/PassRegistry.def:432</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Passes/PassRegistry.def#L491" target="_blank" rel="noopener">llvm/lib/Passes/PassRegistry.def:491</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Passes/PassRegistry.def#L609-L621" target="_blank" rel="noopener">llvm/lib/Passes/PassRegistry.def:609-621</a></p>
+<h2>mem2reg</h2>
+<p>Covered in detail on <a href="#ssa-phi">SSA and Phi</a>.</p>
+<pre><code class="language-llvm">; before                                  ; after
+%x = alloca i32                           ;
+store i32 %a, ptr %x                      ;
+%v = load i32, ptr %x                     ;
+%r = add i32 %v, 1                        %r = add i32 %a, 1
+</code></pre>
+<p>In the standard <code>-O</code> pipelines its job is done by <code>sroa</code>, which also splits structs and arrays into separate scalars first.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Transforms/Utils/PromoteMemoryToRegister.cpp#L1259" target="_blank" rel="noopener">llvm/lib/Transforms/Utils/PromoteMemoryToRegister.cpp:1259</a></p>
+<h2>instcombine</h2>
+<p><code>instcombine</code> visits instructions one at a time and replaces each with a simpler or more canonical equivalent. It keeps a worklist: whenever it changes an instruction, that instruction's users go back on the list, and it runs until the worklist is empty.</p>
+<pre><code class="language-llvm">; before
+%a = add i32 %x, 0          ; x + 0
+%b = mul i32 %a, 8          ; x * 8
+%c = sub i32 0, %b
+%d = sub i32 %y, %c         ; y - (0 - b)
+
+; after
+%b = shl i32 %x, 3
+%d = add i32 %y, %b
+</code></pre>
+<p>Typical rules: identities (<code>x+0</code>, <code>x*1</code>, <code>x&amp;x</code>), strength reduction (<code>mul</code> by a power of two to <code>shl</code>), constant folding, removing double negation, and putting constants on the right (<code>add 1, %x</code> becomes <code>add %x, 1</code>) so that other rules only need to match one form.</p>
+<p><em>Canonicalisation</em> matters as much as simplification: if every pass can rely on one shape for an idiom, each pass needs fewer patterns.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Transforms/InstCombine/InstructionCombining.cpp#L5777" target="_blank" rel="noopener">llvm/lib/Transforms/InstCombine/InstructionCombining.cpp:5777</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Transforms/InstCombine/InstructionCombining.cpp#L6255" target="_blank" rel="noopener">llvm/lib/Transforms/InstCombine/InstructionCombining.cpp:6255</a></p>
+<h2>simplifycfg</h2>
+<p><code>simplifycfg</code> cleans up the CFG: it deletes unreachable blocks, merges a block into its only predecessor, removes empty forwarding blocks, folds branches on constants, and turns small <code>if</code>/<code>else</code> diamonds into <code>select</code>.</p>
+<p>Continuing the <code>@pick</code> example from <a href="#ssa-phi">SSA and Phi</a>:</p>
+<pre><code class="language-llvm">; before (after mem2reg)
+entry:
+  %tobool = icmp ne i32 %c, 0
+  br i1 %tobool, label %if.then, label %if.else
+if.then:
+  br label %if.end
+if.else:
+  br label %if.end
+if.end:
+  %x.0 = phi i32 [ 1, %if.then ], [ 2, %if.else ]
+  ret i32 %x.0
+
+; after
+entry:
+  %tobool = icmp ne i32 %c, 0
+  %x.0 = select i1 %tobool, i32 1, i32 2
+  ret i32 %x.0
+</code></pre>
+<p>Three blocks and two branches became one block. <code>instcombine</code> might then simplify the <code>select</code> further.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Transforms/Scalar/SimplifyCFGPass.cpp#L378" target="_blank" rel="noopener">llvm/lib/Transforms/Scalar/SimplifyCFGPass.cpp:378</a></p>
+<h2>gvn</h2>
+<p>Global value numbering gives every computed value a number such that two instructions get the same number when they are certain to compute the same result. If an instruction's number was already computed by an instruction that dominates it, the second one is replaced by the first.</p>
+<pre><code class="language-llvm">; before
+%a1 = add i32 %x, %y
+%v1 = load i32, ptr %p
+call void @use(i32 %a1, i32 %v1)
+%a2 = add i32 %x, %y          ; same as %a1
+%v2 = load i32, ptr %p        ; same as %v1 if nothing wrote *p in between
+call void @use(i32 %a2, i32 %v2)
+
+; after (assuming @use cannot write *p, e.g. it is memory(none))
+%a1 = add i32 %x, %y
+%v1 = load i32, ptr %p
+call void @use(i32 %a1, i32 %v1)
+call void @use(i32 %a1, i32 %v1)
+</code></pre>
+<p>The arithmetic part needs only SSA and dominance. The load part needs memory dependence and alias analysis: GVN must prove that no store or call in between could have changed <code>*p</code>. This is the "available expressions" idea from <a href="#dataflow">Data-flow Analysis</a>, done sparsely on SSA values.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Transforms/Scalar/GVN.cpp#L892" target="_blank" rel="noopener">llvm/lib/Transforms/Scalar/GVN.cpp:892</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Transforms/Scalar/GVN.cpp#L3315" target="_blank" rel="noopener">llvm/lib/Transforms/Scalar/GVN.cpp:3315</a></p>
+<h2>licm</h2>
+<p>Loop-invariant code motion moves computations whose operands do not change inside a loop out to the loop's preheader (see <a href="#cfg">CFG and Loops</a>), so they run once instead of every iteration.</p>
+<pre><code class="language-llvm">; before
+loop:
+  %i = phi i64 [ 0, %entry ], [ %i.next, %loop ]
+  %scale = mul i64 %n, 4               ; %n is defined outside the loop
+  %off = add i64 %i, %scale
+  ...
+  br i1 %done, label %exit, label %loop
+
+; after
+entry:                                 ; the preheader
+  %scale = mul i64 %n, 4
+  br label %loop
+loop:
+  %i = phi i64 [ 0, %entry ], [ %i.next, %loop ]
+  %off = add i64 %i, %scale
+  ...
+</code></pre>
+<p><code>hoistRegion</code> walks the loop's blocks in dominator-tree order and hoists an instruction when all its operands are defined outside the loop and moving it is safe: it must not trap (a division might, if the loop could run zero times) and, for loads, nothing in the loop may write that memory. <code>sinkRegion</code> does the reverse, moving code that is only needed after the loop into the exit blocks. LICM is a loop pass: <code>LICMPass::run</code> takes a <code>Loop &amp;</code>.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Transforms/Scalar/LICM.cpp#L311" target="_blank" rel="noopener">llvm/lib/Transforms/Scalar/LICM.cpp:311</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Transforms/Scalar/LICM.cpp#L567" target="_blank" rel="noopener">llvm/lib/Transforms/Scalar/LICM.cpp:567</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Transforms/Scalar/LICM.cpp#L896" target="_blank" rel="noopener">llvm/lib/Transforms/Scalar/LICM.cpp:896</a></p>
+<h2>dce and adce</h2>
+<p><code>dce</code> deletes instructions that have no uses and no side effects, using the worklist described on <a href="#dataflow">Data-flow Analysis</a>:</p>
+<pre><code class="language-llvm">; before
+%a = add i32 %x, 1
+%b = mul i32 %a, 2        ; %b is never used
+ret i32 %x
+
+; after
+ret i32 %x
+</code></pre>
+<p>Deleting <code>%b</code> makes <code>%a</code> unused too, so it is deleted next. Stores and calls with side effects are kept even if they produce no used value.</p>
+<p><code>adce</code> (aggressive DCE) works the other way: it assumes everything is dead, marks as live only instructions with side effects and whatever they transitively use, and deletes the rest. With post-dominance (see <a href="#dominance">Dominance</a>) it can also delete branches whose outcome does not affect any live instruction, and so remove whole loops that compute nothing.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Transforms/Scalar/DCE.cpp#L89-L110" target="_blank" rel="noopener">llvm/lib/Transforms/Scalar/DCE.cpp:89-110</a></p>
+<h2>How They Work Together</h2>
+<p>No single pass does much alone; each one creates opportunities for the others. A typical sequence on Clang output:</p>
+<pre class="mermaid">flowchart LR
+    S["sroa / mem2reg&lt;br/&gt;SSA from allocas"] --&gt; I1["instcombine&lt;br/&gt;simplify"]
+    I1 --&gt; C["simplifycfg&lt;br/&gt;clean CFG"]
+    C --&gt; L["licm&lt;br/&gt;hoist from loops"]
+    L --&gt; G["gvn&lt;br/&gt;remove redundancy"]
+    G --&gt; I2["instcombine"]
+    I2 --&gt; D["dce / adce"]
+</pre>
+<p>Try it on a file of your own:</p>
+<pre><code class="language-text">opt -S -passes='mem2reg,instcombine,simplifycfg' in.ll
+opt -S -passes='mem2reg,loop-simplify,licm,gvn,dce' in.ll
+opt -S -O2 in.ll                       ; the full default pipeline
+opt -S -O2 -print-after-all in.ll 2&gt; trace.txt   ; IR after every pass
+</code></pre>
+<h2>Key Points</h2>
+<ul>
+<li><code>mem2reg</code> builds SSA; <code>instcombine</code> and <code>simplifycfg</code> clean up locally and in the CFG.</li>
+<li><code>gvn</code> removes redundant values and loads; <code>licm</code> moves invariant work to the preheader.</li>
+<li><code>dce</code>/<code>adce</code> remove what other passes left unused; passes are run repeatedly because each enables the others.</li>
+</ul><nav class="pager" aria-label="Page navigation"><a class="prev" href="#writing-a-pass"><span>Previous</span><b>12 Writing an IR Pass</b></a><a class="next" href="#tooling-glossary"><span>Next</span><b>14 Exercises, Tooling and Glossary</b></a></nav></section>
+<section class="page" id="page-tooling-glossary" data-id="tooling-glossary" data-num="14" hidden><h1>Exercises, Tooling and Glossary</h1>
+<details class="relsrc"><summary>Relevant source files</summary><p>The following files were used as context for generating this wiki page:</p><ul><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Passes/PassRegistry.def" target="_blank" rel="noopener">llvm/lib/Passes/PassRegistry.def</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Instruction.def" target="_blank" rel="noopener">llvm/include/llvm/IR/Instruction.def</a></li></ul></details>
+<p>This page collects the command-line tools for working with IR, a set of exercises that follow the order of the wiki, and a glossary of the terms used on earlier pages.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers the IR tools (<code>clang</code>, <code>opt</code>, <code>llvm-as</code>, <code>llvm-dis</code>, <code>llc</code>, <code>lli</code>), the most useful <code>opt</code> options, exercises with hints, and a glossary. All command lines are illustrative; the expected results in the exercises were worked out by hand, not captured from a tool run.</p>
+<h2>Tools</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Tool</th>
+<th>Input</th>
+<th>Output</th>
+<th>Typical use</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>clang -S -emit-llvm</code></td><td>C/C++</td><td><code>.ll</code></td><td>See what IR a C function becomes</td></tr>
+<tr><td><code>clang -c -emit-llvm</code></td><td>C/C++</td><td><code>.bc</code></td><td>Bitcode for LTO or <code>opt</code></td></tr>
+<tr><td><code>opt</code></td><td><code>.ll</code> / <code>.bc</code></td><td><code>.ll</code> / <code>.bc</code> / analysis printouts</td><td>Run passes</td></tr>
+<tr><td><code>llvm-as</code></td><td><code>.ll</code></td><td><code>.bc</code></td><td>Assemble text to bitcode</td></tr>
+<tr><td><code>llvm-dis</code></td><td><code>.bc</code></td><td><code>.ll</code></td><td>Disassemble bitcode to text</td></tr>
+<tr><td><code>llc</code></td><td><code>.ll</code> / <code>.bc</code></td><td><code>.s</code> / <code>.o</code></td><td>Run the back end</td></tr>
+<tr><td><code>lli</code></td><td><code>.ll</code> / <code>.bc</code></td><td>program output</td><td>Execute IR directly with the JIT</td></tr>
+<tr><td><code>llvm-link</code></td><td>several <code>.bc</code></td><td>one <code>.bc</code></td><td>Merge modules</td></tr>
+</tbody>
+</table></div>
+<h2>Useful Commands</h2>
+<pre><code class="language-text"># Unoptimised IR, but still optimisable by opt (no optnone attribute):
+clang -O0 -Xclang -disable-O0-optnone -S -emit-llvm f.c -o f.ll
+
+# Optimised IR, without the names Clang would discard in release builds kept:
+clang -O2 -S -emit-llvm -fno-discard-value-names f.c -o f.O2.ll
+
+# Run single passes, check the result:
+opt -S -passes='mem2reg,verify' f.ll -o f.m2r.ll
+
+# Analyses:
+opt -disable-output -passes='print&lt;domtree&gt;' f.m2r.ll
+opt -disable-output -passes='print&lt;postdomtree&gt;' f.m2r.ll
+opt -disable-output -passes='print&lt;loops&gt;' f.m2r.ll
+opt -disable-output -passes=dot-cfg f.m2r.ll          # writes .&lt;fn&gt;.dot files
+
+# See what each pass in -O2 does:
+opt -S -O2 -print-after-all f.ll 2&gt; trace.txt
+opt -S -O2 -print-changed f.ll 2&gt; changes.txt         # only passes that changed IR
+opt -disable-output -O2 -debug-pass-manager f.ll      # pass and analysis order
+</code></pre>
+<p>The names after <code>-passes=</code> come from <code>PassRegistry.def</code>, for example <code>verify</code> (line 564), <code>dot-cfg</code> (line 436) and the printers at lines 522-530.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Passes/PassRegistry.def#L436" target="_blank" rel="noopener">llvm/lib/Passes/PassRegistry.def:436</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Passes/PassRegistry.def#L522-L530" target="_blank" rel="noopener">llvm/lib/Passes/PassRegistry.def:522-530</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/lib/Passes/PassRegistry.def#L564" target="_blank" rel="noopener">llvm/lib/Passes/PassRegistry.def:564</a></p>
+<h2>Exercises</h2>
+<p>Each exercise names the page it practises.</p>
+<ol>
+<li><strong>Read IR</strong> (<a href="#overview">Overview</a>, <a href="#structure">Structure</a>). Compile <code>int sq(int x) { return x * x; }</code> with <code>-O2 -S -emit-llvm</code>. Identify the function definition, the block label, the terminator and every attribute group. Expected core: <code>%mul = mul nsw i32 %x, %x</code> then <code>ret i32 %mul</code>.</li>
+<li><strong>Signedness</strong> (<a href="#types">Type System</a>, <a href="#compare">Compare</a>). Compile <code>int lt(int a, int b){return a&lt;b;}</code> and the same with <code>unsigned</code>. Which <code>icmp</code> predicate changes? <em>(Hint: <code>slt</code> vs <code>ult</code>; nothing else changes.)</em></li>
+<li><strong>Flags</strong> (<a href="#arithmetic">Arithmetic</a>). Why does <code>int f(int x){return x+1 &gt; x;}</code> fold to <code>return 1</code> at <code>-O2</code>, but the <code>unsigned</code> version does not? <em>(Hint: <code>nsw</code>.)</em></li>
+<li><strong>GEP by hand</strong> (<a href="#memory">Memory</a>). For <code>struct S { char c; int i; long l; }</code> on AArch64, give the byte offsets of <code>c</code>, <code>i</code>, <code>l</code>, and write the GEP for <code>&amp;s[2].l</code>. <em>(Answer: 0, 4, 8; size 16; offset 2*16+8 = 40; <code>getelementptr inbounds %struct.S, ptr %s, i64 2, i32 2</code>.)</em></li>
+<li><strong>Control flow</strong> (<a href="#control-flow">Control Flow</a>). Compile a <code>switch</code> with four cases. Find the <code>switch</code> instruction and its default target. Then compile at <code>-O2</code> and see whether it stays a <code>switch</code> or becomes a table lookup.</li>
+<li><strong>mem2reg</strong> (<a href="#ssa-phi">SSA and Phi</a>). Take <code>max(a,b)</code> written with <code>if</code>/<code>else</code> and a local variable. Run <code>opt -passes=mem2reg</code> and find the <code>phi</code>. Then add <code>simplifycfg</code> and confirm it becomes a <code>select</code>.</li>
+<li><strong>Escaping alloca</strong> (<a href="#ssa-phi">SSA and Phi</a>). Add <code>foo(&amp;x);</code> to exercise 6. Why does <code>mem2reg</code> now leave <code>x</code> in memory? <em>(Hint: <code>isAllocaPromotable</code>.)</em></li>
+<li><strong>CFG and loops</strong> (<a href="#cfg">CFG and Loops</a>). For a nested <code>for</code> loop, run <code>print&lt;loops&gt;</code> and identify each loop's header, latch and depth. Draw the CFG with <code>dot-cfg</code>.</li>
+<li><strong>Dominance by hand</strong> (<a href="#dominance">Dominance</a>). For the CFG <code>entry→A, A→B, A→C, B→D, C→D, D→E, E→A, E→exit</code>, compute the idom of each block and DF(B), DF(D), DF(E). Check with <code>print&lt;domtree&gt;</code>. <em>(Answer: idom(A)=entry, idom(B)=idom(C)=idom(D)=A, idom(E)=D, idom(exit)=E; DF(B)=DF(C)={D}, DF(D)=DF(E)={A}.)</em></li>
+<li><strong>Liveness</strong> (<a href="#dataflow">Data-flow Analysis</a>). Run the worklist algorithm by hand on <code>B1: a=1; b=2 → B2: c=a+b; if c&lt;10 → (B3: a=c → B2) | B4: return b</code>. Which variables are live into B2? <em>(Answer: {a, b}.)</em></li>
+<li><strong>Your first pass</strong> (<a href="#writing-a-pass">Writing a Pass</a>). Build <code>CountInstsPass</code> and print, per function, the count of each opcode name (<code>I.getOpcodeName()</code>). Compare before and after <code>-O2</code>.</li>
+<li><strong>Transformation</strong> (<a href="#writing-a-pass">Writing a Pass</a>). Extend <code>MulToShiftPass</code> to rewrite <code>udiv x, 2^k</code> into <code>lshr x, k</code>. Why is the same rewrite wrong for <code>sdiv</code>? <em>(Hint: try <code>-1 / 2</code>.)</em></li>
+<li><strong>Pipeline</strong> (<a href="#common-passes">Common Passes</a>). Write a loop with an invariant multiply. Run <code>mem2reg,loop-simplify,licm</code> and find where the multiply moved.</li>
+</ol>
+<h2>Glossary</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Term</th>
+<th>Meaning</th>
+<th>Page</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Alloca</td><td>Stack allocation instruction; returns a <code>ptr</code></td><td><a href="#memory">Memory</a></td></tr>
+<tr><td>Analysis</td><td>A pass that computes a cached result without changing IR</td><td><a href="#writing-a-pass">Writing a Pass</a></td></tr>
+<tr><td>Back edge</td><td>A CFG edge whose target dominates its source</td><td><a href="#cfg">CFG and Loops</a></td></tr>
+<tr><td>Basic block</td><td>Straight-line instructions ending in one terminator</td><td><a href="#structure">Structure</a></td></tr>
+<tr><td>Bitcode</td><td>The binary <code>.bc</code> form of IR</td><td><a href="#overview">Overview</a></td></tr>
+<tr><td>Canonical form</td><td>The one shape passes agree to use for an idiom</td><td><a href="#common-passes">Common Passes</a></td></tr>
+<tr><td>CFG</td><td>Control flow graph of blocks and terminator edges</td><td><a href="#cfg">CFG and Loops</a></td></tr>
+<tr><td>Critical edge</td><td>Edge from a multi-successor block to a multi-predecessor block</td><td><a href="#cfg">CFG and Loops</a></td></tr>
+<tr><td>Data layout</td><td>Module string that fixes sizes, alignment and endianness</td><td><a href="#types">Type System</a></td></tr>
+<tr><td>Dominance frontier</td><td>Blocks where a block's dominance ends; where <code>phi</code>s go</td><td><a href="#dominance">Dominance</a></td></tr>
+<tr><td>Dominator tree</td><td>Tree of immediate dominators</td><td><a href="#dominance">Dominance</a></td></tr>
+<tr><td>Fast-math flags</td><td>Per-instruction permission to relax IEEE floating-point rules</td><td><a href="#arithmetic">Arithmetic</a></td></tr>
+<tr><td>GEP</td><td><code>getelementptr</code>, address arithmetic without memory access</td><td><a href="#memory">Memory</a></td></tr>
+<tr><td>Header</td><td>The entry block of a natural loop</td><td><a href="#cfg">CFG and Loops</a></td></tr>
+<tr><td>Intrinsic</td><td>Built-in function named <code>llvm.*</code></td><td><a href="#control-flow">Control Flow</a></td></tr>
+<tr><td>Latch</td><td>Loop block with a back edge to the header</td><td><a href="#cfg">CFG and Loops</a></td></tr>
+<tr><td>Liveness</td><td>Whether a value may be read later</td><td><a href="#dataflow">Data-flow Analysis</a></td></tr>
+<tr><td>Metadata</td><td>Optional extra information (<code>!dbg</code>, <code>!tbaa</code>)</td><td><a href="#structure">Structure</a></td></tr>
+<tr><td>Module</td><td>The top-level container: one <code>.ll</code> file</td><td><a href="#structure">Structure</a></td></tr>
+<tr><td><code>nsw</code> / <code>nuw</code></td><td>No signed / unsigned wrap promise</td><td><a href="#arithmetic">Arithmetic</a></td></tr>
+<tr><td>Opaque pointer</td><td>The single <code>ptr</code> type, with no pointee type</td><td><a href="#types">Type System</a></td></tr>
+<tr><td>Phi</td><td>Instruction choosing a value by incoming edge</td><td><a href="#ssa-phi">SSA and Phi</a></td></tr>
+<tr><td>Poison</td><td>Value from a broken promise; UB only when it reaches a side effect</td><td><a href="#arithmetic">Arithmetic</a></td></tr>
+<tr><td>Post-dominance</td><td>Dominance on the reversed CFG</td><td><a href="#dominance">Dominance</a></td></tr>
+<tr><td>Preheader</td><td>Unique block outside a loop that enters the header</td><td><a href="#cfg">CFG and Loops</a></td></tr>
+<tr><td><code>PreservedAnalyses</code></td><td>What a pass returns to say which analyses are still valid</td><td><a href="#writing-a-pass">Writing a Pass</a></td></tr>
+<tr><td>SSA</td><td>Static single assignment: one definition per value</td><td><a href="#ssa-phi">SSA and Phi</a></td></tr>
+<tr><td>Terminator</td><td>Last instruction of a block (<code>br</code>, <code>ret</code>, <code>switch</code>, ...)</td><td><a href="#control-flow">Control Flow</a></td></tr>
+<tr><td>Use</td><td>One operand slot linking a user to a value</td><td><a href="#structure">Structure</a></td></tr>
+<tr><td>Value</td><td>Base class of almost everything in IR</td><td><a href="#structure">Structure</a></td></tr>
+<tr><td>Worklist</td><td>Queue of items to revisit until a fixed point</td><td><a href="#dataflow">Data-flow Analysis</a></td></tr>
+</tbody>
+</table></div>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Instruction.def#L126-L223" target="_blank" rel="noopener">llvm/include/llvm/IR/Instruction.def:126-223</a></p>
+<h2>Where to Go Next</h2>
+<ul>
+<li>How IR becomes machine instructions: <a href="llvm-backend-guide.html#sdag-overview">SelectionDAG wiki</a>.</li>
+<li>How a new target plugs into that: <a href="llvm-backend-guide.html#bu-overview">Target Bring-up wiki</a>.</li>
+</ul><nav class="pager" aria-label="Page navigation"><a class="prev" href="#common-passes"><span>Previous</span><b>13 Common Passes</b></a></nav></section>
+    </main>
+    <aside class="toc" id="toc" aria-label="On this page"><h2>On this page</h2><ul id="toc-list"></ul></aside>
+  </div>
+</div>
+<div class="foot">
+  Pages cite llvm/llvm-project at commit <code>a2171756dd5d690faf30bafe63810d1dc6cdb342</code> (main). Line ranges link to that commit.
+  Written in the DeepWiki page format (numbered page tree, relevant source files, purpose and scope, diagrams, source citations); this site is not hosted by or affiliated with DeepWiki.
+  Output shown as MIR or assembly was produced by an LLVM 24.0.0git <code>llc</code> (release build) built from that commit; examples marked illustrative (the Toy target) are not tool output. Line numbers for AArch64ISelLowering.cpp come from the committed file, not the locally modified checkout.
+</div>
+
+<script>
+(function () {
+  var NAV = [{"id": "overview", "num": "1", "title": "LLVM IR Overview", "depth": 0}, {"id": "structure", "num": "2", "title": "Structure: Modules, Functions, Blocks and Values", "depth": 0}, {"id": "types", "num": "3", "title": "Type System", "depth": 0}, {"id": "arithmetic", "num": "4", "title": "Arithmetic, Bitwise and Cast Instructions", "depth": 0}, {"id": "compare", "num": "5", "title": "Compare and Select", "depth": 0}, {"id": "memory", "num": "6", "title": "Memory: alloca, load, store and getelementptr", "depth": 0}, {"id": "control-flow", "num": "7", "title": "Control Flow: br, switch, ret and call", "depth": 0}, {"id": "ssa-phi", "num": "8", "title": "SSA and Phi", "depth": 0}, {"id": "cfg", "num": "9", "title": "Control Flow Graph and Loops", "depth": 0}, {"id": "dominance", "num": "10", "title": "Dominance, Dominator Tree and Dominance Frontier", "depth": 0}, {"id": "dataflow", "num": "11", "title": "Data-flow Analysis", "depth": 0}, {"id": "writing-a-pass", "num": "12", "title": "Writing an IR Pass", "depth": 0}, {"id": "common-passes", "num": "13", "title": "Common Passes", "depth": 0}, {"id": "tooling-glossary", "num": "14", "title": "Exercises, Tooling and Glossary", "depth": 0}];
+  var tree = document.getElementById("tree");
+  var sections = Array.prototype.slice.call(document.querySelectorAll("section.page"));
+  var byId = {};
+  sections.forEach(function (s) { byId[s.dataset.id] = s; });
+
+  NAV.forEach(function (n) {
+    var li = document.createElement("li");
+    li.className = n.depth === 0 ? "top-lvl" : "d" + n.depth;
+    var a = document.createElement("a");
+    a.href = "#" + n.id;
+    a.dataset.id = n.id;
+    a.innerHTML = '<span class="n"></span><span class="t"></span>';
+    a.querySelector(".n").textContent = n.num;
+    a.querySelector(".t").textContent = n.title;
+    li.appendChild(a);
+    tree.appendChild(li);
+  });
+
+  var tocList = document.getElementById("toc-list");
+  var spyTargets = [];
+
+  function buildToc(sec) {
+    tocList.innerHTML = "";
+    spyTargets = [];
+    Array.prototype.forEach.call(sec.querySelectorAll("h2, h3"), function (h) {
+      var li = document.createElement("li");
+      li.className = h.tagName === "H3" ? "l3" : "l2";
+      var a = document.createElement("a");
+      a.href = "#" + sec.dataset.id;
+      a.textContent = h.textContent;
+      a.addEventListener("click", function (e) {
+        e.preventDefault();
+        h.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+      });
+      li.appendChild(a);
+      tocList.appendChild(li);
+      spyTargets.push({ el: h, a: a });
+    });
+  }
+
+  function spy() {
+    var cur = null;
+    var edge = 90;
+    spyTargets.forEach(function (t) { if (t.el.getBoundingClientRect().top <= edge) cur = t; });
+    spyTargets.forEach(function (t) { t.a.classList.toggle("on", t === cur); });
+  }
+
+  function show(id) {
+    if (!byId[id]) id = "overview";
+    sections.forEach(function (s) { s.hidden = s.dataset.id !== id; });
+    Array.prototype.forEach.call(tree.querySelectorAll("a"), function (a) {
+      if (a.dataset.id === id) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+    });
+    buildToc(byId[id]);
+    document.body.classList.remove("nav-open");
+    document.getElementById("menu-btn").setAttribute("aria-expanded", "false");
+    window.scrollTo(0, 0);
+    spy();
+  }
+
+  window.addEventListener("hashchange", function () { show(location.hash.slice(1)); });
+  window.addEventListener("scroll", spy, { passive: true });
+  document.getElementById("menu-btn").addEventListener("click", function () {
+    var open = document.body.classList.toggle("nav-open");
+    this.setAttribute("aria-expanded", open ? "true" : "false");
+  });
+  document.addEventListener("click", function (e) {
+    if (document.body.classList.contains("nav-open") && !e.target.closest("#side") && !e.target.closest("#menu-btn")) {
+      document.body.classList.remove("nav-open");
+    }
+  });
+  document.getElementById("filter").addEventListener("input", function () {
+    var q = this.value.trim().toLowerCase();
+    Array.prototype.forEach.call(tree.children, function (li) {
+      li.hidden = q && li.textContent.toLowerCase().indexOf(q) === -1;
+    });
+  });
+
+  /* If the viewer's built-in renderer has not turned a diagram into an SVG after a while, show its source instead of a blank box. */
+  function checkDiagrams() {
+    var active = document.querySelector("section.page:not([hidden])");
+    if (!active) return;
+    Array.prototype.forEach.call(active.querySelectorAll("pre.mermaid"), function (p) {
+      if (p.querySelector("svg")) p.classList.remove("mermaid-raw");
+      else p.classList.add("mermaid-raw");
+    });
+  }
+  var lastShown = null;
+  var showOrig = show;
+  show = function (id) {
+    showOrig(id);
+    clearTimeout(lastShown);
+    lastShown = setTimeout(checkDiagrams, 2500);
+  };
+
+  show(location.hash.slice(1));
+})();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js"></script>
+<script>
+(function () {
+  if (!window.mermaid) return;
+  var dark = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches;
+  mermaid.initialize({ startOnLoad: false, theme: dark ? "dark" : "neutral", securityLevel: "loose" });
+  function run() {
+    var a = document.querySelector("section.page:not([hidden])");
+    if (!a) return;
+    var n = Array.prototype.filter.call(a.querySelectorAll("pre.mermaid"), function (p) { return !p.querySelector("svg") && !p.getAttribute("data-processed"); });
+    if (n.length) mermaid.run({ nodes: n }).catch(function () {});
+  }
+  window.addEventListener("hashchange", function () { setTimeout(run, 50); });
+  setTimeout(run, 50);
+})();
+</script>
+</body>
+</html>
