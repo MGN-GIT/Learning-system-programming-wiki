@@ -1,0 +1,1856 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>[hidden]{display:none!important} body{margin:0}</style>
+<title>C++ for LLVM Development</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout concept: a wiki reader. Fixed page tree on the left, one article in the middle, an outline of the current page on the right.
+   Palette: cool graphite neutrals with a single blue accent. Type: Inter for reading, JetBrains Mono for code, file paths and node dumps. */
+:root {
+  --bg: #f7f8fa;
+  --surface: #ffffff;
+  --surface-2: #f0f2f6;
+  --line: #e0e4ea;
+  --fg: #19202b;
+  --muted: #566274;
+  --accent: #2563d6;
+  --accent-soft: #e6eefc;
+  --code-bg: #f1f3f7;
+  --warn-bg: #fff6e0;
+  --syn-kw: #7a3fd0;
+  --syn-type: #0b7a75;
+  --syn-str: #b2400f;
+  --syn-com: #6b7686;
+  --syn-num: #1d6fb8;
+  --syn-fn: #1f4fc2;
+  --font-text: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
+  --header-h: 52px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1218; --surface: #141a22; --surface-2: #1a212b; --line: #26303c; --fg: #e5e9f0; --muted: #9aa5b6;
+    --accent: #6fa2ff; --accent-soft: #15233d; --code-bg: #111720; --warn-bg: #2c2410;
+    --syn-kw: #c19bff; --syn-type: #5fd1c8; --syn-str: #f0a37a; --syn-com: #7f8a9b; --syn-num: #7cc0ff; --syn-fn: #8fb4ff;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1218; --surface: #141a22; --surface-2: #1a212b; --line: #26303c; --fg: #e5e9f0; --muted: #9aa5b6;
+  --accent: #6fa2ff; --accent-soft: #15233d; --code-bg: #111720; --warn-bg: #2c2410;
+  --syn-kw: #c19bff; --syn-type: #5fd1c8; --syn-str: #f0a37a; --syn-com: #7f8a9b; --syn-num: #7cc0ff; --syn-fn: #8fb4ff;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-padding-top: calc(var(--header-h) + env(safe-area-inset-top, 0px) + 12px); }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-text); font-size: 15.5px; line-height: 1.65; margin: 0; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--surface); }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; height: var(--header-h); background: var(--surface); border-bottom: 1px solid var(--line);
+  display: flex; align-items: center; gap: 12px; padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px)); }
+.menu-btn { display: none; background: none; border: 1px solid var(--line); color: var(--fg); border-radius: 8px; height: 34px; width: 38px; cursor: pointer; font: inherit; }
+.brand { font-weight: 650; letter-spacing: -0.01em; font-size: 16px; color: var(--fg); }
+.brand:hover { text-decoration: none; }
+.repo { font-family: var(--font-mono); font-size: 12px; color: var(--muted); background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.spacer { flex: 1; }
+
+.shell { display: grid; grid-template-columns: 296px minmax(0, 1fr); max-width: 1560px; margin-inline: auto;
+  padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px)); gap: 0 36px; }
+.side { position: sticky; top: calc(var(--header-h) + env(safe-area-inset-top, 0px)); align-self: start; max-height: calc(100vh - var(--header-h) - env(safe-area-inset-top, 0px));
+  overflow-y: auto; padding: 20px 8px 40px 0; border-right: 1px solid var(--line); min-width: 0; }
+.side h2 { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px 10px; font-weight: 600; }
+.filter { width: 100%; font: inherit; font-size: 13.5px; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; margin: 0 0 12px; }
+.tree { list-style: none; margin: 0; padding: 0; }
+.tree a { display: grid; grid-template-columns: 2.4em 1fr; gap: 4px; padding: 5px 10px; border-radius: 7px; color: var(--fg); font-size: 14px; line-height: 1.4; }
+.tree a:hover { background: var(--surface-2); text-decoration: none; }
+.tree a .n { color: var(--muted); font-variant-numeric: tabular-nums; }
+.tree li.d1 a { padding-left: 24px; font-size: 13.5px; }
+.tree li.top-lvl a { font-weight: 550; }
+.tree a[aria-current="page"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.tree a[aria-current="page"] .n { color: var(--accent); }
+
+.main { display: grid; grid-template-columns: minmax(0, 1fr) 232px; gap: 40px; min-width: 0; }
+.doc { min-width: 0; max-width: 860px; padding: 28px 0 80px; }
+.toc { position: sticky; top: calc(var(--header-h) + env(safe-area-inset-top, 0px) + 24px); align-self: start; font-size: 13px; padding-top: 28px; max-height: calc(100vh - 100px); overflow-y: auto; min-width: 0; }
+.toc h2 { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; font-weight: 600; }
+.toc ul { list-style: none; margin: 0; padding: 0; border-left: 1px solid var(--line); }
+.toc a { display: block; color: var(--muted); padding: 3px 0 3px 12px; margin-left: -1px; border-left: 2px solid transparent; line-height: 1.4; }
+.toc a:hover { color: var(--fg); text-decoration: none; }
+.toc a.on { color: var(--accent); border-left-color: var(--accent); }
+.toc li.l3 a { padding-left: 24px; font-size: 12.5px; }
+
+/* article */
+.page h1 { font-size: 31px; line-height: 1.2; letter-spacing: -0.02em; margin: 0 0 18px; font-weight: 700; text-wrap: balance; }
+.page h2 { font-size: 22px; line-height: 1.3; letter-spacing: -0.012em; margin: 44px 0 14px; padding-bottom: 8px; border-bottom: 1px solid var(--line); font-weight: 650; text-wrap: balance; }
+.page h3 { font-size: 17.5px; line-height: 1.35; margin: 30px 0 10px; font-weight: 650; text-wrap: balance; }
+.page h4 { font-size: 15.5px; margin: 22px 0 8px; font-weight: 650; }
+.page p { margin: 0 0 14px; }
+.page ul, .page ol { margin: 0 0 16px; padding-left: 1.5em; }
+.page li { margin: 4px 0; }
+.page li > ul, .page li > ol { margin: 4px 0 4px; }
+.page strong { font-weight: 650; }
+.page hr { border: 0; border-top: 1px solid var(--line); margin: 28px 0; }
+.page code { font-family: var(--font-mono); font-size: 0.86em; background: var(--code-bg); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; overflow-wrap: anywhere; }
+.page pre { margin: 0 0 18px; }
+.page .hl, .page pre:not(.mermaid) { background: var(--code-bg); border: 1px solid var(--line); border-radius: 9px; overflow-x: auto; }
+.page .hl pre, .page > pre:not(.mermaid) { margin: 0; padding: 14px 16px; font-family: var(--font-mono); font-size: 12.9px; line-height: 1.55; background: transparent; border: 0; }
+.page pre code { background: none; border: 0; padding: 0; font-size: inherit; overflow-wrap: normal; }
+.page pre, .page code { font-variant-ligatures: none; }
+.page blockquote { margin: 0 0 16px; padding: 10px 16px; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 0 8px 8px 0; }
+.page blockquote p:last-child { margin-bottom: 0; }
+.table-wrap { overflow-x: auto; margin: 0 0 20px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); }
+.page table { border-collapse: collapse; width: 100%; font-size: 13.8px; line-height: 1.5; }
+.page th { text-align: left; background: var(--surface-2); font-weight: 600; white-space: nowrap; }
+.page th, .page td { padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.page tr:last-child td { border-bottom: 0; }
+.page td code, .page th code { font-size: 0.84em; }
+pre.mermaid { display: block; text-align: center; overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px 12px; margin: 0 0 20px; font-family: var(--font-text); font-size: 13px; color: var(--fg); white-space: pre; }
+pre.mermaid.mermaid-raw { text-align: left; font-family: var(--font-mono); font-size: 12.5px; background: var(--code-bg); color: var(--fg); }
+pre.mermaid.mermaid-raw::before { content: "Diagram source (the diagram did not render in this viewer)"; display: block; font-family: var(--font-text); font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+a.src { font-family: var(--font-mono); font-size: 12px; word-break: break-all; }
+p.sources { font-size: 13px; color: var(--muted); border-left: 3px solid var(--line); padding: 2px 0 2px 12px; margin: 0 0 22px; }
+p.sources strong { color: var(--muted); font-weight: 600; margin-right: 4px; }
+details.relsrc { margin: 0 0 22px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); }
+details.relsrc summary { cursor: pointer; padding: 9px 14px; font-size: 13.5px; font-weight: 600; color: var(--muted); list-style-position: inside; }
+details.relsrc p { margin: 0; padding: 0 14px 6px; font-size: 13px; color: var(--muted); }
+details.relsrc ul { margin: 0; padding: 0 14px 12px 34px; font-size: 13px; }
+details.relsrc li { margin: 2px 0; }
+.pager { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 56px; padding-top: 22px; border-top: 1px solid var(--line); }
+.pager a { display: block; border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 12px 16px; color: var(--fg); min-width: 0; }
+.pager a:hover { border-color: var(--accent); text-decoration: none; }
+.pager a span { display: block; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.pager a b { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.pager .next { text-align: right; grid-column: 2; }
+.pager .prev { grid-column: 1; }
+.foot { max-width: 1560px; margin-inline: auto; padding: 22px max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px)); color: var(--muted); font-size: 12.5px; border-top: 1px solid var(--line); }
+.foot code { font-family: var(--font-mono); font-size: 12px; }
+
+/* syntax tokens (Pygments class names) */
+.hl .k, .hl .kd, .hl .kn, .hl .kr, .hl .kc, .hl .kp, .hl .ow { color: var(--syn-kw); }
+.hl .kt, .hl .nc, .hl .nn, .hl .no { color: var(--syn-type); }
+.hl .nf, .hl .fm, .hl .nb { color: var(--syn-fn); }
+.hl .s, .hl .s1, .hl .s2, .hl .sc, .hl .sa, .hl .sb, .hl .se, .hl .si { color: var(--syn-str); }
+.hl .c, .hl .c1, .hl .cm, .hl .cp, .hl .cs, .hl .ch, .hl .cpf { color: var(--syn-com); font-style: italic; }
+.hl .m, .hl .mi, .hl .mf, .hl .mh, .hl .mb, .hl .il { color: var(--syn-num); }
+.hl .nl, .hl .nv, .hl .vg, .hl .vi { color: var(--syn-fn); }
+
+@media (max-width: 1239px) {
+  .main { grid-template-columns: minmax(0, 1fr); }
+  .toc { display: none; }
+}
+@media (max-width: 899px) {
+  .shell { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .menu-btn { display: inline-flex; align-items: center; justify-content: center; }
+  .side { position: fixed; z-index: 25; top: calc(var(--header-h) + env(safe-area-inset-top, 0px)); left: 0; bottom: 0; width: min(340px, 88vw); max-height: none; background: var(--surface);
+    padding: 16px 12px 40px max(16px, env(safe-area-inset-left, 0px)); border-right: 1px solid var(--line); transform: translateX(-102%); transition: transform 0.18s ease; }
+  body.nav-open .side { transform: none; }
+  body.nav-open::after { content: ""; position: fixed; inset: 0; z-index: 24; background: rgba(8, 12, 18, 0.45); }
+  .page h1 { font-size: 26px; }
+  .doc { padding-top: 20px; }
+  .pager { grid-template-columns: 1fr; }
+  .pager .next, .pager .prev { grid-column: 1; text-align: left; }
+  .repo { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .side { transition: none; } }
+</style>
+
+<header class="top">
+  <button class="menu-btn" id="menu-btn" type="button" aria-label="Open page list" aria-expanded="false">&#9776;</button>
+  <a class="brand" href="#overview">C++ for LLVM Development</a>
+  <span class="repo" title="Pinned to this commit of llvm/llvm-project">llvm/llvm-project &middot; a217175</span>
+  <span class="spacer"></span>
+</header>
+
+<div class="shell">
+  <aside class="side" id="side" aria-label="Pages">
+    <h2>Pages</h2>
+    <input class="filter" id="filter" type="search" placeholder="Filter pages" aria-label="Filter pages" autocomplete="off">
+    <ul class="tree" id="tree"></ul>
+  </aside>
+  <div class="main">
+    <main class="doc" id="doc">
+<section class="page" id="page-overview" data-id="overview" data-num="1" hidden><h1>C++ for LLVM Development: Overview</h1>
+<details class="relsrc"><summary>Relevant source files</summary><p>The following files were used as context for generating this wiki page:</p><ul><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/Support/Casting.h" target="_blank" rel="noopener">llvm/include/llvm/Support/Casting.h</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/ADT/SmallVector.h" target="_blank" rel="noopener">llvm/include/llvm/ADT/SmallVector.h</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/Support/Error.h" target="_blank" rel="noopener">llvm/include/llvm/Support/Error.h</a></li><li><a href="https://llvm.org/docs/CodingStandards.html" target="_blank" rel="noopener">LLVM Coding Standards</a></li><li><a href="https://llvm.org/docs/ProgrammersManual.html" target="_blank" rel="noopener">LLVM Programmer's Manual</a></li></ul></details>
+<p>LLVM is written in modern C++ (C++17 at the commit this wiki uses). You do not need to know all of C++ to work on it, but you do need a particular subset, and LLVM adds its own replacements for some standard features. This wiki teaches exactly that subset, from the beginning, with small programs you can compile.</p>
+<p>&gt; <strong>How the examples were checked.</strong> Every code block whose first line is <code>// example: name</code> is a complete program. Each one was compiled with MSVC 19.51 (<code>/std:c++17</code>) against the LLVM headers and <code>LLVMSupport.lib</code> from the local build at commit <code>a2171756</code>, run, and its output compared with the text block shown under it. Other snippets are short fragments and are marked illustrative.</p>
+<h2>Purpose and Scope</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Page</th>
+<th>What you learn</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>1</td><td><a href="#overview">Overview</a></td><td>Why LLVM's C++ looks different, and a learning path</td></tr>
+<tr><td>2</td><td><a href="#basics">C++ Basics</a></td><td>Values, pointers, references, <code>const</code>, headers, namespaces</td></tr>
+<tr><td>3</td><td><a href="#classes">Classes and RAII</a></td><td>Constructors, destructors, inheritance, <code>virtual</code>, RAII</td></tr>
+<tr><td>4</td><td><a href="#ownership">Ownership and Move</a></td><td>Stack vs heap, <code>unique_ptr</code>, move semantics, who owns IR objects</td></tr>
+<tr><td>5</td><td><a href="#templates">Templates and Lambdas</a></td><td>Function and class templates, lambdas, <code>function_ref</code></td></tr>
+<tr><td>6</td><td><a href="#adt">LLVM Data Structures</a></td><td><code>SmallVector</code>, <code>ArrayRef</code>, <code>StringRef</code>, <code>DenseMap</code>, <code>Twine</code></td></tr>
+<tr><td>7</td><td><a href="#casting">LLVM-Style RTTI</a></td><td><code>isa&lt;&gt;</code>, <code>cast&lt;&gt;</code>, <code>dyn_cast&lt;&gt;</code>, <code>classof</code></td></tr>
+<tr><td>8</td><td><a href="#errors">Errors and Output</a></td><td><code>Error</code>, <code>Expected&lt;T&gt;</code>, <code>raw_ostream</code>, <code>assert</code>, <code>llvm_unreachable</code></td></tr>
+<tr><td>9</td><td><a href="#ranges">Iterators and Ranges</a></td><td>Range-for, <code>auto</code>, <code>STLExtras</code>, deleting while iterating</td></tr>
+<tr><td>10</td><td><a href="#build-exercises">Building, Debugging, Exercises</a></td><td>Building against LLVM, sanitizers, exercises, glossary</td></tr>
+</tbody>
+</table></div>
+<p>Once comfortable, continue with the <a href="llvm-ir.html#overview">LLVM IR wiki</a> and its <a href="llvm-ir.html#writing-a-pass">Writing a Pass</a> page.</p>
+<h2>Why LLVM's C++ Looks Different</h2>
+<pre class="mermaid">flowchart TD
+    G["Goals: fast compile times, fast compiler,&lt;br/&gt;small binaries, portable"] --&gt; NE["No exceptions&lt;br/&gt;→ llvm::Error / Expected"]
+    G --&gt; NR["No C++ RTTI (dynamic_cast)&lt;br/&gt;→ isa / cast / dyn_cast"]
+    G --&gt; AD["Avoid heap allocation in hot code&lt;br/&gt;→ SmallVector, StringRef, ArrayRef"]
+    G --&gt; IO["No iostream in libraries&lt;br/&gt;→ raw_ostream: outs(), errs()"]
+</pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Standard C++ habit</th>
+<th>LLVM's choice</th>
+<th>Page</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>throw</code> / <code>try</code> / <code>catch</code></td><td>Built with exceptions off; return <code>llvm::Error</code> or <code>Expected&lt;T&gt;</code></td><td><a href="#errors">Errors and Output</a></td></tr>
+<tr><td><code>dynamic_cast</code>, <code>typeid</code></td><td>Built with RTTI off; use <code>isa&lt;&gt;</code>, <code>cast&lt;&gt;</code>, <code>dyn_cast&lt;&gt;</code></td><td><a href="#casting">LLVM-Style RTTI</a></td></tr>
+<tr><td><code>std::vector</code> everywhere</td><td><code>SmallVector&lt;T, N&gt;</code> keeps the first N elements without a heap allocation</td><td><a href="#adt">LLVM Data Structures</a></td></tr>
+<tr><td><code>const std::string &amp;</code> parameters</td><td><code>StringRef</code> (pointer + length, never copies)</td><td><a href="#adt">LLVM Data Structures</a></td></tr>
+<tr><td><code>std::cout</code></td><td><code>llvm::outs()</code>, <code>llvm::errs()</code>, <code>dbgs()</code></td><td><a href="#errors">Errors and Output</a></td></tr>
+<tr><td><code>std::map</code> / <code>std::unordered_map</code></td><td><code>DenseMap</code> (open addressing, cache-friendly)</td><td><a href="#adt">LLVM Data Structures</a></td></tr>
+</tbody>
+</table></div>
+<p>These rules are stated in the <a href="https://llvm.org/docs/CodingStandards.html" target="_blank" rel="noopener">LLVM Coding Standards</a>; the data structures and casting are explained in the <a href="https://llvm.org/docs/ProgrammersManual.html" target="_blank" rel="noopener">Programmer's Manual</a>.</p>
+<h2>A First Taste</h2>
+<p>This is what everyday LLVM code looks like. Each piece is explained on a later page.</p>
+<pre><code class="language-cpp">// example: taste
+#include "llvm/ADT/SmallVector.h"
+#include "llvm/ADT/StringRef.h"
+#include "llvm/Support/raw_ostream.h"
+using namespace llvm;
+
+int main() {
+  SmallVector&lt;StringRef, 4&gt; Names = {"add", "mul", "load"};
+  for (StringRef N : Names)
+    if (N.starts_with("l"))
+      outs() &lt;&lt; N &lt;&lt; " is a memory op\n";
+  outs() &lt;&lt; Names.size() &lt;&lt; " names\n";
+}
+</code></pre>
+<pre><code class="language-text">load is a memory op
+3 names
+</code></pre>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/ADT/SmallVector.h#L1249" target="_blank" rel="noopener">llvm/include/llvm/ADT/SmallVector.h:1249</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/Support/Casting.h#L547" target="_blank" rel="noopener">llvm/include/llvm/Support/Casting.h:547</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/Support/Error.h#L159" target="_blank" rel="noopener">llvm/include/llvm/Support/Error.h:159</a></p>
+<h2>A Learning Path</h2>
+<pre class="mermaid">flowchart LR
+    A["1. C++ basics&lt;br/&gt;pointers, references, const"] --&gt; B["2. Classes, RAII,&lt;br/&gt;virtual functions"]
+    B --&gt; C["3. Ownership:&lt;br/&gt;unique_ptr, move"]
+    C --&gt; D["4. Templates, lambdas"]
+    D --&gt; E["5. LLVM ADT + casting&lt;br/&gt;+ Error"]
+    E --&gt; F["6. Read and modify&lt;br/&gt;a real pass"]
+</pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>Practise by</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Basics to templates</td><td>Writing the small programs on pages 2-5 yourself</td></tr>
+<tr><td>LLVM libraries</td><td>Compiling the examples on pages 6-9 against your LLVM build</td></tr>
+<tr><td>Real code</td><td>Reading <code>llvm/lib/Transforms/Utils/HelloWorld.cpp</code>, then <code>DCE.cpp</code>, then writing a pass</td></tr>
+</tbody>
+</table></div>
+<h2>Recommended Books and References</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Resource</th>
+<th>Good for</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Bjarne Stroustrup, <em>A Tour of C++</em></td><td>A short modern overview for programmers</td></tr>
+<tr><td>Bjarne Stroustrup, <em>Programming: Principles and Practice Using C++</em></td><td>A full beginner course</td></tr>
+<tr><td>Scott Meyers, <em>Effective Modern C++</em></td><td><code>auto</code>, move semantics, smart pointers, lambdas: exactly the C++11/14 features LLVM uses</td></tr>
+<tr><td><a href="https://en.cppreference.com/w/cpp/language/raii" target="_blank" rel="noopener">cppreference.com</a></td><td>Precise reference for every language feature</td></tr>
+<tr><td><a href="https://llvm.org/docs/ProgrammersManual.html" target="_blank" rel="noopener">LLVM Programmer's Manual</a></td><td>LLVM's own data structures and idioms</td></tr>
+<tr><td><a href="https://llvm.org/docs/CodingStandards.html" target="_blank" rel="noopener">LLVM Coding Standards</a></td><td>The style and rules reviewers will expect</td></tr>
+</tbody>
+</table></div>
+<h2>Key Points</h2>
+<ul>
+<li>LLVM uses a disciplined subset of C++17 with exceptions and RTTI turned off.</li>
+<li>It replaces several standard tools with faster ones: <code>SmallVector</code>, <code>StringRef</code>, <code>DenseMap</code>, <code>raw_ostream</code>, <code>Error</code>, <code>isa/cast/dyn_cast</code>.</li>
+<li>Learn the language basics first, then the LLVM libraries, then read real passes.</li>
+</ul><nav class="pager" aria-label="Page navigation"><span></span><a class="next" href="#basics"><span>Next</span><b>2 C++ Basics</b></a></nav></section>
+<section class="page" id="page-basics" data-id="basics" data-num="2" hidden><h1>C++ Basics</h1>
+<details class="relsrc"><summary>Relevant source files</summary><p>The following references were used as context for generating this wiki page:</p><ul><li><a href="https://en.cppreference.com/w/cpp/language/reference" target="_blank" rel="noopener">cppreference: References</a></li><li><a href="https://en.cppreference.com/w/cpp/language/ub" target="_blank" rel="noopener">cppreference: Undefined behavior</a></li><li><a href="https://en.wikipedia.org/wiki/One_Definition_Rule" target="_blank" rel="noopener">Wikipedia: One Definition Rule</a></li><li>Book: Bjarne Stroustrup, <em>A Tour of C++</em>, chapters 1-3</li></ul></details>
+<p>This page covers the parts of C++ you meet on every line of LLVM code: values, pointers and references, <code>const</code>, headers and namespaces. If you already write C, most of it is familiar; the new parts are references and <code>const</code>-correctness, which LLVM uses everywhere.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers variables and types, pointers, references, <code>const</code>, passing arguments, <code>nullptr</code>, headers and the one-definition rule, namespaces, and undefined behaviour. Classes are on <a href="#classes">Classes and RAII</a>.</p>
+<h2>The House and Address Analogy</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Everyday</th>
+<th>C++</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>A house</td><td>An object in memory</td></tr>
+<tr><td>The house's street address written on paper</td><td>A <strong>pointer</strong> (<code>T *</code>): can be changed, can be blank (<code>nullptr</code>)</td></tr>
+<tr><td>A nickname for the house</td><td>A <strong>reference</strong> (<code>T &amp;</code>): always refers to the same house, never blank</td></tr>
+<tr><td>"Look but don't touch" sign</td><td><code>const</code></td></tr>
+</tbody>
+</table></div>
+<h2>Pointers and References</h2>
+<pre><code class="language-cpp">// example: refs
+#include "llvm/Support/raw_ostream.h"
+using namespace llvm;
+
+void addOnePtr(int *P) { if (P) *P += 1; }   // may be null: must check
+void addOneRef(int &amp;R) { R += 1; }            // never null
+int twice(const int &amp;R) { return R * 2; }     // read-only
+
+int main() {
+  int X = 10;
+  int *P = &amp;X;      // P holds X's address
+  int &amp;R = X;       // R is another name for X
+  addOnePtr(P);
+  addOneRef(R);
+  outs() &lt;&lt; "X = " &lt;&lt; X &lt;&lt; ", twice = " &lt;&lt; twice(X) &lt;&lt; "\n";
+  addOnePtr(nullptr);   // safe: the function checks
+  outs() &lt;&lt; "done\n";
+}
+</code></pre>
+<pre><code class="language-text">X = 12, twice = 24
+done
+</code></pre>
+<pre class="mermaid">flowchart LR
+    P["P (int *)&lt;br/&gt;holds address of X"] --&gt; X["X = 12"]
+    R["R (int &amp;)&lt;br/&gt;another name"] -.-&gt; X
+</pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>Pointer <code>T *</code></th>
+<th>Reference <code>T &amp;</code></th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Can be null</td><td>Yes</td><td>No</td></tr>
+<tr><td>Can be re-pointed</td><td>Yes</td><td>No</td></tr>
+<tr><td>Access syntax</td><td><code>*P</code>, <code>P-&gt;field</code></td><td><code>R</code>, <code>R.field</code></td></tr>
+<tr><td>LLVM convention</td><td>"May be null" or "optional"</td><td>"Always valid"</td></tr>
+</tbody>
+</table></div>
+<p><strong>LLVM convention:</strong> a function taking <code>Function &amp;F</code> guarantees F exists; one taking <code>Instruction *I</code> might receive null (check the documentation). Most IR objects are passed around as pointers, e.g. <code>Value *</code>, <code>BasicBlock *</code>.</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.cppreference.com/w/cpp/language/reference" target="_blank" rel="noopener">cppreference: References</a></p>
+<h2>const</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Declaration</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>const int X = 5;</code></td><td>X cannot change</td></tr>
+<tr><td><code>const Value *V</code></td><td>Can't modify the value V points to; V itself can be reassigned</td></tr>
+<tr><td><code>Value *const V</code></td><td>V can't be reassigned; the pointee can change</td></tr>
+<tr><td><code>int size() const;</code> (member function)</td><td>The function does not modify the object</td></tr>
+</tbody>
+</table></div>
+<p>LLVM is const-correct: <code>F.getName()</code> works on a <code>const Function &amp;</code> because <code>getName</code> is a <code>const</code> member. Getting this wrong produces confusing errors like "cannot convert <code>const Value *</code> to <code>Value *</code>" — the fix is usually to use the <code>const</code> version of a type throughout, not to cast <code>const</code> away.</p>
+<h2>Passing Arguments</h2>
+<pre class="mermaid">flowchart TD
+    Q["How should a function take T?"] --&gt; S{"Small and cheap to copy?&lt;br/&gt;(int, pointer, StringRef, ArrayRef)"}
+    S --&gt;|"yes"| V["By value: T"]
+    S --&gt;|"no"| M{"Will the function modify it?"}
+    M --&gt;|"yes"| R["By reference: T &amp;"]
+    M --&gt;|"no"| C["By const reference: const T &amp;"]
+    M --&gt;|"it takes ownership"| U["By value and move: std::unique_ptr&lt;T&gt;"]
+</pre>
+<h2>Headers, Declarations and the ODR</h2>
+<p>C++ code is split into <strong>headers</strong> (<code>.h</code>, declarations) and <strong>source files</strong> (<code>.cpp</code>, definitions).</p>
+<pre><code class="language-cpp">// illustrative: Counter.h
+#ifndef MYPASS_COUNTER_H      // include guard: header body seen once per .cpp
+#define MYPASS_COUNTER_H
+namespace mypass {
+int countDown(int N);         // declaration: "this exists somewhere"
+}
+#endif
+
+// Counter.cpp
+#include "Counter.h"
+int mypass::countDown(int N) { return N &gt; 0 ? N - 1 : 0; }   // definition
+</code></pre>
+<pre class="mermaid">flowchart LR
+    H["Counter.h&lt;br/&gt;declarations"] --&gt;|"#include"| A["Counter.cpp"]
+    H --&gt;|"#include"| B["Main.cpp"]
+    A --&gt;|"compile"| AO["Counter.obj"]
+    B --&gt;|"compile"| BO["Main.obj"]
+    AO --&gt; L["linker"]
+    BO --&gt; L
+    L --&gt; EXE["program"]
+</pre>
+<p>The <strong>one-definition rule (ODR)</strong>: a non-inline function or global variable must be <em>defined</em> exactly once in the whole program. Defining a normal function in a header that two <code>.cpp</code> files include gives "multiply defined symbol" link errors; mark it <code>inline</code> or move it to a <code>.cpp</code>.</p>
+<p>LLVM's include order rule (from the Coding Standards): the file's own header first, then LLVM headers, then system headers.</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/One_Definition_Rule" target="_blank" rel="noopener">Wikipedia: One Definition Rule</a></p>
+<h2>Namespaces</h2>
+<p>Everything in LLVM is in <code>namespace llvm</code>. In <code>.cpp</code> files LLVM code writes <code>using namespace llvm;</code>; in headers it never does, because that would leak into every includer. Helpers private to one <code>.cpp</code> go in an <strong>anonymous namespace</strong>, which gives them internal linkage:</p>
+<pre><code class="language-cpp">// illustrative
+namespace {                       // only visible in this .cpp file
+struct MyHelperPass { /* ... */ };
+} // end anonymous namespace
+</code></pre>
+<h2>Undefined Behaviour</h2>
+<p>Some mistakes are not errors but <strong>undefined behaviour (UB)</strong>: the program may do anything, including appear to work.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Example</th>
+<th>Why it is UB</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Reading an uninitialised variable</td><td>No defined value</td></tr>
+<tr><td>Dereferencing null or a dangling pointer</td><td>No object there</td></tr>
+<tr><td>Out-of-bounds array access</td><td>Past the object</td></tr>
+<tr><td>Signed integer overflow</td><td>The standard says so (LLVM's <code>nsw</code> flag exploits this, see <a href="llvm-ir.html#arithmetic">LLVM IR: Arithmetic</a>)</td></tr>
+</tbody>
+</table></div>
+<p>Use the sanitizers described on <a href="#build-exercises">Building, Debugging, Exercises</a> to catch UB.</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.cppreference.com/w/cpp/language/ub" target="_blank" rel="noopener">cppreference: Undefined behavior</a></p>
+<h2>Common Traps</h2>
+<ul>
+<li><code>int &amp;R;</code> without initialising is an error: references must bind at once.</li>
+<li>Returning a reference or pointer to a local variable gives a dangling reference.</li>
+<li><code>using namespace</code> in a header.</li>
+<li>Forgetting <code>const</code> on member functions, so they can't be called on const objects.</li>
+</ul>
+<h2>Key Points</h2>
+<ul>
+<li>Pointers may be null and can be re-pointed; references are always-valid aliases.</li>
+<li>Be <code>const</code>-correct; pass small things by value, big things by <code>const &amp;</code>.</li>
+<li>Declarations in headers, definitions once in <code>.cpp</code> (ODR); LLVM lives in <code>namespace llvm</code>.</li>
+</ul><nav class="pager" aria-label="Page navigation"><a class="prev" href="#overview"><span>Previous</span><b>1 C++ for LLVM Development: Overview</b></a><a class="next" href="#classes"><span>Next</span><b>3 Classes and RAII</b></a></nav></section>
+<section class="page" id="page-classes" data-id="classes" data-num="3" hidden><h1>Classes and RAII</h1>
+<details class="relsrc"><summary>Relevant source files</summary><p>The following files were used as context for generating this wiki page:</p><ul><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Instructions.h" target="_blank" rel="noopener">llvm/include/llvm/IR/Instructions.h</a></li><li><a href="https://en.cppreference.com/w/cpp/language/raii" target="_blank" rel="noopener">cppreference: RAII</a></li><li><a href="https://en.cppreference.com/w/cpp/language/virtual" target="_blank" rel="noopener">cppreference: virtual function specifier</a></li><li><a href="https://en.cppreference.com/w/cpp/language/rule_of_three" target="_blank" rel="noopener">cppreference: The rule of three/five/zero</a></li><li><a href="https://en.wikipedia.org/wiki/Virtual_method_table" target="_blank" rel="noopener">Wikipedia: Virtual method table</a></li></ul></details>
+<p>A class bundles data with the functions that work on it. LLVM's IR is a big class hierarchy (<code>Value</code> → <code>User</code> → <code>Instruction</code> → <code>AllocaInst</code>, ...), and almost every helper in LLVM relies on <strong>RAII</strong>: an object's destructor automatically cleans up when it goes out of scope. This page explains both.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers classes and structs, constructors and destructors, member initialiser lists, access control, inheritance, virtual functions and the vtable, RAII, and the rule of zero/three/five. Ownership with <code>unique_ptr</code> is on <a href="#ownership">Ownership and Move</a>.</p>
+<h2>The Hotel Key Card Analogy</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Hotel</th>
+<th>RAII</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Checking in gives you a key card</td><td>The constructor acquires a resource</td></tr>
+<tr><td>Checking out returns it automatically, whatever happened during the stay</td><td>The destructor releases it when the object goes out of scope</td></tr>
+<tr><td>You can't forget to return it</td><td>No leaks, even on early <code>return</code></td></tr>
+</tbody>
+</table></div>
+<h2>A Class</h2>
+<pre><code class="language-cpp">// example: classes
+#include "llvm/Support/raw_ostream.h"
+using namespace llvm;
+
+class Counter {
+public:
+  explicit Counter(int Start) : Value(Start) {}   // member initialiser list
+  void increment() { ++Value; }
+  int get() const { return Value; }               // const: doesn't modify
+private:
+  int Value;                                      // hidden from outside
+};
+
+int main() {
+  Counter C(5);
+  C.increment();
+  C.increment();
+  outs() &lt;&lt; "count = " &lt;&lt; C.get() &lt;&lt; "\n";
+}
+</code></pre>
+<pre><code class="language-text">count = 7
+</code></pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Piece</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>public:</code> / <code>private:</code></td><td>Who may use the members; <code>struct</code> defaults to public, <code>class</code> to private</td></tr>
+<tr><td>Constructor <code>Counter(int)</code></td><td>Runs when an object is created</td></tr>
+<tr><td><code>: Value(Start)</code></td><td>Initialiser list: initialises members before the body runs (prefer it to assignment in the body)</td></tr>
+<tr><td><code>explicit</code></td><td>Forbids silent conversion <code>Counter C = 5;</code></td></tr>
+<tr><td><code>const</code> after <code>get()</code></td><td>Callable on <code>const Counter &amp;</code></td></tr>
+</tbody>
+</table></div>
+<h2>Constructors and Destructors: RAII</h2>
+<pre><code class="language-cpp">// example: raii
+#include "llvm/Support/raw_ostream.h"
+using namespace llvm;
+
+struct Scope {
+  const char *Name;
+  explicit Scope(const char *N) : Name(N) { outs() &lt;&lt; "enter " &lt;&lt; Name &lt;&lt; "\n"; }
+  ~Scope() { outs() &lt;&lt; "leave " &lt;&lt; Name &lt;&lt; "\n"; }   // destructor
+};
+
+int work(bool EarlyExit) {
+  Scope S("work");
+  if (EarlyExit)
+    return 1;          // destructor still runs
+  Scope Inner("inner");
+  return 2;            // destroyed in reverse order: inner, then work
+}
+
+int main() {
+  work(true);
+  work(false);
+}
+</code></pre>
+<pre><code class="language-text">enter work
+leave work
+enter work
+enter inner
+leave inner
+leave work
+</code></pre>
+<pre class="mermaid">sequenceDiagram
+    participant F as work(false)
+    F-&gt;&gt;F: construct S("work")
+    F-&gt;&gt;F: construct Inner("inner")
+    F-&gt;&gt;F: return 2
+    F-&gt;&gt;F: ~Inner() (last created, first destroyed)
+    F-&gt;&gt;F: ~S()
+</pre>
+<p>RAII is how C++ manages <em>every</em> resource: memory (<code>std::unique_ptr</code>), files, locks (<code>std::lock_guard</code>). In LLVM, <code>IRBuilder</code> insertion points, timers, and <code>LLVMContext</code> all use it. LLVM is compiled without exceptions, but RAII still matters for early <code>return</code>s.</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.cppreference.com/w/cpp/language/raii" target="_blank" rel="noopener">cppreference: RAII</a></p>
+<h2>Inheritance and Virtual Functions</h2>
+<pre><code class="language-cpp">// example: virtual
+#include "llvm/Support/raw_ostream.h"
+#include &lt;memory&gt;
+using namespace llvm;
+
+struct Pass {
+  virtual ~Pass() = default;              // virtual destructor in any base class
+  virtual const char *name() const = 0;   // pure virtual: must override
+  virtual void run() { outs() &lt;&lt; name() &lt;&lt; ": default run\n"; }
+};
+
+struct DCE : Pass {
+  const char *name() const override { return "dce"; }
+  void run() override { outs() &lt;&lt; "dce: removing dead code\n"; }
+};
+
+struct Verify : Pass {
+  const char *name() const override { return "verify"; }   // uses default run()
+};
+
+int main() {
+  std::unique_ptr&lt;Pass&gt; Passes[] = {std::make_unique&lt;DCE&gt;(), std::make_unique&lt;Verify&gt;()};
+  for (auto &amp;P : Passes)
+    P-&gt;run();     // calls the right version through the vtable
+}
+</code></pre>
+<pre><code class="language-text">dce: removing dead code
+verify: default run
+</code></pre>
+<pre class="mermaid">flowchart LR
+    P["Pass object&lt;br/&gt;(hidden vtable pointer)"] --&gt; VT["DCE vtable"]
+    VT --&gt; R["run → DCE::run"]
+    VT --&gt; N["name → DCE::name"]
+    VT --&gt; D["~ → DCE::~DCE"]
+</pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Keyword</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>virtual</code></td><td>Call is resolved at run time from the object's real type</td></tr>
+<tr><td><code>= 0</code></td><td>Pure virtual; the class is abstract</td></tr>
+<tr><td><code>override</code></td><td>Compiler checks this really overrides a base function; always write it</td></tr>
+<tr><td><code>final</code></td><td>Cannot be overridden further</td></tr>
+<tr><td><code>virtual ~Base()</code></td><td>Needed so <code>delete</code> through a base pointer runs the derived destructor</td></tr>
+</tbody>
+</table></div>
+<p>Each class with virtual functions has a <strong>vtable</strong> (table of function pointers); each object holds a hidden pointer to it. A virtual call costs one indirect call.</p>
+<p><strong>LLVM note:</strong> the IR hierarchy (<code>Value</code>, <code>Instruction</code>, ...) deliberately does <em>not</em> use virtual functions for most operations, to save memory and time. Instead each object stores a kind number and uses <a href="#casting">LLVM-Style RTTI</a>. Virtual functions appear in other places, e.g. <code>TargetLowering</code>, <code>raw_ostream</code> and legacy passes.</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.cppreference.com/w/cpp/language/virtual" target="_blank" rel="noopener">cppreference: virtual function specifier</a>, <a href="https://en.wikipedia.org/wiki/Virtual_method_table" target="_blank" rel="noopener">Wikipedia: Virtual method table</a></p>
+<h2>A Real Hierarchy</h2>
+<p><code>AllocaInst</code> derives from <code>UnaryInstruction</code>, which derives from <code>Instruction</code>:</p>
+<pre><code class="language-cpp">class AllocaInst : public UnaryInstruction {
+</code></pre>
+<pre class="mermaid">classDiagram
+    Value &lt;|-- User
+    User &lt;|-- Instruction
+    Instruction &lt;|-- UnaryInstruction
+    UnaryInstruction &lt;|-- AllocaInst
+    UnaryInstruction &lt;|-- LoadInst
+    Instruction &lt;|-- StoreInst
+</pre>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Instructions.h#L65" target="_blank" rel="noopener">llvm/include/llvm/IR/Instructions.h:65</a></p>
+<h2>The Rule of Zero, Three and Five</h2>
+<p>A class that manages a resource directly may need five special members: destructor, copy constructor, copy assignment, move constructor, move assignment.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Advice</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><strong>Zero</strong></td><td>Prefer members that manage themselves (<code>std::unique_ptr</code>, <code>SmallVector</code>, <code>std::string</code>); then write none of the five</td></tr>
+<tr><td>Three / Five</td><td>If you write one of them, think about all of them</td></tr>
+<tr><td><code>= delete</code></td><td>Forbid copying when it makes no sense: LLVM IR objects such as <code>Instruction</code> cannot be copied</td></tr>
+</tbody>
+</table></div>
+<pre><code class="language-cpp">// illustrative
+struct NoCopy {
+  NoCopy() = default;
+  NoCopy(const NoCopy &amp;) = delete;            // no copies
+  NoCopy &amp;operator=(const NoCopy &amp;) = delete;
+};
+</code></pre>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.cppreference.com/w/cpp/language/rule_of_three" target="_blank" rel="noopener">cppreference: The rule of three/five/zero</a></p>
+<h2>Common Traps</h2>
+<ul>
+<li>Forgetting <code>virtual</code> on a base destructor.</li>
+<li>Forgetting <code>override</code>, so a typo silently creates a new function instead of overriding.</li>
+<li>Calling a virtual function from a constructor: it calls the base version.</li>
+<li>Slicing: copying a <code>Derived</code> into a <code>Base</code> <em>value</em> drops the derived part; use pointers or references.</li>
+</ul>
+<h2>Key Points</h2>
+<ul>
+<li>Constructors acquire, destructors release, automatically and in reverse order: that is RAII.</li>
+<li><code>virtual</code> + <code>override</code> give run-time dispatch through a vtable; base classes need virtual destructors.</li>
+<li>LLVM IR classes avoid virtual functions and copying; they use kind numbers and <code>isa/cast</code>.</li>
+</ul><nav class="pager" aria-label="Page navigation"><a class="prev" href="#basics"><span>Previous</span><b>2 C++ Basics</b></a><a class="next" href="#ownership"><span>Next</span><b>4 Ownership and Move Semantics</b></a></nav></section>
+<section class="page" id="page-ownership" data-id="ownership" data-num="4" hidden><h1>Ownership and Move Semantics</h1>
+<details class="relsrc"><summary>Relevant source files</summary><p>The following files were used as context for generating this wiki page:</p><ul><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/Support/Casting.h" target="_blank" rel="noopener">llvm/include/llvm/Support/Casting.h</a></li><li><a href="https://en.cppreference.com/w/cpp/memory/unique_ptr" target="_blank" rel="noopener">cppreference: std::unique_ptr</a></li><li><a href="https://en.cppreference.com/w/cpp/utility/move" target="_blank" rel="noopener">cppreference: std::move</a></li><li><a href="https://en.cppreference.com/w/cpp/language/move_constructor" target="_blank" rel="noopener">cppreference: Move constructors</a></li><li><a href="https://en.cppreference.com/w/cpp/language/value_category" target="_blank" rel="noopener">cppreference: Value categories</a></li><li>Book: Scott Meyers, <em>Effective Modern C++</em>, chapters 4-5</li></ul></details>
+<p>Every object must eventually be destroyed exactly once. <strong>Ownership</strong> answers "who destroys it?". Modern C++ makes the owner explicit with <code>std::unique_ptr</code> and transfers ownership cheaply with <strong>move semantics</strong>. LLVM adds its own rule on top: most IR objects are owned by their <em>parent</em> (a module owns its functions, a block owns its instructions), so you rarely <code>delete</code> anything yourself.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers stack versus heap, raw pointers versus owning pointers, <code>std::unique_ptr</code>, <code>std::move</code> and rvalue references, moved-from objects, and how ownership works for LLVM IR objects. Containers are on <a href="#adt">LLVM Data Structures</a>.</p>
+<h2>The House Deed Analogy</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Property</th>
+<th>C++</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>A house has exactly one deed</td><td>An object has exactly one owner (<code>unique_ptr</code>)</td></tr>
+<tr><td>Visitors may know the address without owning it</td><td>Raw pointers and references are <strong>non-owning</strong></td></tr>
+<tr><td>Selling the house hands over the deed; the seller has none left</td><td><strong>Moving</strong> a <code>unique_ptr</code></td></tr>
+<tr><td>When the owner leaves for good, the house is demolished</td><td>The owner's destructor deletes the object</td></tr>
+</tbody>
+</table></div>
+<h2>Stack and Heap</h2>
+<pre class="mermaid">flowchart LR
+    subgraph Stack["Stack: automatic"]
+        S1["int X = 5;"]
+        S2["SmallVector&lt;int, 8&gt; V;"]
+    end
+    subgraph Heap["Heap: dynamic"]
+        H1["new Node / make_unique&lt;Node&gt;()"]
+    end
+    S1 -.-&gt;|"freed when scope ends"| E1["automatic"]
+    H1 -.-&gt;|"freed when the owner is destroyed"| E2["unique_ptr destructor"]
+</pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>Stack</th>
+<th>Heap</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Lifetime</td><td>Ends at the closing <code>}</code></td><td>Until someone deletes it</td></tr>
+<tr><td>Speed</td><td>Very fast</td><td>Allocation costs time</td></tr>
+<tr><td>Size</td><td>Must be known at compile time, keep it modest</td><td>Any</td></tr>
+</tbody>
+</table></div>
+<p>Prefer the stack. When you need the heap, let a <code>unique_ptr</code> own the object. Avoid writing <code>new</code> and <code>delete</code> by hand.</p>
+<h2>unique_ptr and Move</h2>
+<pre><code class="language-cpp">// example: move
+#include "llvm/Support/raw_ostream.h"
+#include &lt;memory&gt;
+#include &lt;string&gt;
+#include &lt;utility&gt;
+#include &lt;vector&gt;
+using namespace llvm;
+
+struct Node {
+  std::string Name;
+  explicit Node(std::string N) : Name(std::move(N)) { outs() &lt;&lt; "make " &lt;&lt; Name &lt;&lt; "\n"; }
+  ~Node() { outs() &lt;&lt; "free " &lt;&lt; Name &lt;&lt; "\n"; }
+};
+
+std::unique_ptr&lt;Node&gt; build(const char *N) { return std::make_unique&lt;Node&gt;(N); }
+
+int main() {
+  std::unique_ptr&lt;Node&gt; A = build("a");
+  std::unique_ptr&lt;Node&gt; B = std::move(A);      // ownership moves to B
+  outs() &lt;&lt; "A is " &lt;&lt; (A ? "set" : "empty") &lt;&lt; ", B owns " &lt;&lt; B-&gt;Name &lt;&lt; "\n";
+  std::vector&lt;std::unique_ptr&lt;Node&gt;&gt; List;
+  List.push_back(std::move(B));                 // now the vector owns it
+  List.push_back(build("b"));
+  outs() &lt;&lt; "list size " &lt;&lt; List.size() &lt;&lt; "\n";
+}                                               // vector destroyed: frees both
+</code></pre>
+<pre><code class="language-text">make a
+A is empty, B owns a
+make b
+list size 2
+free a
+free b
+</code></pre>
+<pre class="mermaid">sequenceDiagram
+    participant A as A
+    participant B as B
+    participant L as List
+    A-&gt;&gt;B: std::move(A): B owns "a", A is null
+    B-&gt;&gt;L: push_back(std::move(B)): List owns "a"
+    L-&gt;&gt;L: end of main: List destroys its elements
+</pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Operation</th>
+<th>Allowed?</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>auto B = A;</code> (copy a <code>unique_ptr</code>)</td><td>No, compile error</td><td>Two owners would delete twice</td></tr>
+<tr><td><code>auto B = std::move(A);</code></td><td>Yes</td><td>Ownership transfers; <code>A</code> becomes null</td></tr>
+<tr><td><code>Node *Raw = B.get();</code></td><td>Yes</td><td>A non-owning pointer for looking</td></tr>
+<tr><td><code>B.release()</code></td><td>Yes, but rarely</td><td>Gives up ownership without deleting: now <em>you</em> must delete</td></tr>
+</tbody>
+</table></div>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.cppreference.com/w/cpp/memory/unique_ptr" target="_blank" rel="noopener">cppreference: std::unique_ptr</a></p>
+<h2>What std::move Really Does</h2>
+<p><code>std::move(X)</code> does not move anything by itself. It only <em>casts</em> <code>X</code> to an <strong>rvalue reference</strong> (<code>T &amp;&amp;</code>), meaning "you may steal from this". The type's move constructor then steals the contents, for example a <code>std::string</code>'s heap buffer, instead of copying them.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Expression</th>
+<th>Category</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>X</code> (a named variable)</td><td>lvalue</td><td>Has a name; still used later, so copy it</td></tr>
+<tr><td><code>std::move(X)</code>, a returned temporary</td><td>rvalue</td><td>About to disappear, so its insides can be taken</td></tr>
+</tbody>
+</table></div>
+<p>After a move, the source is in a "valid but unspecified" state: you may assign to it or destroy it, but don't read its value. (<code>unique_ptr</code> is a special case: a moved-from one is guaranteed to be null.)</p>
+<p>Returning a local by value (<code>return Result;</code>) moves or elides the copy automatically; don't write <code>return std::move(Result);</code>.</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.cppreference.com/w/cpp/utility/move" target="_blank" rel="noopener">cppreference: std::move</a>, <a href="https://en.cppreference.com/w/cpp/language/value_category" target="_blank" rel="noopener">cppreference: Value categories</a></p>
+<h2>Ownership in LLVM IR</h2>
+<pre class="mermaid">flowchart TD
+    C["LLVMContext&lt;br/&gt;owns types and constants"] --- M["Module&lt;br/&gt;(often held in std::unique_ptr&amp;lt;Module&amp;gt;)"]
+    M --&gt;|"owns"| F["Function"]
+    F --&gt;|"owns"| BB["BasicBlock"]
+    BB --&gt;|"owns"| I["Instruction"]
+</pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Task</th>
+<th>Call</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Create and insert an instruction</td><td><code>IRBuilder</code> or <code>X::Create(..., InsertBefore)</code></td><td>The parent block owns it</td></tr>
+<tr><td>Unlink and destroy</td><td><code>I-&gt;eraseFromParent()</code></td><td>Removes from the block and deletes</td></tr>
+<tr><td>Unlink but keep</td><td><code>I-&gt;removeFromParent()</code></td><td>Now <em>you</em> own it and must insert or delete it</td></tr>
+<tr><td>Load a module</td><td><code>parseIRFile(...)</code> returns <code>std::unique_ptr&lt;Module&gt;</code></td><td>You own the module</td></tr>
+</tbody>
+</table></div>
+<p>So in a pass you hold plain <code>Instruction *</code> pointers that don't own anything, and you never <code>delete</code> an instruction directly. Before erasing, make sure nothing still uses it: call <code>I-&gt;replaceAllUsesWith(New)</code> first. Keeping a pointer to an erased instruction is a <strong>dangling pointer</strong>, the most common crash in new passes.</p>
+<p>LLVM's casting functions even have a <code>unique_ptr</code> overload, <code>cast&lt;To&gt;(std::unique_ptr&lt;From&gt; &amp;&amp;)</code>, which moves ownership while it casts.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/Support/Casting.h#L577" target="_blank" rel="noopener">llvm/include/llvm/Support/Casting.h:577</a></p>
+<h2>Common Traps</h2>
+<ul>
+<li>Using a variable after <code>std::move</code> from it.</li>
+<li>Keeping <code>Instruction *</code> pointers in a container and then erasing those instructions.</li>
+<li><code>std::shared_ptr</code> "to be safe": LLVM code almost never needs shared ownership, and it costs reference counting.</li>
+<li>Taking a <code>StringRef</code> or <code>ArrayRef</code> to a temporary that dies at the end of the statement (see <a href="#adt">LLVM Data Structures</a>).</li>
+</ul>
+<h2>Key Points</h2>
+<ul>
+<li>Every object has one owner; <code>unique_ptr</code> makes that explicit and deletes automatically.</li>
+<li><code>std::move</code> casts to an rvalue so the contents can be taken; don't read a moved-from object.</li>
+<li>IR objects are owned by their parent; use <code>eraseFromParent</code>, not <code>delete</code>, and replace uses first.</li>
+</ul><nav class="pager" aria-label="Page navigation"><a class="prev" href="#classes"><span>Previous</span><b>3 Classes and RAII</b></a><a class="next" href="#templates"><span>Next</span><b>5 Templates and Lambdas</b></a></nav></section>
+<section class="page" id="page-templates" data-id="templates" data-num="5" hidden><h1>Templates and Lambdas</h1>
+<details class="relsrc"><summary>Relevant source files</summary><p>The following files were used as context for generating this wiki page:</p><ul><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/ADT/STLFunctionalExtras.h" target="_blank" rel="noopener">llvm/include/llvm/ADT/STLFunctionalExtras.h</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/ADT/SmallVector.h" target="_blank" rel="noopener">llvm/include/llvm/ADT/SmallVector.h</a></li><li><a href="https://en.cppreference.com/w/cpp/language/templates" target="_blank" rel="noopener">cppreference: Templates</a></li><li><a href="https://en.cppreference.com/w/cpp/language/lambda" target="_blank" rel="noopener">cppreference: Lambda expressions</a></li><li><a href="https://en.wikipedia.org/wiki/Curiously_recurring_template_pattern" target="_blank" rel="noopener">Wikipedia: Curiously recurring template pattern</a></li></ul></details>
+<p>A <strong>template</strong> is code written once for any type: the compiler stamps out a separate copy for each type you use it with. A <strong>lambda</strong> is a small unnamed function written inline. LLVM uses both constantly: <code>SmallVector&lt;T, N&gt;</code>, <code>DenseMap&lt;K, V&gt;</code>, <code>isa&lt;T&gt;</code>, <code>cast&lt;T&gt;</code> are templates, and analysis code passes lambdas to helpers like <code>any_of</code>.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers function templates, class templates and non-type parameters, reading template error messages, lambdas and captures, <code>function_ref</code>, and the CRTP pattern LLVM uses for passes. The containers themselves are on <a href="#adt">LLVM Data Structures</a>.</p>
+<h2>The Cookie Cutter Analogy</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Kitchen</th>
+<th>Templates</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>A cookie cutter</td><td>The template</td></tr>
+<tr><td>Pressing it into chocolate dough or ginger dough</td><td>Instantiating it with <code>int</code> or <code>StringRef</code></td></tr>
+<tr><td>Each cookie is a separate object</td><td>Each instantiation is separate compiled code</td></tr>
+<tr><td>A cutter that needs a size</td><td>A non-type parameter, like the <code>N</code> in <code>SmallVector&lt;T, N&gt;</code></td></tr>
+</tbody>
+</table></div>
+<h2>Templates and Lambdas in One Program</h2>
+<pre><code class="language-cpp">// example: templates
+#include "llvm/ADT/STLFunctionalExtras.h"
+#include "llvm/ADT/SmallVector.h"
+#include "llvm/Support/raw_ostream.h"
+#include &lt;algorithm&gt;
+using namespace llvm;
+
+template &lt;typename T&gt; T biggest(T A, T B) { return A &lt; B ? B : A; }   // function template
+
+template &lt;typename T, unsigned N&gt; struct Box {                          // class template
+  T Items[N];
+  unsigned size() const { return N; }
+};
+
+int countIf(const SmallVectorImpl&lt;int&gt; &amp;V, function_ref&lt;bool(int)&gt; Pred) {
+  int C = 0;
+  for (int X : V)
+    if (Pred(X)) ++C;
+  return C;
+}
+
+int main() {
+  outs() &lt;&lt; biggest(3, 7) &lt;&lt; " " &lt;&lt; biggest('a', 'z') &lt;&lt; "\n";
+  Box&lt;int, 3&gt; B{{1, 2, 3}};
+  outs() &lt;&lt; "box " &lt;&lt; B.size() &lt;&lt; "\n";
+
+  SmallVector&lt;int, 8&gt; V = {5, 12, 7, 20, 3};
+  int Limit = 6;
+  auto Big = [Limit](int X) { return X &gt; Limit; };        // captures Limit by value
+  outs() &lt;&lt; "big " &lt;&lt; countIf(V, Big) &lt;&lt; "\n";
+
+  int Sum = 0;
+  std::for_each(V.begin(), V.end(), [&amp;Sum](int X) { Sum += X; });   // by reference
+  outs() &lt;&lt; "sum " &lt;&lt; Sum &lt;&lt; "\n";
+
+  std::sort(V.begin(), V.end());
+  outs() &lt;&lt; "sorted:";
+  for (int X : V) outs() &lt;&lt; " " &lt;&lt; X;
+  outs() &lt;&lt; "\n";
+}
+</code></pre>
+<pre><code class="language-text">7 z
+box 3
+big 3
+sum 47
+sorted: 3 5 7 12 20
+</code></pre>
+<pre class="mermaid">flowchart LR
+    T["template biggest&amp;lt;T&amp;gt;"] --&gt;|"biggest(3, 7)"| I1["biggest&amp;lt;int&amp;gt; compiled"]
+    T --&gt;|"biggest('a', 'z')"| I2["biggest&amp;lt;char&amp;gt; compiled"]
+</pre>
+<p>The compiler deduced <code>T</code> from the arguments. Templates must be visible where they are used, which is why LLVM's ADT headers contain all their code.</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.cppreference.com/w/cpp/language/templates" target="_blank" rel="noopener">cppreference: Templates</a></p>
+<h2>Function Signatures Use the Base Class</h2>
+<p><code>countIf</code> takes <code>const SmallVectorImpl&lt;int&gt; &amp;</code>, not <code>SmallVector&lt;int, 8&gt;</code>. <code>SmallVectorImpl&lt;T&gt;</code> is the base class of every <code>SmallVector&lt;T, N&gt;</code> whatever its <code>N</code>, so one function accepts them all. This is LLVM's own rule: don't put the small size <code>N</code> into function parameter types.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/ADT/SmallVector.h#L592" target="_blank" rel="noopener">llvm/include/llvm/ADT/SmallVector.h:592</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/ADT/SmallVector.h#L1249" target="_blank" rel="noopener">llvm/include/llvm/ADT/SmallVector.h:1249</a></p>
+<h2>Lambdas and Captures</h2>
+<pre><code class="language-text">[captures](parameters) -&gt; return_type { body }
+</code></pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Capture</th>
+<th>Meaning</th>
+<th>Watch out</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>[]</code></td><td>Nothing</td><td></td></tr>
+<tr><td><code>[X]</code></td><td>Copy of <code>X</code></td><td>Copy made when the lambda is created</td></tr>
+<tr><td><code>[&amp;X]</code></td><td>Reference to <code>X</code></td><td><code>X</code> must outlive the lambda</td></tr>
+<tr><td><code>[=]</code> / <code>[&amp;]</code></td><td>Everything used, by copy / by reference</td><td>Convenient; LLVM code usually lists captures explicitly</td></tr>
+<tr><td><code>[this]</code></td><td>The current object</td><td></td></tr>
+</tbody>
+</table></div>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.cppreference.com/w/cpp/language/lambda" target="_blank" rel="noopener">cppreference: Lambda expressions</a></p>
+<h2>function_ref</h2>
+<p><code>function_ref&lt;bool(int)&gt;</code> is LLVM's cheap, non-owning reference to "anything callable with this signature" (lambda, function, functor). Unlike <code>std::function</code> it never allocates. Like <code>StringRef</code>, it doesn't own what it points to, so only use it as a <strong>parameter</strong>, never store it after the call returns.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/ADT/STLFunctionalExtras.h#L37" target="_blank" rel="noopener">llvm/include/llvm/ADT/STLFunctionalExtras.h:37</a></p>
+<h2>CRTP: How Passes Get Their Name</h2>
+<p>New-pass-manager passes derive from a template instantiated with <em>themselves</em>:</p>
+<pre><code class="language-cpp">// illustrative
+struct MyPass : OptionalPassInfoMixin&lt;MyPass&gt; { ... };
+</code></pre>
+<p>This is the <strong>curiously recurring template pattern</strong>: the base class template knows the derived type at compile time, so it can supply <code>name()</code> and other boilerplate without virtual functions. See <a href="llvm-ir.html#writing-a-pass">LLVM IR: Writing a Pass</a>.</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Curiously_recurring_template_pattern" target="_blank" rel="noopener">Wikipedia: Curiously recurring template pattern</a></p>
+<h2>Reading Template Errors</h2>
+<p>Template errors are long because they show every step of instantiation. Read them like this:</p>
+<pre class="mermaid">flowchart TD
+    E["Long error output"] --&gt; F["Find the FIRST 'error' line"]
+    F --&gt; L["Find the line in YOUR file&lt;br/&gt;('required from here' / 'see reference to ... being compiled')"]
+    L --&gt; W["Ask: what type did I pass,&lt;br/&gt;and what does the template need from it?"]
+</pre>
+<h2>Common Traps</h2>
+<ul>
+<li>Capturing a local by reference in a lambda that outlives it.</li>
+<li>Storing a <code>function_ref</code> (or <code>StringRef</code>/<code>ArrayRef</code>) in a member.</li>
+<li>Putting template definitions in a <code>.cpp</code> file: other files can't instantiate them.</li>
+</ul>
+<h2>Key Points</h2>
+<ul>
+<li>Templates generate code per type; class templates can take values like <code>N</code>.</li>
+<li>Lambdas capture by copy or reference; <code>function_ref</code> passes them cheaply.</li>
+<li>Take <code>SmallVectorImpl&lt;T&gt; &amp;</code> in function signatures; passes use CRTP mixins.</li>
+</ul><nav class="pager" aria-label="Page navigation"><a class="prev" href="#ownership"><span>Previous</span><b>4 Ownership and Move Semantics</b></a><a class="next" href="#adt"><span>Next</span><b>6 LLVM Data Structures (ADT)</b></a></nav></section>
+<section class="page" id="page-adt" data-id="adt" data-num="6" hidden><h1>LLVM Data Structures (ADT)</h1>
+<details class="relsrc"><summary>Relevant source files</summary><p>The following files were used as context for generating this wiki page:</p><ul><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/ADT/SmallVector.h" target="_blank" rel="noopener">llvm/include/llvm/ADT/SmallVector.h</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/ADT/ArrayRef.h" target="_blank" rel="noopener">llvm/include/llvm/ADT/ArrayRef.h</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/ADT/StringRef.h" target="_blank" rel="noopener">llvm/include/llvm/ADT/StringRef.h</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/ADT/DenseMap.h" target="_blank" rel="noopener">llvm/include/llvm/ADT/DenseMap.h</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/ADT/Twine.h" target="_blank" rel="noopener">llvm/include/llvm/ADT/Twine.h</a></li><li><a href="https://llvm.org/docs/ProgrammersManual.html" target="_blank" rel="noopener">LLVM Programmer's Manual</a></li></ul></details>
+<p>LLVM's <code>llvm/ADT/</code> directory ("abstract data types") holds containers tuned for compilers: lots of small collections, lots of string lookups, and no time to waste on heap allocation. You will use five of them every day.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers <code>SmallVector</code>, <code>ArrayRef</code>, <code>StringRef</code>, <code>DenseMap</code> and <code>Twine</code>, when to use each, and their lifetime traps. Iterating over them is on <a href="#ranges">Iterators and Ranges</a>.</p>
+<h2>The Five Everyday Types</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Type</th>
+<th>Owns data?</th>
+<th>Think of it as</th>
+<th>Use for</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>SmallVector&lt;T, N&gt;</code></td><td>Yes</td><td><code>std::vector</code> with room for N elements inside the object</td><td>Local lists that are usually short</td></tr>
+<tr><td><code>ArrayRef&lt;T&gt;</code></td><td><strong>No</strong></td><td>(pointer, length) view of any array</td><td>Read-only array parameters</td></tr>
+<tr><td><code>StringRef</code></td><td><strong>No</strong></td><td>(pointer, length) view of characters</td><td>String parameters and names</td></tr>
+<tr><td><code>DenseMap&lt;K, V&gt;</code></td><td>Yes</td><td>Fast hash map</td><td>Pointer- or integer-keyed maps</td></tr>
+<tr><td><code>Twine</code></td><td><strong>No</strong></td><td>A lazy "string to be built"</td><td>Building messages and names as arguments</td></tr>
+</tbody>
+</table></div>
+<pre><code class="language-cpp">// example: adt
+#include "llvm/ADT/ArrayRef.h"
+#include "llvm/ADT/DenseMap.h"
+#include "llvm/ADT/SmallVector.h"
+#include "llvm/ADT/StringRef.h"
+#include "llvm/ADT/Twine.h"
+#include "llvm/Support/raw_ostream.h"
+using namespace llvm;
+
+int sum(ArrayRef&lt;int&gt; A) { int S = 0; for (int X : A) S += X; return S; }
+void report(const Twine &amp;Msg) { outs() &lt;&lt; Msg.str() &lt;&lt; "\n"; }
+
+int main() {
+  SmallVector&lt;int, 4&gt; V = {1, 2, 3, 4};
+  outs() &lt;&lt; "capacity " &lt;&lt; V.capacity() &lt;&lt; "\n";
+  V.push_back(5);                                   // 5th element: moves to the heap
+  outs() &lt;&lt; "size " &lt;&lt; V.size() &lt;&lt; ", grew to heap\n";
+
+  int Arr[] = {10, 20};
+  outs() &lt;&lt; "sum " &lt;&lt; sum(V) &lt;&lt; " " &lt;&lt; sum(Arr) &lt;&lt; " " &lt;&lt; sum({7, 8}) &lt;&lt; "\n";
+
+  StringRef S = "llvm.memcpy.p0";
+  auto [Head, Rest] = S.split('.');
+  outs() &lt;&lt; Head &lt;&lt; " | " &lt;&lt; Rest &lt;&lt; " | " &lt;&lt; S.size() &lt;&lt; " | " &lt;&lt; S.drop_front(5) &lt;&lt; "\n";
+
+  DenseMap&lt;StringRef, unsigned&gt; Counts;
+  for (StringRef Op : {"add", "load", "add", "store", "add"})
+    ++Counts[Op];
+  outs() &lt;&lt; "add " &lt;&lt; Counts["add"] &lt;&lt; ", lookup mul found " &lt;&lt; Counts.count("mul") &lt;&lt; "\n";
+
+  report("pass " + Twine(3) + " of " + Twine(7));
+}
+</code></pre>
+<pre><code class="language-text">capacity 4
+size 5, grew to heap
+sum 15 30 15
+llvm | memcpy.p0 | 14 | memcpy.p0
+add 3, lookup mul found 0
+pass 3 of 7
+</code></pre>
+<h2>SmallVector</h2>
+<pre class="mermaid">flowchart LR
+    subgraph Small["SmallVector&amp;lt;int, 4&amp;gt; with 3 elements"]
+        H1["begin, size, capacity"] --&gt; I1["inline storage: 1 2 3 _"]
+    end
+    subgraph Big["after growing past 4"]
+        H2["begin, size, capacity"] --&gt; HP["heap buffer: 1 2 3 4 5 ..."]
+    end
+</pre>
+<p>The first N elements live inside the object, usually on the stack. Only when it grows past N does it allocate. Pick N so the common case fits (LLVM code often writes <code>SmallVector&lt;Value *, 8&gt;</code>, or leaves N out to let LLVM choose). In function parameters write <code>SmallVectorImpl&lt;T&gt; &amp;</code>, see <a href="#templates">Templates and Lambdas</a>.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/ADT/SmallVector.h#L592" target="_blank" rel="noopener">llvm/include/llvm/ADT/SmallVector.h:592</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/ADT/SmallVector.h#L1249" target="_blank" rel="noopener">llvm/include/llvm/ADT/SmallVector.h:1249</a></p>
+<h2>ArrayRef and StringRef: Views</h2>
+<p>Both are just a pointer and a length. Copying them is free, which is why they are passed <strong>by value</strong>. One <code>ArrayRef&lt;int&gt;</code> parameter accepts a <code>SmallVector</code>, a <code>std::vector</code>, a C array or <code>{7, 8}</code>.</p>
+<pre class="mermaid">flowchart LR
+    SR["StringRef&lt;br/&gt;Data ptr | Length = 6"] --&gt; BUF["...'m' 'e' 'm' 'c' 'p' 'y'... (owned by someone else)"]
+</pre>
+<p><code>StringRef</code> methods you will use: <code>starts_with</code>, <code>ends_with</code>, <code>split</code>, <code>drop_front</code>, <code>substr</code>, <code>trim</code>, <code>getAsInteger</code>, <code>str()</code> (copy to <code>std::string</code>), <code>==</code>.</p>
+<p><strong>The lifetime trap.</strong> A view must not outlive the data it points to:</p>
+<pre><code class="language-cpp">// illustrative: BUG
+StringRef getName() {
+  std::string S = "temp";
+  return S;            // StringRef to S, but S is destroyed here: dangling
+}
+</code></pre>
+<p>Store a <code>std::string</code> (or <code>SmallString</code>) when you need to <em>keep</em> text; use <code>StringRef</code> to <em>look at</em> it.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/ADT/StringRef.h#L56-L69" target="_blank" rel="noopener">llvm/include/llvm/ADT/StringRef.h:56-69</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/ADT/ArrayRef.h#L40" target="_blank" rel="noopener">llvm/include/llvm/ADT/ArrayRef.h:40</a></p>
+<h2>DenseMap</h2>
+<p>A hash map stored in one flat array (open addressing), which makes it much faster and more cache-friendly than <code>std::map</code> or <code>std::unordered_map</code> for small keys such as pointers.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Do</th>
+<th>Don't</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Key by <code>Value *</code>, <code>BasicBlock *</code>, integers, <code>StringRef</code></td><td>Key by large objects</td></tr>
+<tr><td>Use <code>count(K)</code> or <code>find(K)</code> to test membership</td><td>Use <code>M[K]</code> just to look: it <strong>inserts</strong> a default value</td></tr>
+<tr><td>Re-find after inserting</td><td>Keep pointers/iterators across insertions: they may move</td></tr>
+</tbody>
+</table></div>
+<p>Related: <code>DenseSet</code>, <code>SmallPtrSet</code> (small set of pointers), <code>StringMap</code> (owns its string keys), <code>MapVector</code> (insertion order).</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/ADT/DenseMap.h#L831" target="_blank" rel="noopener">llvm/include/llvm/ADT/DenseMap.h:831</a></p>
+<h2>Twine</h2>
+<p>A <code>Twine</code> is a tree of pieces to concatenate, built on the stack and only turned into a string when someone needs it. Functions that take names (<code>setName</code>, <code>createStringError</code>, <code>IRBuilder::CreateAdd(..., "sum")</code>) take <code>const Twine &amp;</code>, so callers can write <code>"x." + Twine(I)</code> without building a temporary string.</p>
+<p>Rule: only use <code>Twine</code> as a <code>const Twine &amp;</code> <strong>parameter</strong>; never store one in a variable, because its pieces are temporaries.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/ADT/Twine.h#L82" target="_blank" rel="noopener">llvm/include/llvm/ADT/Twine.h:82</a></p>
+<h2>Choosing a Container</h2>
+<pre class="mermaid">flowchart TD
+    Q["What do you need?"] --&gt; L["A list"]
+    Q --&gt; M["A map / set"]
+    Q --&gt; S["Text"]
+    L --&gt; L1{"Own it?"}
+    L1 --&gt;|"yes"| SV["SmallVector&amp;lt;T, N&amp;gt;"]
+    L1 --&gt;|"no, just read"| AR["ArrayRef&amp;lt;T&amp;gt;"]
+    M --&gt; M1{"Key type"}
+    M1 --&gt;|"pointer / int"| DM["DenseMap / DenseSet / SmallPtrSet"]
+    M1 --&gt;|"string, owned"| SM["StringMap"]
+    S --&gt; S1{"Own it?"}
+    S1 --&gt;|"yes"| ST["std::string / SmallString"]
+    S1 --&gt;|"no, parameter"| SR2["StringRef (or const Twine &amp; to build)"]
+</pre>
+<h2>Key Points</h2>
+<ul>
+<li><code>SmallVector</code> avoids heap allocation for short lists; take <code>SmallVectorImpl&lt;T&gt; &amp;</code> in APIs.</li>
+<li><code>ArrayRef</code>, <code>StringRef</code> and <code>Twine</code> are non-owning views: pass them, don't store them past their data's life.</li>
+<li><code>DenseMap</code> is the default map; <code>M[K]</code> inserts, so use <code>find</code>/<code>count</code> to look.</li>
+</ul><nav class="pager" aria-label="Page navigation"><a class="prev" href="#templates"><span>Previous</span><b>5 Templates and Lambdas</b></a><a class="next" href="#casting"><span>Next</span><b>7 LLVM-Style RTTI: isa, cast, dyn_cast</b></a></nav></section>
+<section class="page" id="page-casting" data-id="casting" data-num="7" hidden><h1>LLVM-Style RTTI: isa, cast, dyn_cast</h1>
+<details class="relsrc"><summary>Relevant source files</summary><p>The following files were used as context for generating this wiki page:</p><ul><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/Support/Casting.h" target="_blank" rel="noopener">llvm/include/llvm/Support/Casting.h</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Instructions.h" target="_blank" rel="noopener">llvm/include/llvm/IR/Instructions.h</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Value.h" target="_blank" rel="noopener">llvm/include/llvm/IR/Value.h</a></li><li><a href="https://llvm.org/docs/HowToSetUpLLVMStyleRTTI.html" target="_blank" rel="noopener">How to set up LLVM-style RTTI</a></li><li><a href="https://en.cppreference.com/w/cpp/language/dynamic_cast" target="_blank" rel="noopener">cppreference: dynamic_cast</a></li><li><a href="https://en.wikipedia.org/wiki/Run-time_type_information" target="_blank" rel="noopener">Wikipedia: Run-time type information</a></li></ul></details>
+<p>In a pass you constantly hold a <code>Value *</code> or <code>Instruction *</code> and need to ask "is this actually a load?". Standard C++ answers with <code>dynamic_cast</code>, but LLVM is built with C++ RTTI turned off. Instead, every class in a hierarchy stores a small <strong>kind</strong> number, and three templates use it: <code>isa&lt;&gt;</code>, <code>cast&lt;&gt;</code> and <code>dyn_cast&lt;&gt;</code>. You will write these more than almost anything else.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers the three casting operators and their null-tolerant variants, how <code>classof</code> makes them work, how to add LLVM-style RTTI to your own classes, and how IR classes do it. Class hierarchies in general are on <a href="#classes">Classes and RAII</a>.</p>
+<h2>The Badge Analogy</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Office</th>
+<th>LLVM-style RTTI</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Everyone wears a badge with their job printed on it</td><td>Each object stores a kind (<code>ValueID</code>)</td></tr>
+<tr><td>"Are you a nurse?" — look at the badge</td><td><code>isa&lt;Nurse&gt;(P)</code></td></tr>
+<tr><td>"You're a nurse, take this patient" — wrong if not</td><td><code>cast&lt;Nurse&gt;(P)</code> (asserts)</td></tr>
+<tr><td>"If you're a nurse, take this patient; otherwise no one"</td><td><code>dyn_cast&lt;Nurse&gt;(P)</code> (returns null)</td></tr>
+</tbody>
+</table></div>
+<h2>The Three Operators</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Call</th>
+<th>Returns</th>
+<th>If the type is wrong</th>
+<th>Use when</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>isa&lt;T&gt;(V)</code></td><td><code>bool</code></td><td><code>false</code></td><td>You only need to test</td></tr>
+<tr><td><code>cast&lt;T&gt;(V)</code></td><td><code>T *</code></td><td><strong>Assertion failure</strong> in debug builds</td><td>You <em>know</em> it's a T</td></tr>
+<tr><td><code>dyn_cast&lt;T&gt;(V)</code></td><td><code>T *</code> or <code>nullptr</code></td><td><code>nullptr</code></td><td>It might be a T</td></tr>
+<tr><td><code>isa_and_nonnull&lt;T&gt;(V)</code></td><td><code>bool</code></td><td><code>false</code>, also <code>false</code> if V is null</td><td>V may be null</td></tr>
+<tr><td><code>dyn_cast_if_present&lt;T&gt;(V)</code></td><td><code>T *</code> or <code>nullptr</code></td><td><code>nullptr</code>, also if V is null</td><td>V may be null</td></tr>
+</tbody>
+</table></div>
+<p><code>isa</code>, <code>cast</code> and <code>dyn_cast</code> themselves must not be given a null pointer.</p>
+<pre><code class="language-cpp">// illustrative: the everyday pattern in a pass
+for (Instruction &amp;I : instructions(F)) {
+  if (auto *LI = dyn_cast&lt;LoadInst&gt;(&amp;I)) {      // "if it is a load..."
+    Value *Ptr = LI-&gt;getPointerOperand();
+    ...
+  } else if (isa&lt;StoreInst&gt;(I)) {
+    ...
+  }
+}
+</code></pre>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/Support/Casting.h#L547" target="_blank" rel="noopener">llvm/include/llvm/Support/Casting.h:547</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/Support/Casting.h#L559-L577" target="_blank" rel="noopener">llvm/include/llvm/Support/Casting.h:559-577</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/Support/Casting.h#L643-L655" target="_blank" rel="noopener">llvm/include/llvm/Support/Casting.h:643-655</a></p>
+<h2>How It Works: classof</h2>
+<p><code>isa&lt;T&gt;(V)</code> simply calls the static function <code>T::classof(V)</code>. Each class answers by looking at the kind stored in the object.</p>
+<pre class="mermaid">flowchart LR
+    C["isa&amp;lt;AllocaInst&amp;gt;(V)"] --&gt; CO["AllocaInst::classof(V)"]
+    CO --&gt; Q1{"isa&amp;lt;Instruction&amp;gt;(V)?"}
+    Q1 --&gt;|"no"| F["false"]
+    Q1 --&gt;|"yes"| Q2{"getOpcode() == Alloca?"}
+    Q2 --&gt;|"yes"| T["true"]
+    Q2 --&gt;|"no"| F
+</pre>
+<p>Here is the real code from <code>AllocaInst</code>:</p>
+<pre><code class="language-cpp">  // Methods for support type inquiry through isa, cast, and dyn_cast:
+  static bool classof(const Instruction *I) {
+    return (I-&gt;getOpcode() == Instruction::Alloca);
+  }
+  static bool classof(const Value *V) {
+    return isa&lt;Instruction&gt;(V) &amp;&amp; classof(cast&lt;Instruction&gt;(V));
+  }
+</code></pre>
+<p>The kind lives in <code>Value</code>: an enum <code>ValueTy</code> lists every value kind, and <code>getValueID()</code> returns it. Checking a kind is one load and a compare, much cheaper than <code>dynamic_cast</code>, and it needs no vtable.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Instructions.h#L165-L171" target="_blank" rel="noopener">llvm/include/llvm/IR/Instructions.h:165-171</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Value.h#L524" target="_blank" rel="noopener">llvm/include/llvm/IR/Value.h:524</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/IR/Value.h#L543" target="_blank" rel="noopener">llvm/include/llvm/IR/Value.h:543</a></p>
+<h2>Adding It to Your Own Classes</h2>
+<p>The recipe from <a href="https://llvm.org/docs/HowToSetUpLLVMStyleRTTI.html" target="_blank" rel="noopener">How to set up LLVM-style RTTI</a>:</p>
+<ol>
+<li>Put an enum of kinds in the base class, one entry per concrete class.</li>
+<li>Store the kind in the base; the constructor takes it.</li>
+<li>Give each derived class <code>static bool classof(const Base *)</code> that checks the kind.</li>
+</ol>
+<pre><code class="language-cpp">// example: casting
+#include "llvm/Support/Casting.h"
+#include "llvm/Support/raw_ostream.h"
+using namespace llvm;
+
+class Shape {
+public:
+  enum ShapeKind { SK_Circle, SK_Square };
+  ShapeKind getKind() const { return Kind; }
+protected:
+  explicit Shape(ShapeKind K) : Kind(K) {}
+private:
+  const ShapeKind Kind;
+};
+
+class Circle : public Shape {
+public:
+  explicit Circle(int R) : Shape(SK_Circle), Radius(R) {}
+  int Radius;
+  static bool classof(const Shape *S) { return S-&gt;getKind() == SK_Circle; }
+};
+
+class Square : public Shape {
+public:
+  explicit Square(int S) : Shape(SK_Square), Side(S) {}
+  int Side;
+  static bool classof(const Shape *S) { return S-&gt;getKind() == SK_Square; }
+};
+
+void describe(const Shape *S) {
+  if (const auto *C = dyn_cast&lt;Circle&gt;(S))
+    outs() &lt;&lt; "circle radius " &lt;&lt; C-&gt;Radius &lt;&lt; "\n";
+  else
+    outs() &lt;&lt; "square side " &lt;&lt; cast&lt;Square&gt;(S)-&gt;Side &lt;&lt; "\n";
+}
+
+int main() {
+  Circle C(3);
+  Square Q(4);
+  const Shape *All[] = {&amp;C, &amp;Q};
+  for (const Shape *S : All)
+    describe(S);
+  outs() &lt;&lt; "isa circle: " &lt;&lt; isa&lt;Circle&gt;(All[0]) &lt;&lt; " " &lt;&lt; isa&lt;Circle&gt;(All[1]) &lt;&lt; "\n";
+  const Shape *None = nullptr;
+  outs() &lt;&lt; "nonnull: " &lt;&lt; isa_and_nonnull&lt;Circle&gt;(None) &lt;&lt; "\n";
+}
+</code></pre>
+<pre><code class="language-text">circle radius 3
+square side 4
+isa circle: 1 0
+nonnull: 0
+</code></pre>
+<p>For a class with subclasses of its own, <code>classof</code> checks a <em>range</em> of kinds (<code>K &gt;= SK_FirstX &amp;&amp; K &lt;= SK_LastX</code>); this is exactly how <code>Value.h</code> handles groups such as constants.</p>
+<h2>Comparison with dynamic_cast</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th><code>dynamic_cast</code></th>
+<th><code>dyn_cast</code></th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Needs C++ RTTI and virtual functions</td><td>Yes</td><td>No</td></tr>
+<tr><td>Cost</td><td>Walks type info at run time</td><td>One compare on a stored kind</td></tr>
+<tr><td>Works on classes you add</td><td>Automatically</td><td>After you write <code>classof</code></td></tr>
+<tr><td>Available in LLVM builds</td><td>No (RTTI off)</td><td>Yes</td></tr>
+</tbody>
+</table></div>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.cppreference.com/w/cpp/language/dynamic_cast" target="_blank" rel="noopener">cppreference: dynamic_cast</a>, <a href="https://en.wikipedia.org/wiki/Run-time_type_information" target="_blank" rel="noopener">Wikipedia: Run-time type information</a></p>
+<h2>Common Traps</h2>
+<ul>
+<li>Using <code>cast</code> when you aren't sure: release builds don't check, so a wrong <code>cast</code> is undefined behaviour.</li>
+<li>Testing with <code>isa</code> and then calling <code>cast</code> again: write one <code>dyn_cast</code> instead.</li>
+<li>Passing null to <code>isa</code>/<code>cast</code>/<code>dyn_cast</code>: use the <code>_and_nonnull</code> / <code>_if_present</code> forms.</li>
+<li>Forgetting <code>classof</code> in a new subclass: compile errors mention <code>classof</code>.</li>
+</ul>
+<h2>Key Points</h2>
+<ul>
+<li><code>isa</code> tests, <code>cast</code> converts and asserts, <code>dyn_cast</code> converts or returns null.</li>
+<li>They work through static <code>classof</code> functions checking a kind stored in the object, with no C++ RTTI.</li>
+<li>Add LLVM-style RTTI to your own hierarchy with a kind enum and <code>classof</code>.</li>
+</ul><nav class="pager" aria-label="Page navigation"><a class="prev" href="#adt"><span>Previous</span><b>6 LLVM Data Structures (ADT)</b></a><a class="next" href="#errors"><span>Next</span><b>8 Errors, Output and Assertions</b></a></nav></section>
+<section class="page" id="page-errors" data-id="errors" data-num="8" hidden><h1>Errors, Output and Assertions</h1>
+<details class="relsrc"><summary>Relevant source files</summary><p>The following files were used as context for generating this wiki page:</p><ul><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/Support/Error.h" target="_blank" rel="noopener">llvm/include/llvm/Support/Error.h</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/Support/raw_ostream.h" target="_blank" rel="noopener">llvm/include/llvm/Support/raw_ostream.h</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/Support/ErrorHandling.h" target="_blank" rel="noopener">llvm/include/llvm/Support/ErrorHandling.h</a></li><li><a href="https://llvm.org/docs/ProgrammersManual.html" target="_blank" rel="noopener">LLVM Programmer's Manual</a></li><li><a href="https://llvm.org/docs/CodingStandards.html" target="_blank" rel="noopener">LLVM Coding Standards</a></li></ul></details>
+<p>LLVM is compiled without C++ exceptions, so functions that can fail return their error as a value: <code>llvm::Error</code> when there is nothing else to return, <code>llvm::Expected&lt;T&gt;</code> when there is. For programmer mistakes ("this can never happen") LLVM uses <code>assert</code> and <code>llvm_unreachable</code> instead. For printing it uses <code>raw_ostream</code> rather than <code>iostream</code>. This page shows all three.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers recoverable errors (<code>Error</code>, <code>Expected&lt;T&gt;</code>, <code>createStringError</code>, <code>toString</code>, <code>handleAllErrors</code>, <code>cantFail</code>), programmer errors (<code>assert</code>, <code>llvm_unreachable</code>, <code>report_fatal_error</code>) and output (<code>outs()</code>, <code>errs()</code>, <code>dbgs()</code>, <code>raw_string_ostream</code>).</p>
+<h2>The Parcel Delivery Analogy</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Delivery</th>
+<th>LLVM</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>You get either the parcel or a "sorry, we missed you" card</td><td><code>Expected&lt;T&gt;</code>: either a T or an <code>Error</code></td></tr>
+<tr><td>You must read the card; you can't just throw it away</td><td>An <code>Error</code> must be checked or LLVM aborts in debug builds</td></tr>
+<tr><td>The van falling off a bridge</td><td>A bug: <code>assert</code> / <code>llvm_unreachable</code> crash immediately</td></tr>
+</tbody>
+</table></div>
+<h2>Two Kinds of Failure</h2>
+<pre class="mermaid">flowchart TD
+    F["Something went wrong"] --&gt; Q{"Could correct input cause it?&lt;br/&gt;(bad file, invalid IR, user typo)"}
+    Q --&gt;|"yes: recoverable"| E["Return Error / Expected&amp;lt;T&amp;gt;&lt;br/&gt;caller decides what to do"]
+    Q --&gt;|"no: a bug in our code"| A["assert(cond &amp;&amp; \"msg\")&lt;br/&gt;or llvm_unreachable(\"msg\")"]
+</pre>
+<h2>Error and Expected</h2>
+<pre><code class="language-cpp">// example: errors
+#include "llvm/ADT/StringRef.h"
+#include "llvm/Support/Error.h"
+#include "llvm/Support/raw_ostream.h"
+using namespace llvm;
+
+Expected&lt;int&gt; parseCount(StringRef S) {
+  int V;
+  if (S.getAsInteger(10, V))                       // returns true on failure
+    return createStringError("not a number: '" + S + "'");
+  if (V &lt; 0)
+    return createStringError("negative count: " + Twine(V));
+  return V;                                        // success: implicit Expected&lt;int&gt;
+}
+
+Error checkAll(ArrayRef&lt;StringRef&gt; Inputs) {
+  for (StringRef In : Inputs) {
+    Expected&lt;int&gt; N = parseCount(In);
+    if (!N)
+      return N.takeError();                        // pass the error up
+  }
+  return Error::success();
+}
+
+int main() {
+  for (StringRef In : {"12", "abc", "-4"}) {
+    Expected&lt;int&gt; N = parseCount(In);
+    if (N)
+      outs() &lt;&lt; "ok " &lt;&lt; *N &lt;&lt; "\n";
+    else
+      outs() &lt;&lt; "error: " &lt;&lt; toString(N.takeError()) &lt;&lt; "\n";
+  }
+  if (Error E = checkAll({"1", "2", "x"}))
+    outs() &lt;&lt; "checkAll failed: " &lt;&lt; toString(std::move(E)) &lt;&lt; "\n";
+  int Sure = cantFail(parseCount("7"));            // "this cannot fail"
+  outs() &lt;&lt; "sure " &lt;&lt; Sure &lt;&lt; "\n";
+}
+</code></pre>
+<pre><code class="language-text">ok 12
+error: not a number: 'abc'
+error: negative count: -4
+checkAll failed: not a number: 'x'
+sure 7
+</code></pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Tool</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>Expected&lt;T&gt;</code></td><td>Holds a T or an error; <code>if (N)</code> tests success, <code>*N</code> reads the value</td></tr>
+<tr><td><code>N.takeError()</code></td><td>Take the error out (to return it or handle it)</td></tr>
+<tr><td><code>Error::success()</code></td><td>"No error"</td></tr>
+<tr><td><code>if (Error E = f())</code></td><td>An <code>Error</code> is true when it holds a failure</td></tr>
+<tr><td><code>createStringError(Twine)</code></td><td>Make a simple error with a message</td></tr>
+<tr><td><code>toString(Error)</code></td><td>Consume the error and get its message</td></tr>
+<tr><td><code>handleAllErrors(E, handlers...)</code></td><td>Dispatch on error type</td></tr>
+<tr><td><code>logAllUnhandledErrors(E, errs(), "prefix: ")</code></td><td>Print and consume</td></tr>
+<tr><td><code>cantFail(X)</code></td><td>Assert X succeeded and unwrap it</td></tr>
+</tbody>
+</table></div>
+<pre class="mermaid">flowchart LR
+    C["Expected&amp;lt;int&amp;gt; N = parseCount(s)"] --&gt; T{"if (N)"}
+    T --&gt;|"true"| V["use *N"]
+    T --&gt;|"false"| E["N.takeError()"]
+    E --&gt; H1["return it upward"]
+    E --&gt; H2["toString / log it"]
+</pre>
+<p><strong>The checked rule.</strong> Every <code>Error</code> must be looked at before it is destroyed, and every <code>Expected</code> checked before use. In builds with LLVM's ABI-breaking checks (debug builds by default) forgetting this aborts with "Program aborted due to an unhandled Error". This catches ignored failures early.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/Support/Error.h#L159" target="_blank" rel="noopener">llvm/include/llvm/Support/Error.h:159</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/Support/Error.h#L485" target="_blank" rel="noopener">llvm/include/llvm/Support/Error.h:485</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/Support/Error.h#L769" target="_blank" rel="noopener">llvm/include/llvm/Support/Error.h:769</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/Support/Error.h#L1013" target="_blank" rel="noopener">llvm/include/llvm/Support/Error.h:1013</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/Support/Error.h#L1088" target="_blank" rel="noopener">llvm/include/llvm/Support/Error.h:1088</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/Support/Error.h#L1339" target="_blank" rel="noopener">llvm/include/llvm/Support/Error.h:1339</a></p>
+<h2>Programmer Errors: assert and llvm_unreachable</h2>
+<pre><code class="language-cpp">// illustrative
+assert(Idx &lt; Ops.size() &amp;&amp; "operand index out of range");   // message as a string literal
+
+switch (Kind) {
+case SK_Circle: return area(cast&lt;Circle&gt;(S));
+case SK_Square: return area(cast&lt;Square&gt;(S));
+}
+llvm_unreachable("unknown shape kind");                       // after a fully covered switch
+</code></pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Tool</th>
+<th>When it fires</th>
+<th>In release builds</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>assert(cond &amp;&amp; "msg")</code></td><td><code>cond</code> is false</td><td>Removed (<code>NDEBUG</code>)</td></tr>
+<tr><td><code>llvm_unreachable("msg")</code></td><td>Control reaches it</td><td>Becomes an optimisation hint; reaching it is UB</td></tr>
+<tr><td><code>report_fatal_error("msg")</code></td><td>Always</td><td>Always prints and exits; for unrecoverable <em>user-facing</em> problems in tools</td></tr>
+</tbody>
+</table></div>
+<p>Many LLVM developers build with <code>-DLLVM_ENABLE_ASSERTIONS=ON</code> while developing so these checks run; release compilers usually ship without them.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/Support/ErrorHandling.h#L164-L171" target="_blank" rel="noopener">llvm/include/llvm/Support/ErrorHandling.h:164-171</a></p>
+<h2>Output: raw_ostream</h2>
+<pre><code class="language-cpp">// example: output
+#include "llvm/Support/raw_ostream.h"
+#include "llvm/Support/Format.h"
+#include &lt;string&gt;
+using namespace llvm;
+
+int main() {
+  outs() &lt;&lt; "count " &lt;&lt; 42 &lt;&lt; ", hex " &lt;&lt; format_hex(255, 6) &lt;&lt; "\n";
+  std::string Buf;
+  raw_string_ostream OS(Buf);            // write into a std::string
+  OS &lt;&lt; "inst" &lt;&lt; 3;
+  outs() &lt;&lt; "built '" &lt;&lt; OS.str() &lt;&lt; "'\n";
+  outs().indent(4) &lt;&lt; "indented\n";
+}
+</code></pre>
+<pre><code class="language-text">count 42, hex 0x00ff
+built 'inst3'
+    indented
+</code></pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Stream</th>
+<th>Goes to</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>outs()</code></td><td>stdout</td><td>Normal tool output</td></tr>
+<tr><td><code>errs()</code></td><td>stderr, unbuffered</td><td>Warnings, errors</td></tr>
+<tr><td><code>dbgs()</code></td><td>stderr, only with <code>-debug</code></td><td>Debug traces inside <code>LLVM_DEBUG(...)</code></td></tr>
+<tr><td><code>raw_string_ostream</code></td><td>A <code>std::string</code></td><td>Building text</td></tr>
+<tr><td><code>raw_fd_ostream</code></td><td>A file</td><td>Writing output files</td></tr>
+</tbody>
+</table></div>
+<p>Every IR object can print itself: <code>errs() &lt;&lt; *I &lt;&lt; "\n";</code> prints an instruction, <code>F.print(errs())</code> a function, and <code>I-&gt;dump()</code> (in assertion builds) prints to stderr from a debugger.</p>
+<pre><code class="language-cpp">// illustrative: debug output that only appears with -debug-only=my-pass
+#define DEBUG_TYPE "my-pass"
+LLVM_DEBUG(dbgs() &lt;&lt; "visiting " &lt;&lt; *I &lt;&lt; "\n");
+</code></pre>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/Support/raw_ostream.h#L53" target="_blank" rel="noopener">llvm/include/llvm/Support/raw_ostream.h:53</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/Support/raw_ostream.h#L613-L620" target="_blank" rel="noopener">llvm/include/llvm/Support/raw_ostream.h:613-620</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/Support/raw_ostream.h#L664" target="_blank" rel="noopener">llvm/include/llvm/Support/raw_ostream.h:664</a></p>
+<h2>Common Traps</h2>
+<ul>
+<li>Ignoring an <code>Error</code> or <code>Expected</code> return: aborts in debug builds.</li>
+<li>Reading <code>*N</code> without checking <code>if (N)</code> first.</li>
+<li>Side effects inside <code>assert(...)</code>: they disappear in release builds.</li>
+<li>Using <code>std::cout</code> in LLVM library code; use <code>raw_ostream</code>.</li>
+</ul>
+<h2>Key Points</h2>
+<ul>
+<li>Recoverable failures return <code>Error</code> / <code>Expected&lt;T&gt;</code>, which must always be checked.</li>
+<li>Bugs are caught with <code>assert(cond &amp;&amp; "msg")</code> and <code>llvm_unreachable</code>.</li>
+<li>Print with <code>outs()</code>, <code>errs()</code>, <code>dbgs()</code>; every IR object can be streamed with <code>&lt;&lt;</code>.</li>
+</ul><nav class="pager" aria-label="Page navigation"><a class="prev" href="#casting"><span>Previous</span><b>7 LLVM-Style RTTI: isa, cast, dyn_cast</b></a><a class="next" href="#ranges"><span>Next</span><b>9 Iterators and Ranges</b></a></nav></section>
+<section class="page" id="page-ranges" data-id="ranges" data-num="9" hidden><h1>Iterators and Ranges</h1>
+<details class="relsrc"><summary>Relevant source files</summary><p>The following files were used as context for generating this wiki page:</p><ul><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/ADT/STLExtras.h" target="_blank" rel="noopener">llvm/include/llvm/ADT/STLExtras.h</a></li><li><a href="https://en.cppreference.com/w/cpp/language/range-for" target="_blank" rel="noopener">cppreference: Range-based for loop</a></li><li><a href="https://en.cppreference.com/w/cpp/language/auto" target="_blank" rel="noopener">cppreference: auto</a></li><li><a href="https://en.cppreference.com/w/cpp/container/vector" target="_blank" rel="noopener">cppreference: std::vector</a></li></ul></details>
+<p>Most of a pass is loops: over the functions in a module, the blocks in a function, the instructions in a block, the users of a value. Modern C++ writes these with range-based <code>for</code> and <code>auto</code>, and LLVM's <code>STLExtras.h</code> adds helpers such as <code>any_of</code>, <code>enumerate</code> and <code>make_early_inc_range</code>. This page shows them, and the classic bug of deleting while iterating.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers iterators, range-based <code>for</code>, <code>auto</code> and <code>auto &amp;</code>, the IR's nested ranges, <code>STLExtras</code> helpers, and iterator invalidation. Containers are on <a href="#adt">LLVM Data Structures</a>.</p>
+<h2>The Bookmark Analogy</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Reading</th>
+<th>Iterators</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>A bookmark marking your place</td><td>An iterator</td></tr>
+<tr><td>Moving it to the next page</td><td><code>++It</code></td></tr>
+<tr><td>Reading the page it marks</td><td><code>*It</code></td></tr>
+<tr><td>The back cover</td><td><code>end()</code>: one past the last element</td></tr>
+<tr><td>Tearing out the page the bookmark is on</td><td>Erasing the current element: the bookmark is now invalid</td></tr>
+</tbody>
+</table></div>
+<h2>Range-based for and auto</h2>
+<pre><code class="language-cpp">// example: ranges
+#include "llvm/ADT/STLExtras.h"
+#include "llvm/ADT/SmallVector.h"
+#include "llvm/Support/raw_ostream.h"
+using namespace llvm;
+
+int main() {
+  SmallVector&lt;int, 8&gt; V = {4, 8, 15, 16, 23, 42};
+
+  for (int X : V) outs() &lt;&lt; X &lt;&lt; " ";                 // copy each element
+  outs() &lt;&lt; "\n";
+  for (int &amp;X : V) X *= 2;                            // reference: modify in place
+  for (const auto &amp;X : V) outs() &lt;&lt; X &lt;&lt; " ";         // read-only, any type
+  outs() &lt;&lt; "\n";
+
+  outs() &lt;&lt; "any &gt; 80: " &lt;&lt; any_of(V, [](int X) { return X &gt; 80; })
+         &lt;&lt; ", all even: " &lt;&lt; all_of(V, [](int X) { return X % 2 == 0; }) &lt;&lt; "\n";
+  for (auto [Idx, X] : enumerate(V))
+    if (Idx &lt; 2) outs() &lt;&lt; "#" &lt;&lt; Idx &lt;&lt; " = " &lt;&lt; X &lt;&lt; "\n";
+
+  SmallVector&lt;int, 8&gt; W = {1, 2, 3, 4, 5, 6};
+  erase_if(W, [](int X) { return X % 2 == 0; });      // remove evens safely
+  outs() &lt;&lt; "odd:";
+  for (int X : W) outs() &lt;&lt; " " &lt;&lt; X;
+  outs() &lt;&lt; "\n";
+}
+</code></pre>
+<pre><code class="language-text">4 8 15 16 23 42 
+8 16 30 32 46 84 
+any &gt; 80: 1, all even: 1
+#0 = 8
+#1 = 16
+odd: 1 3 5
+</code></pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Loop variable</th>
+<th>Copies?</th>
+<th>Can modify?</th>
+<th>Use for</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>for (int X : V)</code></td><td>Yes</td><td>Only the copy</td><td>Small values</td></tr>
+<tr><td><code>for (auto &amp;X : V)</code></td><td>No</td><td>Yes</td><td>Changing elements</td></tr>
+<tr><td><code>for (const auto &amp;X : V)</code></td><td>No</td><td>No</td><td>Large elements, read-only</td></tr>
+<tr><td><code>for (auto *I : Ptrs)</code></td><td>Copies the pointer</td><td>The pointee</td><td>Lists of pointers</td></tr>
+</tbody>
+</table></div>
+<p>LLVM's rule for <code>auto</code>: use it when the type is obvious from the right-hand side (<code>auto *LI = dyn_cast&lt;LoadInst&gt;(V)</code>) or very long; write the type when it helps the reader. Always write <code>*</code> and <code>&amp;</code> explicitly with <code>auto</code>.</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.cppreference.com/w/cpp/language/range-for" target="_blank" rel="noopener">cppreference: Range-based for loop</a>, <a href="https://en.cppreference.com/w/cpp/language/auto" target="_blank" rel="noopener">cppreference: auto</a></p>
+<h2>Walking the IR</h2>
+<p>The IR containers are all ranges, nested like this:</p>
+<pre class="mermaid">flowchart LR
+    M["for (Function &amp;F : M)"] --&gt; F["for (BasicBlock &amp;BB : F)"]
+    F --&gt; B["for (Instruction &amp;I : BB)"]
+    B --&gt; U["for (User *U : I.users())"]
+    B --&gt; O["for (Use &amp;Op : I.operands())"]
+</pre>
+<pre><code class="language-cpp">// illustrative
+for (Function &amp;F : M) {
+  if (F.isDeclaration()) continue;           // no body
+  for (BasicBlock &amp;BB : F)
+    for (Instruction &amp;I : BB)
+      if (auto *CI = dyn_cast&lt;CallInst&gt;(&amp;I))
+        errs() &lt;&lt; F.getName() &lt;&lt; " calls " &lt;&lt; *CI-&gt;getCalledOperand() &lt;&lt; "\n";
+}
+// instructions(F) flattens the two inner loops; successors(&amp;BB), predecessors(&amp;BB) walk the CFG
+</code></pre>
+<p>Functions, blocks and instructions are iterated by <strong>reference</strong> (<code>Function &amp;</code>), never by value: they can't be copied.</p>
+<h2>STLExtras Helpers</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Helper</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>any_of</code>, <code>all_of</code>, <code>none_of</code></td><td>Test a predicate over a whole range</td></tr>
+<tr><td><code>find_if</code>, <code>count_if</code>, <code>is_contained</code></td><td>Search</td></tr>
+<tr><td><code>enumerate(R)</code></td><td>Gives (index, element) pairs</td></tr>
+<tr><td><code>zip(A, B)</code></td><td>Walks two ranges together</td></tr>
+<tr><td><code>reverse(R)</code></td><td>Backwards</td></tr>
+<tr><td><code>erase_if(C, Pred)</code></td><td>Removes matching elements from a container</td></tr>
+<tr><td><code>make_early_inc_range(R)</code></td><td>Lets you erase the current element while looping</td></tr>
+</tbody>
+</table></div>
+<p>All of them take the whole range instead of <code>begin()</code>/<code>end()</code> pairs.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/ADT/STLExtras.h#L1739-L1746" target="_blank" rel="noopener">llvm/include/llvm/ADT/STLExtras.h:1739-1746</a>, <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/ADT/STLExtras.h#L2554" target="_blank" rel="noopener">llvm/include/llvm/ADT/STLExtras.h:2554</a></p>
+<h2>Deleting While Iterating</h2>
+<pre><code class="language-cpp">// illustrative: BUG
+for (Instruction &amp;I : BB)
+  if (isInstructionTriviallyDead(&amp;I))
+    I.eraseFromParent();       // the loop's iterator pointed at I: now dangling
+</code></pre>
+<pre class="mermaid">sequenceDiagram
+    participant L as Loop iterator
+    participant I as Current instruction
+    L-&gt;&gt;I: points at I
+    I-&gt;&gt;I: eraseFromParent(): I is deleted
+    L-&gt;&gt;L: ++It reads I's "next" pointer: use after free
+</pre>
+<p>The fix is to advance <em>before</em> the body runs:</p>
+<pre><code class="language-cpp">// illustrative: correct
+for (Instruction &amp;I : make_early_inc_range(BB))
+  if (isInstructionTriviallyDead(&amp;I))
+    I.eraseFromParent();       // iterator already moved on to the next instruction
+</code></pre>
+<p>The same invalidation rules apply to containers: <code>push_back</code> on a <code>SmallVector</code> or <code>std::vector</code> may reallocate and invalidate <em>all</em> iterators, pointers and references into it; inserting into a <code>DenseMap</code> may move every entry. Collect changes in a separate list first, then apply them after the loop, when in doubt.</p>
+<p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/llvm/include/llvm/ADT/STLExtras.h#L633" target="_blank" rel="noopener">llvm/include/llvm/ADT/STLExtras.h:633</a>, <a href="https://en.cppreference.com/w/cpp/container/vector" target="_blank" rel="noopener">cppreference: std::vector</a></p>
+<h2>Common Traps</h2>
+<ul>
+<li><code>for (auto X : BigThings)</code> copies each element; use <code>const auto &amp;</code>.</li>
+<li>Erasing inside a plain range-for: use <code>make_early_inc_range</code>.</li>
+<li>Holding <code>&amp;V[0]</code> across a <code>push_back</code>.</li>
+<li>Modifying users while iterating <code>V-&gt;users()</code>: copy them into a <code>SmallVector</code> first.</li>
+</ul>
+<h2>Key Points</h2>
+<ul>
+<li>Range-for with <code>auto &amp;</code> / <code>const auto &amp;</code> is the normal loop; IR objects are iterated by reference.</li>
+<li><code>STLExtras</code> gives whole-range helpers like <code>any_of</code>, <code>enumerate</code>, <code>erase_if</code>.</li>
+<li>Erasing invalidates iterators: use <code>make_early_inc_range</code>, or collect first and change after.</li>
+</ul><nav class="pager" aria-label="Page navigation"><a class="prev" href="#errors"><span>Previous</span><b>8 Errors, Output and Assertions</b></a><a class="next" href="#build-exercises"><span>Next</span><b>10 Building, Debugging and Exercises</b></a></nav></section>
+<section class="page" id="page-build-exercises" data-id="build-exercises" data-num="10" hidden><h1>Building, Debugging and Exercises</h1>
+<details class="relsrc"><summary>Relevant source files</summary><p>The following references were used as context for generating this wiki page:</p><ul><li><a href="https://llvm.org/docs/GettingStarted.html" target="_blank" rel="noopener">LLVM: Getting Started</a></li><li><a href="https://llvm.org/docs/CodingStandards.html" target="_blank" rel="noopener">LLVM Coding Standards</a></li><li><a href="https://en.cppreference.com/w/cpp/language/constexpr" target="_blank" rel="noopener">cppreference: constexpr specifier</a></li><li><a href="https://en.cppreference.com/w/cpp/string/basic_string_view" target="_blank" rel="noopener">cppreference: std::basic_string_view</a></li></ul></details>
+<p>This page shows how to compile your own small programs against an LLVM build, how to debug the usual crashes, a set of exercises that follow the wiki, and a glossary.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers compiling against LLVM headers and libraries, the build settings that matter (assertions, exceptions, RTTI), debugging tools, coding style, exercises with hints, and a glossary. Writing a full pass is in the <a href="llvm-ir.html#writing-a-pass">LLVM IR wiki</a>.</p>
+<h2>Compiling Against LLVM</h2>
+<pre class="mermaid">flowchart LR
+    S["your.cpp"] --&gt; C["compiler&lt;br/&gt;+ -I llvm/include&lt;br/&gt;+ -I build/include (generated config)"]
+    C --&gt; O["your.obj"]
+    O --&gt; L["linker&lt;br/&gt;+ LLVMSupport.lib (+ LLVMCore.lib for IR)&lt;br/&gt;+ system libraries"]
+    L --&gt; E["your.exe"]
+</pre>
+<p>Every <code>// example:</code> program in this wiki was built on Windows with exactly this command, from a Visual Studio x64 developer prompt (<code>vcvars64.bat</code>):</p>
+<pre><code class="language-text">cl /nologo /std:c++17 /O2 /MD /EHs-c- /D_HAS_EXCEPTIONS=0 ^
+   /I C:\source\llvm-project\llvm\include /I C:\source\llvm-project\build\include ^
+   example.cpp ^
+   /link /LIBPATH:C:\source\llvm-project\build\Release\lib ^
+   LLVMSupport.lib LLVMDemangle.lib ntdll.lib ws2_32.lib psapi.lib shell32.lib ole32.lib uuid.lib advapi32.lib
+</code></pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>/std:c++17</code></td><td>LLVM's language level at this commit</td></tr>
+<tr><td>two <code>/I</code> paths</td><td>Source headers, plus generated headers such as <code>llvm/Config/llvm-config.h</code> in the build directory</td></tr>
+<tr><td><code>/MD</code></td><td>Must match the runtime library LLVM was built with</td></tr>
+<tr><td><code>/EHs-c-</code> <code>/D_HAS_EXCEPTIONS=0</code></td><td>LLVM is built without exceptions; match it</td></tr>
+<tr><td><code>LLVMSupport.lib</code></td><td><code>raw_ostream</code>, <code>Error</code>, <code>StringRef</code> helpers, and more</td></tr>
+</tbody>
+</table></div>
+<p>On Linux or macOS the easiest route is <code>llvm-config</code>:</p>
+<pre><code class="language-text">clang++ example.cpp $(llvm-config --cxxflags --ldflags --libs support core) -o example
+</code></pre>
+<p>For anything bigger, use CMake with <code>find_package(LLVM REQUIRED CONFIG)</code>, as on the <a href="llvm-ir.html#writing-a-pass">LLVM IR: Writing a Pass</a> page.</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://llvm.org/docs/GettingStarted.html" target="_blank" rel="noopener">LLVM: Getting Started</a></p>
+<h2>Build Settings That Change Behaviour</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>CMake option</th>
+<th>Effect for you</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>-DLLVM_ENABLE_ASSERTIONS=ON</code></td><td><code>assert</code>, <code>cast&lt;&gt;</code> checks and <code>dump()</code> work; strongly recommended while learning</td></tr>
+<tr><td><code>-DCMAKE_BUILD_TYPE=Debug</code></td><td>Debug info, no optimisation; large and slow but debuggable</td></tr>
+<tr><td><code>RelWithDebInfo</code></td><td>Optimised with debug info: a good everyday choice</td></tr>
+<tr><td><code>LLVM_ENABLE_RTTI</code> (default OFF)</td><td>Your code must be built without RTTI too, or link errors about <code>typeinfo</code> appear</td></tr>
+</tbody>
+</table></div>
+<p>The local build used for this wiki is a Release build, so its <code>cast&lt;&gt;</code> assertions are compiled out.</p>
+<h2>Debugging Common Crashes</h2>
+<pre class="mermaid">flowchart TD
+    C["Crash or wrong output"] --&gt; A{"Assertion message?"}
+    A --&gt;|"yes"| R["Read it: it names the broken rule&lt;br/&gt;(e.g. 'cast&lt;Ty&gt;() argument of incompatible type')"]
+    A --&gt;|"no"| D["Run in a debugger; get a backtrace"]
+    D --&gt; U{"Use-after-free / garbage values?"}
+    U --&gt;|"yes"| S["Build with AddressSanitizer;&lt;br/&gt;check erase-while-iterating and dangling StringRef/ArrayRef"]
+    U --&gt;|"no"| V["Print state: errs() &lt;&lt; *I, F.dump();&lt;br/&gt;run 'opt -passes=verify'"]
+</pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Tool</th>
+<th>Catches</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Debugger (Visual Studio, <code>gdb</code>, <code>lldb</code>)</td><td>Where it crashed, values of variables</td></tr>
+<tr><td>AddressSanitizer (<code>-fsanitize=address</code>, MSVC <code>/fsanitize=address</code>)</td><td>Use-after-free, out-of-bounds, dangling pointers</td></tr>
+<tr><td>UndefinedBehaviorSanitizer (<code>-fsanitize=undefined</code>)</td><td>Signed overflow, bad shifts, misaligned access</td></tr>
+<tr><td><code>opt -passes='my-pass,verify'</code></td><td>IR your pass broke</td></tr>
+<tr><td><code>LLVM_DEBUG(dbgs() &lt;&lt; ...)</code> with <code>-debug-only=my-pass</code></td><td>Tracing your pass</td></tr>
+</tbody>
+</table></div>
+<h2>Style Reviewers Expect</h2>
+<p>From the <a href="https://llvm.org/docs/CodingStandards.html" target="_blank" rel="noopener">LLVM Coding Standards</a>:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Variables and types <code>CamelCase</code>, starting upper case</td><td><code>BasicBlock *EntryBB;</code></td></tr>
+<tr><td>Functions start lower case</td><td><code>getOperand()</code>, <code>eraseFromParent()</code></td></tr>
+<tr><td>Early returns instead of deep nesting</td><td><code>if (!F.hasBody()) return false;</code></td></tr>
+<tr><td>No <code>using namespace</code> in headers</td><td></td></tr>
+<tr><td>Format with <code>clang-format</code></td><td><code>git clang-format</code> before sending a patch</td></tr>
+<tr><td>Comments are full sentences</td><td></td></tr>
+</tbody>
+</table></div>
+<h2>Modern C++ Features You Will Also See</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>One-line meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>constexpr</code></td><td>Computed at compile time (<a href="https://en.cppreference.com/w/cpp/language/constexpr" target="_blank" rel="noopener">cppreference</a>)</td></tr>
+<tr><td><code>std::optional&lt;T&gt;</code></td><td>A value or nothing</td></tr>
+<tr><td>Structured bindings <code>auto [A, B] = Pair;</code></td><td>Unpack a pair or struct (used on <a href="#adt">LLVM Data Structures</a>)</td></tr>
+<tr><td><code>std::string_view</code></td><td>The standard equivalent of <code>StringRef</code> (<a href="https://en.cppreference.com/w/cpp/string/basic_string_view" target="_blank" rel="noopener">cppreference</a>)</td></tr>
+<tr><td><code>[[nodiscard]]</code></td><td>Warn if a return value is ignored; LLVM puts it on <code>Error</code>, <code>Expected</code>, <code>isa</code>, <code>cast</code></td></tr>
+<tr><td><code>enum class</code></td><td>Scoped, strongly typed enum</td></tr>
+</tbody>
+</table></div>
+<h2>Exercises</h2>
+<ol>
+<li><strong>Pointers</strong> (<a href="#basics">Basics</a>). Write <code>swapInts(int &amp;A, int &amp;B)</code> and <code>swapPtrs(int *A, int *B)</code>. Why must the pointer version check for null?</li>
+<li><strong>RAII</strong> (<a href="#classes">Classes</a>). Write a <code>Timer</code> class that prints how long its scope took when destroyed. Return early from a function using it and check the message still prints.</li>
+<li><strong>Virtual</strong> (<a href="#classes">Classes</a>). Remove <code>virtual</code> from <code>~Pass()</code> in the <code>virtual</code> example. Why is deleting through <code>Pass *</code> now wrong?</li>
+<li><strong>Move</strong> (<a href="#ownership">Ownership</a>). Add a <code>std::vector&lt;std::unique_ptr&lt;Node&gt;&gt;</code> to a class and try to copy the class. Read the error, then fix it by moving instead.</li>
+<li><strong>Templates</strong> (<a href="#templates">Templates</a>). Write <code>template &lt;typename T&gt; T sumAll(ArrayRef&lt;T&gt;)</code> and call it with <code>int</code> and <code>double</code>.</li>
+<li><strong>SmallVector</strong> (<a href="#adt">ADT</a>). Make <code>SmallVector&lt;int, 2&gt;</code>, push 3 elements, and print <code>capacity()</code> after each push. Then change N to 8. <em>(The <code>adt</code> example showed capacity 4 before growing.)</em></li>
+<li><strong>StringRef lifetime</strong> (<a href="#adt">ADT</a>). Write a function that returns a <code>StringRef</code> to a local <code>std::string</code>, build it with AddressSanitizer, and watch it report the bug.</li>
+<li><strong>DenseMap</strong> (<a href="#adt">ADT</a>). Count word frequencies in a sentence. Then check membership with <code>M["x"]</code> and show it changed <code>M.size()</code>.</li>
+<li><strong>LLVM RTTI</strong> (<a href="#casting">Casting</a>). Add a <code>Triangle</code> to the <code>casting</code> example. Then add an abstract <code>Polygon</code> between <code>Shape</code> and <code>Square</code>/<code>Triangle</code> and give it a range-based <code>classof</code>.</li>
+<li><strong>Error</strong> (<a href="#errors">Errors</a>). Write <code>Expected&lt;std::pair&lt;int,int&gt;&gt; parseRange(StringRef S)</code> for <code>"3-7"</code>, rejecting bad input and <code>lo &gt; hi</code>.</li>
+<li><strong>Ranges</strong> (<a href="#ranges">Ranges</a>). Remove all negative numbers from a <code>SmallVector</code> two ways: with <code>erase_if</code>, and with a manual loop that is correct about invalidation.</li>
+<li><strong>Read real code.</strong> Open <code>llvm/lib/Transforms/Scalar/DCE.cpp</code> and find each of: a <code>SmallSetVector</code>, an <code>isa</code>/<code>dyn_cast</code>, a worklist loop, and <code>PreservedAnalyses</code>. Then move on to <a href="llvm-ir.html#writing-a-pass">LLVM IR: Writing a Pass</a>.</li>
+</ol>
+<h2>Glossary</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Term</th>
+<th>Meaning</th>
+<th>Page</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>ArrayRef&lt;T&gt;</code></td><td>Non-owning view of a contiguous array</td><td><a href="#adt">ADT</a></td></tr>
+<tr><td><code>assert</code></td><td>Check a condition in builds with assertions on</td><td><a href="#errors">Errors</a></td></tr>
+<tr><td><code>auto</code></td><td>Let the compiler deduce a variable's type</td><td><a href="#ranges">Ranges</a></td></tr>
+<tr><td><code>cast&lt;T&gt;</code></td><td>Convert, asserting the type is right</td><td><a href="#casting">Casting</a></td></tr>
+<tr><td><code>classof</code></td><td>Static function that makes <code>isa</code> work for a class</td><td><a href="#casting">Casting</a></td></tr>
+<tr><td><code>const</code></td><td>Cannot be modified through this name</td><td><a href="#basics">Basics</a></td></tr>
+<tr><td>CRTP</td><td>A base class template parameterised by its derived class</td><td><a href="#templates">Templates</a></td></tr>
+<tr><td><code>DenseMap</code></td><td>LLVM's fast open-addressing hash map</td><td><a href="#adt">ADT</a></td></tr>
+<tr><td>Destructor</td><td>Runs automatically when an object is destroyed</td><td><a href="#classes">Classes</a></td></tr>
+<tr><td><code>dyn_cast&lt;T&gt;</code></td><td>Convert, or null if the type is wrong</td><td><a href="#casting">Casting</a></td></tr>
+<tr><td><code>Error</code> / <code>Expected&lt;T&gt;</code></td><td>LLVM's checked error values</td><td><a href="#errors">Errors</a></td></tr>
+<tr><td><code>function_ref</code></td><td>Non-owning reference to something callable</td><td><a href="#templates">Templates</a></td></tr>
+<tr><td><code>isa&lt;T&gt;</code></td><td>Test the dynamic type</td><td><a href="#casting">Casting</a></td></tr>
+<tr><td>Iterator invalidation</td><td>An iterator becoming unusable after the container changes</td><td><a href="#ranges">Ranges</a></td></tr>
+<tr><td>Lambda</td><td>An inline, unnamed function object</td><td><a href="#templates">Templates</a></td></tr>
+<tr><td>lvalue / rvalue</td><td>Has a name and persists / a temporary that can be moved from</td><td><a href="#ownership">Ownership</a></td></tr>
+<tr><td><code>make_early_inc_range</code></td><td>Iterate while allowing erasure of the current element</td><td><a href="#ranges">Ranges</a></td></tr>
+<tr><td>Move semantics</td><td>Transferring resources instead of copying</td><td><a href="#ownership">Ownership</a></td></tr>
+<tr><td>ODR</td><td>One definition rule</td><td><a href="#basics">Basics</a></td></tr>
+<tr><td><code>override</code></td><td>Mark a function as overriding a virtual base function</td><td><a href="#classes">Classes</a></td></tr>
+<tr><td>RAII</td><td>Resources released by destructors automatically</td><td><a href="#classes">Classes</a></td></tr>
+<tr><td>Reference</td><td>An alias that must always refer to an object</td><td><a href="#basics">Basics</a></td></tr>
+<tr><td><code>raw_ostream</code></td><td>LLVM's output stream: <code>outs()</code>, <code>errs()</code>, <code>dbgs()</code></td><td><a href="#errors">Errors</a></td></tr>
+<tr><td>RTTI</td><td>Run-time type information; turned off in LLVM</td><td><a href="#casting">Casting</a></td></tr>
+<tr><td><code>SmallVector&lt;T, N&gt;</code></td><td>Vector with N elements of inline storage</td><td><a href="#adt">ADT</a></td></tr>
+<tr><td><code>StringRef</code></td><td>Non-owning view of characters</td><td><a href="#adt">ADT</a></td></tr>
+<tr><td>Template</td><td>Code parameterised by types or values</td><td><a href="#templates">Templates</a></td></tr>
+<tr><td><code>Twine</code></td><td>Lazy string concatenation for parameters</td><td><a href="#adt">ADT</a></td></tr>
+<tr><td>UB</td><td>Undefined behaviour</td><td><a href="#basics">Basics</a></td></tr>
+<tr><td><code>unique_ptr</code></td><td>Single-owner smart pointer</td><td><a href="#ownership">Ownership</a></td></tr>
+<tr><td><code>virtual</code> / vtable</td><td>Run-time dispatch / table of function pointers</td><td><a href="#classes">Classes</a></td></tr>
+</tbody>
+</table></div><nav class="pager" aria-label="Page navigation"><a class="prev" href="#ranges"><span>Previous</span><b>9 Iterators and Ranges</b></a></nav></section>
+    </main>
+    <aside class="toc" id="toc" aria-label="On this page"><h2>On this page</h2><ul id="toc-list"></ul></aside>
+  </div>
+</div>
+<div class="foot">
+  Pages cite llvm/llvm-project at commit <code>a2171756dd5d690faf30bafe63810d1dc6cdb342</code> (main). Line ranges link to that commit.
+  Written in the DeepWiki page format (numbered page tree, relevant source files, purpose and scope, diagrams, source citations); this site is not hosted by or affiliated with DeepWiki.
+  Output shown as MIR or assembly was produced by an LLVM 24.0.0git <code>llc</code> (release build) built from that commit; examples marked illustrative (the Toy target) are not tool output. Line numbers for AArch64ISelLowering.cpp come from the committed file, not the locally modified checkout.
+</div>
+
+<script>
+(function () {
+  var NAV = [{"id": "overview", "num": "1", "title": "C++ for LLVM Development: Overview", "depth": 0}, {"id": "basics", "num": "2", "title": "C++ Basics", "depth": 0}, {"id": "classes", "num": "3", "title": "Classes and RAII", "depth": 0}, {"id": "ownership", "num": "4", "title": "Ownership and Move Semantics", "depth": 0}, {"id": "templates", "num": "5", "title": "Templates and Lambdas", "depth": 0}, {"id": "adt", "num": "6", "title": "LLVM Data Structures (ADT)", "depth": 0}, {"id": "casting", "num": "7", "title": "LLVM-Style RTTI: isa, cast, dyn_cast", "depth": 0}, {"id": "errors", "num": "8", "title": "Errors, Output and Assertions", "depth": 0}, {"id": "ranges", "num": "9", "title": "Iterators and Ranges", "depth": 0}, {"id": "build-exercises", "num": "10", "title": "Building, Debugging and Exercises", "depth": 0}];
+  var tree = document.getElementById("tree");
+  var sections = Array.prototype.slice.call(document.querySelectorAll("section.page"));
+  var byId = {};
+  sections.forEach(function (s) { byId[s.dataset.id] = s; });
+
+  NAV.forEach(function (n) {
+    var li = document.createElement("li");
+    li.className = n.depth === 0 ? "top-lvl" : "d" + n.depth;
+    var a = document.createElement("a");
+    a.href = "#" + n.id;
+    a.dataset.id = n.id;
+    a.innerHTML = '<span class="n"></span><span class="t"></span>';
+    a.querySelector(".n").textContent = n.num;
+    a.querySelector(".t").textContent = n.title;
+    li.appendChild(a);
+    tree.appendChild(li);
+  });
+
+  var tocList = document.getElementById("toc-list");
+  var spyTargets = [];
+
+  function buildToc(sec) {
+    tocList.innerHTML = "";
+    spyTargets = [];
+    Array.prototype.forEach.call(sec.querySelectorAll("h2, h3"), function (h) {
+      var li = document.createElement("li");
+      li.className = h.tagName === "H3" ? "l3" : "l2";
+      var a = document.createElement("a");
+      a.href = "#" + sec.dataset.id;
+      a.textContent = h.textContent;
+      a.addEventListener("click", function (e) {
+        e.preventDefault();
+        h.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+      });
+      li.appendChild(a);
+      tocList.appendChild(li);
+      spyTargets.push({ el: h, a: a });
+    });
+  }
+
+  function spy() {
+    var cur = null;
+    var edge = 90;
+    spyTargets.forEach(function (t) { if (t.el.getBoundingClientRect().top <= edge) cur = t; });
+    spyTargets.forEach(function (t) { t.a.classList.toggle("on", t === cur); });
+  }
+
+  function show(id) {
+    if (!byId[id]) id = "overview";
+    sections.forEach(function (s) { s.hidden = s.dataset.id !== id; });
+    Array.prototype.forEach.call(tree.querySelectorAll("a"), function (a) {
+      if (a.dataset.id === id) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+    });
+    buildToc(byId[id]);
+    document.body.classList.remove("nav-open");
+    document.getElementById("menu-btn").setAttribute("aria-expanded", "false");
+    window.scrollTo(0, 0);
+    spy();
+  }
+
+  window.addEventListener("hashchange", function () { show(location.hash.slice(1)); });
+  window.addEventListener("scroll", spy, { passive: true });
+  document.getElementById("menu-btn").addEventListener("click", function () {
+    var open = document.body.classList.toggle("nav-open");
+    this.setAttribute("aria-expanded", open ? "true" : "false");
+  });
+  document.addEventListener("click", function (e) {
+    if (document.body.classList.contains("nav-open") && !e.target.closest("#side") && !e.target.closest("#menu-btn")) {
+      document.body.classList.remove("nav-open");
+    }
+  });
+  document.getElementById("filter").addEventListener("input", function () {
+    var q = this.value.trim().toLowerCase();
+    Array.prototype.forEach.call(tree.children, function (li) {
+      li.hidden = q && li.textContent.toLowerCase().indexOf(q) === -1;
+    });
+  });
+
+  /* If the viewer's built-in renderer has not turned a diagram into an SVG after a while, show its source instead of a blank box. */
+  function checkDiagrams() {
+    var active = document.querySelector("section.page:not([hidden])");
+    if (!active) return;
+    Array.prototype.forEach.call(active.querySelectorAll("pre.mermaid"), function (p) {
+      if (p.querySelector("svg")) p.classList.remove("mermaid-raw");
+      else p.classList.add("mermaid-raw");
+    });
+  }
+  var lastShown = null;
+  var showOrig = show;
+  show = function (id) {
+    showOrig(id);
+    clearTimeout(lastShown);
+    lastShown = setTimeout(checkDiagrams, 2500);
+  };
+
+  show(location.hash.slice(1));
+})();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js"></script>
+<script>
+(function () {
+  if (!window.mermaid) return;
+  var dark = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches;
+  mermaid.initialize({ startOnLoad: false, theme: dark ? "dark" : "neutral", securityLevel: "loose" });
+  function run() {
+    var a = document.querySelector("section.page:not([hidden])");
+    if (!a) return;
+    var n = Array.prototype.filter.call(a.querySelectorAll("pre.mermaid"), function (p) { return !p.querySelector("svg") && !p.getAttribute("data-processed"); });
+    if (n.length) mermaid.run({ nodes: n }).catch(function () {});
+  }
+  window.addEventListener("hashchange", function () { setTimeout(run, 50); });
+  setTimeout(run, 50);
+})();
+</script>
+</body>
+</html>
