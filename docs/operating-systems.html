@@ -1,0 +1,2938 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>[hidden]{display:none!important} body{margin:0}</style>
+<title>Operating Systems Interview Wiki</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout concept: a wiki reader. Fixed page tree on the left, one article in the middle, an outline of the current page on the right.
+   Palette: cool graphite neutrals with a single blue accent. Type: Inter for reading, JetBrains Mono for code, file paths and node dumps. */
+:root {
+  --bg: #f7f8fa;
+  --surface: #ffffff;
+  --surface-2: #f0f2f6;
+  --line: #e0e4ea;
+  --fg: #19202b;
+  --muted: #566274;
+  --accent: #2563d6;
+  --accent-soft: #e6eefc;
+  --code-bg: #f1f3f7;
+  --warn-bg: #fff6e0;
+  --syn-kw: #7a3fd0;
+  --syn-type: #0b7a75;
+  --syn-str: #b2400f;
+  --syn-com: #6b7686;
+  --syn-num: #1d6fb8;
+  --syn-fn: #1f4fc2;
+  --font-text: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
+  --header-h: 52px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1218; --surface: #141a22; --surface-2: #1a212b; --line: #26303c; --fg: #e5e9f0; --muted: #9aa5b6;
+    --accent: #6fa2ff; --accent-soft: #15233d; --code-bg: #111720; --warn-bg: #2c2410;
+    --syn-kw: #c19bff; --syn-type: #5fd1c8; --syn-str: #f0a37a; --syn-com: #7f8a9b; --syn-num: #7cc0ff; --syn-fn: #8fb4ff;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1218; --surface: #141a22; --surface-2: #1a212b; --line: #26303c; --fg: #e5e9f0; --muted: #9aa5b6;
+  --accent: #6fa2ff; --accent-soft: #15233d; --code-bg: #111720; --warn-bg: #2c2410;
+  --syn-kw: #c19bff; --syn-type: #5fd1c8; --syn-str: #f0a37a; --syn-com: #7f8a9b; --syn-num: #7cc0ff; --syn-fn: #8fb4ff;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-padding-top: calc(var(--header-h) + env(safe-area-inset-top, 0px) + 12px); }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-text); font-size: 15.5px; line-height: 1.65; margin: 0; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--surface); }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; height: var(--header-h); background: var(--surface); border-bottom: 1px solid var(--line);
+  display: flex; align-items: center; gap: 12px; padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px)); }
+.menu-btn { display: none; background: none; border: 1px solid var(--line); color: var(--fg); border-radius: 8px; height: 34px; width: 38px; cursor: pointer; font: inherit; }
+.brand { font-weight: 650; letter-spacing: -0.01em; font-size: 16px; color: var(--fg); }
+.brand:hover { text-decoration: none; }
+.repo { font-family: var(--font-mono); font-size: 12px; color: var(--muted); background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.spacer { flex: 1; }
+
+.shell { display: grid; grid-template-columns: 296px minmax(0, 1fr); max-width: 1560px; margin-inline: auto;
+  padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px)); gap: 0 36px; }
+.side { position: sticky; top: calc(var(--header-h) + env(safe-area-inset-top, 0px)); align-self: start; max-height: calc(100vh - var(--header-h) - env(safe-area-inset-top, 0px));
+  overflow-y: auto; padding: 20px 8px 40px 0; border-right: 1px solid var(--line); min-width: 0; }
+.side h2 { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px 10px; font-weight: 600; }
+.filter { width: 100%; font: inherit; font-size: 13.5px; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; margin: 0 0 12px; }
+.tree { list-style: none; margin: 0; padding: 0; }
+.tree a { display: grid; grid-template-columns: 2.4em 1fr; gap: 4px; padding: 5px 10px; border-radius: 7px; color: var(--fg); font-size: 14px; line-height: 1.4; }
+.tree a:hover { background: var(--surface-2); text-decoration: none; }
+.tree a .n { color: var(--muted); font-variant-numeric: tabular-nums; }
+.tree li.d1 a { padding-left: 24px; font-size: 13.5px; }
+.tree li.top-lvl a { font-weight: 550; }
+.tree a[aria-current="page"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.tree a[aria-current="page"] .n { color: var(--accent); }
+
+.main { display: grid; grid-template-columns: minmax(0, 1fr) 232px; gap: 40px; min-width: 0; }
+.doc { min-width: 0; max-width: 860px; padding: 28px 0 80px; }
+.toc { position: sticky; top: calc(var(--header-h) + env(safe-area-inset-top, 0px) + 24px); align-self: start; font-size: 13px; padding-top: 28px; max-height: calc(100vh - 100px); overflow-y: auto; min-width: 0; }
+.toc h2 { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; font-weight: 600; }
+.toc ul { list-style: none; margin: 0; padding: 0; border-left: 1px solid var(--line); }
+.toc a { display: block; color: var(--muted); padding: 3px 0 3px 12px; margin-left: -1px; border-left: 2px solid transparent; line-height: 1.4; }
+.toc a:hover { color: var(--fg); text-decoration: none; }
+.toc a.on { color: var(--accent); border-left-color: var(--accent); }
+.toc li.l3 a { padding-left: 24px; font-size: 12.5px; }
+
+/* article */
+.page h1 { font-size: 31px; line-height: 1.2; letter-spacing: -0.02em; margin: 0 0 18px; font-weight: 700; text-wrap: balance; }
+.page h2 { font-size: 22px; line-height: 1.3; letter-spacing: -0.012em; margin: 44px 0 14px; padding-bottom: 8px; border-bottom: 1px solid var(--line); font-weight: 650; text-wrap: balance; }
+.page h3 { font-size: 17.5px; line-height: 1.35; margin: 30px 0 10px; font-weight: 650; text-wrap: balance; }
+.page h4 { font-size: 15.5px; margin: 22px 0 8px; font-weight: 650; }
+.page p { margin: 0 0 14px; }
+.page ul, .page ol { margin: 0 0 16px; padding-left: 1.5em; }
+.page li { margin: 4px 0; }
+.page li > ul, .page li > ol { margin: 4px 0 4px; }
+.page strong { font-weight: 650; }
+.page hr { border: 0; border-top: 1px solid var(--line); margin: 28px 0; }
+.page code { font-family: var(--font-mono); font-size: 0.86em; background: var(--code-bg); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; overflow-wrap: anywhere; }
+.page pre { margin: 0 0 18px; }
+.page .hl, .page pre:not(.mermaid) { background: var(--code-bg); border: 1px solid var(--line); border-radius: 9px; overflow-x: auto; }
+.page .hl pre, .page > pre:not(.mermaid) { margin: 0; padding: 14px 16px; font-family: var(--font-mono); font-size: 12.9px; line-height: 1.55; background: transparent; border: 0; }
+.page pre code { background: none; border: 0; padding: 0; font-size: inherit; overflow-wrap: normal; }
+.page pre, .page code { font-variant-ligatures: none; }
+.page blockquote { margin: 0 0 16px; padding: 10px 16px; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 0 8px 8px 0; }
+.page blockquote p:last-child { margin-bottom: 0; }
+.table-wrap { overflow-x: auto; margin: 0 0 20px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); }
+.page table { border-collapse: collapse; width: 100%; font-size: 13.8px; line-height: 1.5; }
+.page th { text-align: left; background: var(--surface-2); font-weight: 600; white-space: nowrap; }
+.page th, .page td { padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.page tr:last-child td { border-bottom: 0; }
+.page td code, .page th code { font-size: 0.84em; }
+pre.mermaid { display: block; text-align: center; overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px 12px; margin: 0 0 20px; font-family: var(--font-text); font-size: 13px; color: var(--fg); white-space: pre; }
+pre.mermaid.mermaid-raw { text-align: left; font-family: var(--font-mono); font-size: 12.5px; background: var(--code-bg); color: var(--fg); }
+pre.mermaid.mermaid-raw::before { content: "Diagram source (the diagram did not render in this viewer)"; display: block; font-family: var(--font-text); font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+a.src { font-family: var(--font-mono); font-size: 12px; word-break: break-all; }
+p.sources { font-size: 13px; color: var(--muted); border-left: 3px solid var(--line); padding: 2px 0 2px 12px; margin: 0 0 22px; }
+p.sources strong { color: var(--muted); font-weight: 600; margin-right: 4px; }
+details.relsrc { margin: 0 0 22px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); }
+details.relsrc summary { cursor: pointer; padding: 9px 14px; font-size: 13.5px; font-weight: 600; color: var(--muted); list-style-position: inside; }
+details.relsrc p { margin: 0; padding: 0 14px 6px; font-size: 13px; color: var(--muted); }
+details.relsrc ul { margin: 0; padding: 0 14px 12px 34px; font-size: 13px; }
+details.relsrc li { margin: 2px 0; }
+.pager { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 56px; padding-top: 22px; border-top: 1px solid var(--line); }
+.pager a { display: block; border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 12px 16px; color: var(--fg); min-width: 0; }
+.pager a:hover { border-color: var(--accent); text-decoration: none; }
+.pager a span { display: block; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.pager a b { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.pager .next { text-align: right; grid-column: 2; }
+.pager .prev { grid-column: 1; }
+.foot { max-width: 1560px; margin-inline: auto; padding: 22px max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px)); color: var(--muted); font-size: 12.5px; border-top: 1px solid var(--line); }
+.foot code { font-family: var(--font-mono); font-size: 12px; }
+
+/* syntax tokens (Pygments class names) */
+.hl .k, .hl .kd, .hl .kn, .hl .kr, .hl .kc, .hl .kp, .hl .ow { color: var(--syn-kw); }
+.hl .kt, .hl .nc, .hl .nn, .hl .no { color: var(--syn-type); }
+.hl .nf, .hl .fm, .hl .nb { color: var(--syn-fn); }
+.hl .s, .hl .s1, .hl .s2, .hl .sc, .hl .sa, .hl .sb, .hl .se, .hl .si { color: var(--syn-str); }
+.hl .c, .hl .c1, .hl .cm, .hl .cp, .hl .cs, .hl .ch, .hl .cpf { color: var(--syn-com); font-style: italic; }
+.hl .m, .hl .mi, .hl .mf, .hl .mh, .hl .mb, .hl .il { color: var(--syn-num); }
+.hl .nl, .hl .nv, .hl .vg, .hl .vi { color: var(--syn-fn); }
+
+@media (max-width: 1239px) {
+  .main { grid-template-columns: minmax(0, 1fr); }
+  .toc { display: none; }
+}
+@media (max-width: 899px) {
+  .shell { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .menu-btn { display: inline-flex; align-items: center; justify-content: center; }
+  .side { position: fixed; z-index: 25; top: calc(var(--header-h) + env(safe-area-inset-top, 0px)); left: 0; bottom: 0; width: min(340px, 88vw); max-height: none; background: var(--surface);
+    padding: 16px 12px 40px max(16px, env(safe-area-inset-left, 0px)); border-right: 1px solid var(--line); transform: translateX(-102%); transition: transform 0.18s ease; }
+  body.nav-open .side { transform: none; }
+  body.nav-open::after { content: ""; position: fixed; inset: 0; z-index: 24; background: rgba(8, 12, 18, 0.45); }
+  .page h1 { font-size: 26px; }
+  .doc { padding-top: 20px; }
+  .pager { grid-template-columns: 1fr; }
+  .pager .next, .pager .prev { grid-column: 1; text-align: left; }
+  .repo { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .side { transition: none; } }
+</style>
+
+<header class="top">
+  <button class="menu-btn" id="menu-btn" type="button" aria-label="Open page list" aria-expanded="false">&#9776;</button>
+  <a class="brand" href="#overview">Operating Systems Interview Wiki</a>
+  <span class="repo" title="Pinned to this commit of llvm/llvm-project">llvm/llvm-project &middot; a217175</span>
+  <span class="spacer"></span>
+</header>
+
+<div class="shell">
+  <aside class="side" id="side" aria-label="Pages">
+    <h2>Pages</h2>
+    <input class="filter" id="filter" type="search" placeholder="Filter pages" aria-label="Filter pages" autocomplete="off">
+    <ul class="tree" id="tree"></ul>
+  </aside>
+  <div class="main">
+    <main class="doc" id="doc">
+<section class="page" id="page-overview" data-id="overview" data-num="1" hidden><h1>Operating Systems Overview</h1>
+<details class="relsrc"><summary>Relevant source files</summary><p>The following references were used as context for generating this wiki page:</p><ul><li><a href="https://en.wikipedia.org/wiki/Operating_system" target="_blank" rel="noopener">Wikipedia: Operating system</a></li><li><a href="https://en.wikipedia.org/wiki/Kernel_%28operating_system%29" target="_blank" rel="noopener">Wikipedia: Kernel (operating system)</a></li><li><a href="https://en.wikipedia.org/wiki/System_call" target="_blank" rel="noopener">Wikipedia: System call</a></li><li>Book: Silberschatz, Galvin and Gagne, <em>Operating System Concepts</em></li><li>Book: Arpaci-Dusseau and Arpaci-Dusseau, <em>Operating Systems: Three Easy Pieces</em> (free online)</li></ul></details>
+<p>An operating system (OS) is the program that manages a computer's hardware and lets other programs share it safely. It decides which program runs on the CPU, gives each program its own memory, keeps files on disk, talks to devices, and stops programs from interfering with each other. This wiki explains the core ideas for complete beginners and is organised around the questions asked in operating systems interviews.</p>
+<p>&gt; <strong>How to read this wiki.</strong> Each page has an everyday analogy, diagrams, a worked problem where interviews use one, a "Common traps" list and a short set of interview questions with model answers. Diagrams, code and numbers are illustrative. Worked problems were calculated by hand for this wiki.</p>
+<h2>Purpose and Scope</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Page</th>
+<th>Interview topics</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>1</td><td><a href="#overview">Overview</a></td><td>What an OS does, kernel vs user mode, the big picture</td></tr>
+<tr><td>2</td><td><a href="#processes">Processes</a></td><td>Process states, PCB, context switch, <code>fork</code>/<code>exec</code>/<code>wait</code>, zombies, IPC</td></tr>
+<tr><td>3</td><td><a href="#threads">Threads</a></td><td>Thread vs process, user vs kernel threads, what threads share</td></tr>
+<tr><td>4</td><td><a href="#scheduling">CPU Scheduling</a></td><td>FCFS, SJF, SRTF, Round Robin, priority, MLFQ, worked Gantt charts</td></tr>
+<tr><td>5</td><td><a href="#synchronization">Synchronization</a></td><td>Race conditions, mutex, semaphore, condition variable, classic problems</td></tr>
+<tr><td>6</td><td><a href="#deadlock">Deadlock</a></td><td>Four conditions, prevention, avoidance (banker's), detection, priority inversion</td></tr>
+<tr><td>7</td><td><a href="#memory">Memory Management</a></td><td>Fragmentation, paging, segmentation, page tables, TLB</td></tr>
+<tr><td>8</td><td><a href="#virtual-memory">Virtual Memory</a></td><td>Demand paging, page faults, replacement (FIFO, LRU, OPT), thrashing, copy-on-write</td></tr>
+<tr><td>9</td><td><a href="#files-io">Files and I/O</a></td><td>Inodes, links, journaling, disk scheduling, interrupts, DMA</td></tr>
+<tr><td>10</td><td><a href="#kernel">Kernel and System Calls</a></td><td>System call path, interrupts vs traps, monolithic vs microkernel, boot</td></tr>
+<tr><td>11</td><td><a href="#interview-qa">Interview Q&amp;A and Glossary</a></td><td>Quick-fire questions and all terms in one place</td></tr>
+</tbody>
+</table></div>
+<p>The hardware side (caches, cores, memory ordering) is in the <a href="computer-architecture.html#overview">Computer Architecture wiki</a>.</p>
+<h2>The Hotel Analogy</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Hotel</th>
+<th>Operating system</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Guests</td><td>Programs (processes)</td></tr>
+<tr><td>Front desk</td><td>The kernel</td></tr>
+<tr><td>Rooms, each with its own key</td><td>Each process's private memory (address space)</td></tr>
+<tr><td>Shared facilities: lift, pool, kitchen</td><td>CPU, disk, network, devices</td></tr>
+<tr><td>Booking the pool by time slots</td><td>CPU scheduling</td></tr>
+<tr><td>"Ask the front desk; don't go into the boiler room"</td><td>System calls; user mode cannot touch hardware directly</td></tr>
+<tr><td>Security stops one guest entering another's room</td><td>Memory protection</td></tr>
+</tbody>
+</table></div>
+<h2>What an OS Does</h2>
+<pre class="mermaid">flowchart TD
+    OS["Operating system"] --&gt; P["Process management&lt;br/&gt;create, schedule, terminate"]
+    OS --&gt; M["Memory management&lt;br/&gt;virtual memory, protection"]
+    OS --&gt; F["File systems&lt;br/&gt;files, directories, permissions"]
+    OS --&gt; IO["Device / I/O management&lt;br/&gt;drivers, interrupts"]
+    OS --&gt; S["Security and protection&lt;br/&gt;users, permissions, isolation"]
+    OS --&gt; N["Networking&lt;br/&gt;sockets, protocols"]
+</pre>
+<p>Two ways to describe the OS's job:</p>
+<ul>
+<li><strong>Resource manager</strong>: shares limited CPU time, memory and devices fairly and efficiently between many programs.</li>
+<li><strong>Abstraction provider</strong>: gives programs simple, portable ideas (processes, files, sockets, virtual memory) instead of raw hardware.</li>
+</ul>
+<h2>The Layers</h2>
+<pre class="mermaid">flowchart TB
+    U["User programs&lt;br/&gt;browser, shell, your code"] --&gt; L["Libraries&lt;br/&gt;libc, runtime"]
+    L --&gt;|"system calls"| K["Kernel&lt;br/&gt;scheduler, memory manager, file systems, drivers"]
+    K --&gt; H["Hardware&lt;br/&gt;CPU, memory, disk, network"]
+    style K fill:#eef
+</pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Mode</th>
+<th>Who runs in it</th>
+<th>What it may do</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><strong>User mode</strong></td><td>Applications and libraries</td><td>Ordinary instructions only; cannot touch devices or other processes' memory</td></tr>
+<tr><td><strong>Kernel mode</strong> (supervisor)</td><td>The kernel</td><td>Everything: configure the MMU, talk to devices, disable interrupts</td></tr>
+</tbody>
+</table></div>
+<p>The CPU enforces the two modes in hardware (on Arm, exception levels EL0 for user and EL1 for kernel). A program enters the kernel only through a <strong>system call</strong>, an interrupt or an exception, covered in <a href="#kernel">Kernel and System Calls</a>.</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Operating_system" target="_blank" rel="noopener">Wikipedia: Operating system</a>, <a href="https://en.wikipedia.org/wiki/Kernel_%28operating_system%29" target="_blank" rel="noopener">Wikipedia: Kernel (operating system)</a></p>
+<h2>Key Terms at a Glance</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Term</th>
+<th>One-line meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Program</td><td>Code sitting in a file</td></tr>
+<tr><td>Process</td><td>A program being run: code + memory + open files + CPU state</td></tr>
+<tr><td>Thread</td><td>One flow of execution inside a process</td></tr>
+<tr><td>Kernel</td><td>The always-resident core of the OS that runs in kernel mode</td></tr>
+<tr><td>System call</td><td>A request from a program to the kernel (<code>read</code>, <code>fork</code>, <code>mmap</code>)</td></tr>
+<tr><td>Context switch</td><td>Saving one thread's CPU state and loading another's</td></tr>
+<tr><td>Virtual memory</td><td>Each process sees its own private address space</td></tr>
+</tbody>
+</table></div>
+<h2>How to Prepare for OS Interviews</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Interviewers often ask you to...</th>
+<th>Practise on</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Explain the difference between two things (process vs thread, mutex vs semaphore)</td><td>Every page's "Interview questions"</td></tr>
+<tr><td>Work a small problem on a whiteboard (Gantt chart, banker's algorithm, page faults)</td><td><a href="#scheduling">Scheduling</a>, <a href="#deadlock">Deadlock</a>, <a href="#virtual-memory">Virtual Memory</a>, <a href="#files-io">Files and I/O</a></td></tr>
+<tr><td>Write synchronization code (producer-consumer, thread-safe counter)</td><td><a href="#synchronization">Synchronization</a></td></tr>
+<tr><td>Trace what happens end to end ("what happens when you run <code>ls</code>?")</td><td><a href="#kernel">Kernel and System Calls</a>, <a href="#interview-qa">Interview Q&amp;A</a></td></tr>
+<tr><td>Count processes created by <code>fork()</code></td><td><a href="#processes">Processes</a></td></tr>
+</tbody>
+</table></div>
+<h2>Interview Questions</h2>
+<ol>
+<li><strong>What is an operating system?</strong> Software that manages hardware resources and provides common services and abstractions to programs.</li>
+<li><strong>Why do we need user and kernel mode?</strong> So a buggy or malicious program cannot crash the machine, read other programs' memory, or access devices directly; it must ask the kernel.</li>
+<li><strong>Is the shell part of the kernel?</strong> No. The shell is an ordinary user program that makes system calls such as <code>fork</code>, <code>exec</code> and <code>wait</code>.</li>
+</ol>
+<h2>Key Points</h2>
+<ul>
+<li>The OS manages CPU, memory, storage and devices, and provides processes, files and virtual memory.</li>
+<li>The kernel runs in privileged mode; programs reach it only through system calls, interrupts and exceptions.</li>
+<li>Interviews test definitions, comparisons, small worked problems and end-to-end traces.</li>
+</ul><nav class="pager" aria-label="Page navigation"><span></span><a class="next" href="#processes"><span>Next</span><b>2 Processes</b></a></nav></section>
+<section class="page" id="page-processes" data-id="processes" data-num="2" hidden><h1>Processes</h1>
+<details class="relsrc"><summary>Relevant source files</summary><p>The following references were used as context for generating this wiki page:</p><ul><li><a href="https://en.wikipedia.org/wiki/Process_%28computing%29" target="_blank" rel="noopener">Wikipedia: Process (computing)</a></li><li><a href="https://en.wikipedia.org/wiki/Process_control_block" target="_blank" rel="noopener">Wikipedia: Process control block</a></li><li><a href="https://en.wikipedia.org/wiki/Context_switch" target="_blank" rel="noopener">Wikipedia: Context switch</a></li><li><a href="https://en.wikipedia.org/wiki/Fork_%28system_call%29" target="_blank" rel="noopener">Wikipedia: Fork (system call)</a></li><li><a href="https://en.wikipedia.org/wiki/Zombie_process" target="_blank" rel="noopener">Wikipedia: Zombie process</a></li><li><a href="https://en.wikipedia.org/wiki/Inter-process_communication" target="_blank" rel="noopener">Wikipedia: Inter-process communication</a></li><li>Book: Silberschatz, Galvin and Gagne, <em>Operating System Concepts</em>, chapter 3</li></ul></details>
+<p>A <strong>process</strong> is a program in execution. The program is a file on disk; the process is that program loaded into memory and running, with its own memory, its own open files and its own CPU state. Two people can run the same program at once, giving two separate processes. This page explains what a process contains, the states it moves through, how the OS switches between processes, and how processes are created and communicate.</p>
+<p>&gt; Code on this page is illustrative C using the POSIX API.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers the process address space, the process control block (PCB), process states, context switches, <code>fork</code>, <code>exec</code>, <code>wait</code> and <code>exit</code>, zombie and orphan processes, and inter-process communication (IPC). Threads inside a process are on <a href="#threads">Threads</a>; choosing which process runs is on <a href="#scheduling">CPU Scheduling</a>.</p>
+<h2>The Recipe and the Cooking Analogy</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Kitchen</th>
+<th>Computer</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>A recipe in a book</td><td>A <strong>program</strong> (file on disk)</td></tr>
+<tr><td>Someone actually cooking that recipe</td><td>A <strong>process</strong></td></tr>
+<tr><td>Their worktop, ingredients and current step</td><td>The process's memory and CPU state</td></tr>
+<tr><td>A bookmark saying "stopped at step 4"</td><td>The saved state in the PCB</td></tr>
+<tr><td>Two cooks using the same recipe</td><td>Two processes running the same program</td></tr>
+</tbody>
+</table></div>
+<h2>What a Process Contains</h2>
+<pre class="mermaid">flowchart TB
+    subgraph AS["Address space of one process (low to high addresses)"]
+        direction TB
+        T["Text: the program's machine code (read-only)"]
+        D["Data: global and static variables"]
+        H["Heap: malloc / new, grows upward ↑"]
+        G["... free space ..."]
+        S["Stack: function calls, local variables, grows downward ↓"]
+    end
+    AS --- K["Plus, in the kernel: the PCB&lt;br/&gt;(registers, PC, open files, state...)"]
+</pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Holds</th>
+<th>Grows?</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Text (code)</td><td>Instructions</td><td>No</td></tr>
+<tr><td>Data / BSS</td><td>Globals: initialised (data) and zero-initialised (BSS)</td><td>No</td></tr>
+<tr><td>Heap</td><td>Dynamically allocated memory</td><td>Up, via <code>malloc</code> / <code>brk</code> / <code>mmap</code></td></tr>
+<tr><td>Stack</td><td>Return addresses, local variables, saved registers</td><td>Down, one frame per call</td></tr>
+</tbody>
+</table></div>
+<p>Each process has its own <strong>private</strong> address space; one process cannot read another's memory unless they set up shared memory on purpose. See <a href="#memory">Memory Management</a>.</p>
+<h2>The Process Control Block</h2>
+<p>The kernel keeps one <strong>PCB</strong> (Linux: <code>task_struct</code>) per process. It is the process's record card.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>PCB field</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Process ID (PID), parent PID</td><td>1234, 1</td></tr>
+<tr><td>State</td><td>Ready, running, waiting...</td></tr>
+<tr><td>Saved CPU registers and program counter</td><td>So it can resume exactly where it stopped</td></tr>
+<tr><td>Scheduling info</td><td>Priority, time used</td></tr>
+<tr><td>Memory info</td><td>Pointer to its page table</td></tr>
+<tr><td>Open files</td><td>File descriptor table: 0 = stdin, 1 = stdout, 2 = stderr, ...</td></tr>
+<tr><td>Accounting, credentials</td><td>User ID, CPU time used</td></tr>
+</tbody>
+</table></div>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Process_control_block" target="_blank" rel="noopener">Wikipedia: Process control block</a></p>
+<h2>Process States</h2>
+<pre class="mermaid">stateDiagram-v2
+    [*] --&gt; New: created
+    New --&gt; Ready: admitted
+    Ready --&gt; Running: scheduler dispatches
+    Running --&gt; Ready: time slice ends (preempted)
+    Running --&gt; Waiting: waits for I/O or event
+    Waiting --&gt; Ready: I/O done / event happens
+    Running --&gt; Terminated: exit
+    Terminated --&gt; [*]
+</pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>State</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>New</td><td>Being created</td></tr>
+<tr><td><strong>Ready</strong></td><td>Could run, waiting for a CPU</td></tr>
+<tr><td><strong>Running</strong></td><td>On a CPU right now (at most one process per core)</td></tr>
+<tr><td><strong>Waiting</strong> (blocked)</td><td>Cannot run until something happens: disk read, key press, lock</td></tr>
+<tr><td>Terminated</td><td>Finished; waiting for the parent to collect its exit status</td></tr>
+</tbody>
+</table></div>
+<p>Trap: a waiting process never goes straight back to Running; it goes to Ready and waits for the scheduler.</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Process_%28computing%29" target="_blank" rel="noopener">Wikipedia: Process (computing)</a></p>
+<h2>The Context Switch</h2>
+<p>To run another process, the kernel saves the current one's CPU state into its PCB and loads the next one's.</p>
+<pre class="mermaid">sequenceDiagram
+    participant A as Process A
+    participant K as Kernel
+    participant B as Process B
+    A-&gt;&gt;K: timer interrupt (or system call that blocks)
+    K-&gt;&gt;K: save A's registers and PC into PCB(A)
+    K-&gt;&gt;K: scheduler picks B
+    K-&gt;&gt;K: load B's registers, PC, page table from PCB(B)
+    K-&gt;&gt;B: return to user mode, B continues
+    Note over A,B: later the same happens in reverse
+</pre>
+<p>A context switch is <strong>pure overhead</strong>: no useful work is done. It typically costs microseconds directly, plus indirect costs because caches and the TLB now hold the old process's data. Switching between threads of the same process is cheaper because the address space (page table) stays the same.</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Context_switch" target="_blank" rel="noopener">Wikipedia: Context switch</a></p>
+<h2>Creating Processes: fork, exec, wait, exit</h2>
+<p>On Unix-like systems a new process is made in two steps: <strong><code>fork</code></strong> copies the current process, then <strong><code>exec</code></strong> replaces the copy's program with a new one.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Call</th>
+<th>What it does</th>
+<th>Returns</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>fork()</code></td><td>Creates a child that is a copy of the parent</td><td><code>0</code> in the child, child's PID in the parent, <code>-1</code> on error</td></tr>
+<tr><td><code>exec*()</code> (e.g. <code>execvp</code>)</td><td>Replaces the current program with a new one; PID stays the same</td><td>Does not return on success</td></tr>
+<tr><td><code>wait()</code> / <code>waitpid()</code></td><td>Parent waits for a child to finish and collects its exit status</td><td>Child's PID</td></tr>
+<tr><td><code>exit()</code></td><td>Ends the process with a status</td><td>Never returns</td></tr>
+</tbody>
+</table></div>
+<pre><code class="language-c">// illustrative: what a shell does to run "ls -l"
+pid_t pid = fork();
+if (pid == 0) {                       // child
+    char *args[] = {"ls", "-l", NULL};
+    execvp("ls", args);               // becomes ls
+    perror("exec failed");            // only reached on error
+    exit(1);
+} else if (pid &gt; 0) {                 // parent (the shell)
+    int status;
+    waitpid(pid, &amp;status, 0);         // wait for ls to finish
+} else {
+    perror("fork failed");
+}
+</code></pre>
+<pre class="mermaid">flowchart TD
+    S["Shell (PID 100)"] --&gt;|"fork()"| P["Shell parent&lt;br/&gt;fork returns 200"]
+    S --&gt;|"fork()"| C["Child copy (PID 200)&lt;br/&gt;fork returns 0"]
+    C --&gt;|"exec('ls')"| L["PID 200 now runs ls"]
+    L --&gt;|"exit(0)"| Z["PID 200 finished"]
+    P --&gt;|"waitpid(200)"| Z
+</pre>
+<p>Modern kernels don't really copy all the memory at <code>fork</code>. They use <strong>copy-on-write</strong>: parent and child share pages until one of them writes. See <a href="#virtual-memory">Virtual Memory</a>.</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Fork_%28system_call%29" target="_blank" rel="noopener">Wikipedia: Fork (system call)</a></p>
+<h3>Worked Problem: Counting fork()</h3>
+<pre><code class="language-c">// How many times is "hi" printed?
+int main() {
+    fork();
+    fork();
+    fork();
+    printf("hi\n");
+}
+</code></pre>
+<p>Each <code>fork</code> doubles the number of processes running the code after it.</p>
+<pre class="mermaid">flowchart TD
+    P0["P0"] --&gt;|"fork 1"| P0a["P0"]
+    P0 --&gt;|"fork 1"| P1["P1"]
+    P0a --&gt;|"fork 2"| P0b["P0"]
+    P0a --&gt;|"fork 2"| P2["P2"]
+    P1 --&gt;|"fork 2"| P1b["P1"]
+    P1 --&gt;|"fork 2"| P3["P3"]
+    P0b --&gt;|"fork 3"| X1["P0, P4"]
+    P2 --&gt;|"fork 3"| X2["P2, P5"]
+    P1b --&gt;|"fork 3"| X3["P1, P6"]
+    P3 --&gt;|"fork 3"| X4["P3, P7"]
+</pre>
+<p>After <em>n</em> forks in a row there are 2ⁿ processes: <strong>8</strong> processes, so "hi" is printed <strong>8</strong> times; <strong>7</strong> new processes were created.</p>
+<p>A loop is the same: <code>for (i = 0; i &lt; n; i++) fork();</code> gives 2ⁿ processes.</p>
+<p>Trap: <code>printf("hi")</code> <em>without</em> <code>\n</code> <strong>before</strong> a <code>fork</code> may print more times than expected, because the unflushed output buffer is copied into the child too.</p>
+<h2>Zombies and Orphans</h2>
+<pre class="mermaid">flowchart LR
+    subgraph Zombie["Zombie"]
+        Z1["Child exits"] --&gt; Z2["Parent has not called wait()"] --&gt; Z3["Child stays as a PCB entry&lt;br/&gt;holding its exit status"]
+    end
+    subgraph Orphan["Orphan"]
+        O1["Parent exits first"] --&gt; O2["Child still running"] --&gt; O3["Child is adopted by init (PID 1)&lt;br/&gt;which will wait() for it"]
+    end
+</pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>Zombie</th>
+<th>Orphan</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>What happened</td><td>Child finished, parent hasn't collected it</td><td>Parent finished, child still running</td></tr>
+<tr><td>Uses</td><td>A process-table entry (no memory, no CPU)</td><td>A normal running process</td></tr>
+<tr><td>Fixed by</td><td>Parent calling <code>wait</code>; or the parent exiting, so init reaps it</td><td>Automatic: init (or a subreaper) adopts it</td></tr>
+<tr><td>Problem if</td><td>Many pile up and the PID table fills</td><td>Usually none</td></tr>
+</tbody>
+</table></div>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Zombie_process" target="_blank" rel="noopener">Wikipedia: Zombie process</a></p>
+<h2>Inter-Process Communication (IPC)</h2>
+<p>Processes have separate memory, so they need the kernel's help to talk.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Mechanism</th>
+<th>How it works</th>
+<th>Typical use</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><strong>Pipe</strong></td><td>One-way byte stream between related processes (<code>ls | grep x</code>)</td><td>Shell pipelines</td></tr>
+<tr><td>Named pipe (FIFO)</td><td>A pipe with a name in the file system</td><td>Unrelated processes on one machine</td></tr>
+<tr><td><strong>Message queue</strong></td><td>Kernel-held queue of messages</td><td>Structured messages</td></tr>
+<tr><td><strong>Shared memory</strong></td><td>Same physical pages mapped into both processes</td><td>Fastest; needs explicit synchronization</td></tr>
+<tr><td><strong>Socket</strong></td><td>Byte stream or datagrams, local or over a network</td><td>Client/server, networking</td></tr>
+<tr><td><strong>Signal</strong></td><td>Small asynchronous notification (<code>SIGINT</code>, <code>SIGKILL</code>)</td><td>Ctrl-C, kill, child-exited notice</td></tr>
+</tbody>
+</table></div>
+<pre class="mermaid">flowchart LR
+    subgraph MP["Message passing (pipe, queue, socket)"]
+        A1["Process A"] --&gt;|"write: copy into kernel"| K1["Kernel buffer"] --&gt;|"read: copy out"| B1["Process B"]
+    end
+    subgraph SM["Shared memory"]
+        A2["Process A"] --&gt; M["Shared pages"]
+        B2["Process B"] --&gt; M
+    end
+</pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>Message passing</th>
+<th>Shared memory</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Speed</td><td>Slower: data copied through the kernel</td><td>Fastest: no copies after setup</td></tr>
+<tr><td>Synchronization</td><td>Built in (read blocks until data arrives)</td><td>You must add locks or semaphores</td></tr>
+<tr><td>Works across machines</td><td>Yes (sockets)</td><td>No</td></tr>
+</tbody>
+</table></div>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Inter-process_communication" target="_blank" rel="noopener">Wikipedia: Inter-process communication</a></p>
+<h2>Common Traps</h2>
+<ul>
+<li>A program is not a process; one program can be many processes.</li>
+<li><code>fork</code> returns <strong>twice</strong>: 0 in the child and the child's PID in the parent.</li>
+<li><code>exec</code> does not create a new process; it replaces the program in the current one (same PID).</li>
+<li>A zombie has already finished; you cannot kill it, only reap it by having the parent call <code>wait</code>.</li>
+</ul>
+<h2>Interview Questions</h2>
+<ol>
+<li><strong>Process vs program?</strong> A program is passive code in a file; a process is an active execution with its own memory, registers and resources.</li>
+<li><strong>What is in a PCB?</strong> PID, state, saved registers and PC, scheduling information, memory-management information, open files, credentials.</li>
+<li><strong>What happens in a context switch?</strong> Save the running process's registers and PC into its PCB, choose the next process, restore its registers, switch the page table, return to user mode.</li>
+<li><strong>Why <code>fork</code> then <code>exec</code>, not one call?</strong> Between them the child can change its own setup (redirect file descriptors, change directory, drop privileges) before running the new program. That is how shells implement <code>&gt;</code> and <code>|</code>.</li>
+<li><strong>How many processes does <code>fork()</code> called <em>n</em> times in sequence create?</strong> 2ⁿ in total, 2ⁿ − 1 new.</li>
+<li><strong>Zombie vs orphan?</strong> Zombie: dead child not yet reaped by its parent. Orphan: live child whose parent died; init adopts it.</li>
+</ol>
+<h2>Key Points</h2>
+<ul>
+<li>A process is a running program: private address space (text, data, heap, stack) plus a PCB in the kernel.</li>
+<li>States: ready, running, waiting; the scheduler moves processes between ready and running.</li>
+<li><code>fork</code> copies, <code>exec</code> replaces, <code>wait</code> reaps; IPC uses pipes, queues, sockets, signals or shared memory.</li>
+</ul><nav class="pager" aria-label="Page navigation"><a class="prev" href="#overview"><span>Previous</span><b>1 Operating Systems Overview</b></a><a class="next" href="#threads"><span>Next</span><b>3 Threads</b></a></nav></section>
+<section class="page" id="page-threads" data-id="threads" data-num="3" hidden><h1>Threads</h1>
+<details class="relsrc"><summary>Relevant source files</summary><p>The following references were used as context for generating this wiki page:</p><ul><li><a href="https://en.wikipedia.org/wiki/Thread_%28computing%29" target="_blank" rel="noopener">Wikipedia: Thread (computing)</a></li><li><a href="https://en.wikipedia.org/wiki/Context_switch" target="_blank" rel="noopener">Wikipedia: Context switch</a></li><li>Book: Silberschatz, Galvin and Gagne, <em>Operating System Concepts</em>, chapter 4</li></ul></details>
+<p>A <strong>thread</strong> is one flow of execution inside a process. A process starts with one thread; it can create more, and all of them share the process's memory and open files while each keeps its own registers and stack. Threads let one program do several things at once, for example a browser downloading a page while still responding to clicks.</p>
+<p>&gt; Code on this page is illustrative C using POSIX threads (<code>pthread</code>).</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers what threads share and what each owns, threads versus processes, user-level versus kernel-level threads and the threading models, thread pools, and why threads need synchronization. Locks themselves are on <a href="#synchronization">Synchronization</a>.</p>
+<h2>The Shared Office Analogy</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Office</th>
+<th>Process with threads</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>One office (rooms, filing cabinets, phone line)</td><td>One process: address space, open files</td></tr>
+<tr><td>Several workers in that office</td><td>Several threads</td></tr>
+<tr><td>Each worker's own notepad and current task</td><td>Each thread's own registers, PC and stack</td></tr>
+<tr><td>Everyone can open every filing cabinet</td><td>Every thread can read and write all the process's memory</td></tr>
+<tr><td>Two workers editing the same file at once</td><td>A <strong>race condition</strong>: needs a lock</td></tr>
+</tbody>
+</table></div>
+<p>A separate process would be a separate office: safer, but sharing papers means posting them (IPC).</p>
+<h2>What Threads Share and Own</h2>
+<pre class="mermaid">flowchart TB
+    subgraph P["One process"]
+        direction TB
+        SH["Shared by all threads:&lt;br/&gt;code, globals, heap,&lt;br/&gt;open files, signal handlers, PID"]
+        subgraph T1["Thread 1"]
+            R1["registers, PC"]
+            S1["own stack"]
+        end
+        subgraph T2["Thread 2"]
+            R2["registers, PC"]
+            S2["own stack"]
+        end
+        subgraph T3["Thread 3"]
+            R3["registers, PC"]
+            S3["own stack"]
+        end
+    end
+</pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Shared (per process)</th>
+<th>Private (per thread)</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Code (text)</td><td>Program counter</td></tr>
+<tr><td>Global and static variables</td><td>Registers</td></tr>
+<tr><td>Heap</td><td>Stack (local variables, call frames)</td></tr>
+<tr><td>Open file descriptors</td><td>Thread ID</td></tr>
+<tr><td>Current directory, user ID</td><td>Thread-local storage (<code>thread_local</code>)</td></tr>
+<tr><td>Signal handlers</td><td>Signal mask, scheduling state</td></tr>
+</tbody>
+</table></div>
+<p>Trap: a thread's stack is <em>private by convention</em>, not protected. Another thread holding a pointer to it can still read or overwrite it.</p>
+<h2>Threads versus Processes</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>Process</th>
+<th>Thread</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Memory</td><td>Own address space</td><td>Shares the process's address space</td></tr>
+<tr><td>Creation cost</td><td>Higher (new page tables, PCB)</td><td>Lower</td></tr>
+<tr><td>Context switch</td><td>Slower: page table and TLB change</td><td>Faster: same address space</td></tr>
+<tr><td>Communication</td><td>IPC through the kernel</td><td>Just read and write shared variables</td></tr>
+<tr><td>A crash (bad pointer)</td><td>Kills only that process</td><td>Kills the whole process, all threads</td></tr>
+<tr><td>Isolation</td><td>Strong</td><td>None between threads</td></tr>
+</tbody>
+</table></div>
+<p>Typical choices: browsers use a process per tab for isolation and threads inside each; servers use a pool of threads for speed.</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Thread_%28computing%29" target="_blank" rel="noopener">Wikipedia: Thread (computing)</a></p>
+<h2>Creating Threads</h2>
+<pre><code class="language-c">// illustrative
+#include &lt;pthread.h&gt;
+#include &lt;stdio.h&gt;
+
+void *worker(void *arg) {
+    int id = *(int *)arg;
+    printf("hello from thread %d\n", id);
+    return NULL;
+}
+
+int main(void) {
+    pthread_t t[4];
+    int ids[4];
+    for (int i = 0; i &lt; 4; i++) {
+        ids[i] = i;                      // one slot per thread, not &amp;i
+        pthread_create(&amp;t[i], NULL, worker, &amp;ids[i]);
+    }
+    for (int i = 0; i &lt; 4; i++)
+        pthread_join(t[i], NULL);        // wait for each thread
+    return 0;
+}
+</code></pre>
+<p>The output order of the four lines can differ from run to run: the scheduler decides which thread runs when.</p>
+<p>Trap: passing <code>&amp;i</code> to every thread is a classic bug; all threads share one <code>i</code> that keeps changing.</p>
+<h2>User-Level and Kernel-Level Threads</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>User-level threads</th>
+<th>Kernel-level threads</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Managed by</td><td>A library in the process</td><td>The kernel</td></tr>
+<tr><td>Kernel knows about them?</td><td>No: sees one thread</td><td>Yes: schedules each one</td></tr>
+<tr><td>Switch cost</td><td>Very cheap (no system call)</td><td>Needs the kernel</td></tr>
+<tr><td>One thread blocks on I/O</td><td>The whole process blocks</td><td>Only that thread blocks</td></tr>
+<tr><td>Use multiple cores</td><td>No</td><td>Yes</td></tr>
+</tbody>
+</table></div>
+<h3>Threading Models</h3>
+<pre class="mermaid">flowchart LR
+    subgraph M1["Many-to-one"]
+        u1["U"] --&gt; k1["K"]
+        u2["U"] --&gt; k1
+        u3["U"] --&gt; k1
+    end
+    subgraph OO["One-to-one"]
+        a1["U"] --&gt; b1["K"]
+        a2["U"] --&gt; b2["K"]
+        a3["U"] --&gt; b3["K"]
+    end
+    subgraph MM["Many-to-many"]
+        c1["U"] --&gt; d1["K"]
+        c2["U"] --&gt; d1
+        c3["U"] --&gt; d2["K"]
+        c4["U"] --&gt; d2
+    end
+</pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Model</th>
+<th>Description</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Many-to-one</td><td>All user threads on one kernel thread</td><td>Old "green threads"</td></tr>
+<tr><td><strong>One-to-one</strong></td><td>Each user thread is a kernel thread</td><td>Linux pthreads, Windows threads</td></tr>
+<tr><td>Many-to-many</td><td>M user threads multiplexed on N kernel threads</td><td>Go goroutines, Erlang processes (runtime schedulers)</td></tr>
+</tbody>
+</table></div>
+<h2>Thread Pools</h2>
+<p>Creating a thread for each request wastes time and can create too many threads. A <strong>thread pool</strong> creates a fixed set of worker threads once; work items go into a queue and idle workers take them.</p>
+<pre class="mermaid">flowchart LR
+    R1["Request"] --&gt; Q["Work queue"]
+    R2["Request"] --&gt; Q
+    R3["Request"] --&gt; Q
+    Q --&gt; W1["Worker 1"]
+    Q --&gt; W2["Worker 2"]
+    Q --&gt; W3["Worker 3"]
+</pre>
+<p>The queue itself is a producer-consumer buffer, see <a href="#synchronization">Synchronization</a>.</p>
+<h2>Concurrency versus Parallelism</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>Meaning</th>
+<th>Needs multiple cores?</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><strong>Concurrency</strong></td><td>Several tasks make progress over the same period, possibly by taking turns</td><td>No</td></tr>
+<tr><td><strong>Parallelism</strong></td><td>Several tasks run at the same instant</td><td>Yes</td></tr>
+</tbody>
+</table></div>
+<pre class="mermaid">flowchart TB
+    subgraph C["Concurrent on 1 core"]
+        c["A A B B A B A A"]
+    end
+    subgraph P["Parallel on 2 cores"]
+        p1["core 0: A A A A"]
+        p2["core 1: B B B B"]
+    end
+</pre>
+<h2>Why Threads Need Care</h2>
+<p>Because threads share memory, two threads updating the same variable can interfere:</p>
+<pre><code class="language-c">// illustrative: two threads each run this 1,000,000 times
+counter++;          // load, add 1, store: three steps, not one
+</code></pre>
+<p>The final value is often less than 2,000,000, because both threads can load the same old value before either stores. Fixing this is the subject of <a href="#synchronization">Synchronization</a>.</p>
+<h2>Common Traps</h2>
+<ul>
+<li>Threads share the heap and globals but <strong>not</strong> the stack or registers.</li>
+<li>A segfault in one thread kills the whole process.</li>
+<li>Output order between threads is not guaranteed without synchronization.</li>
+<li>User-level threads alone cannot use more than one core.</li>
+</ul>
+<h2>Interview Questions</h2>
+<ol>
+<li><strong>Process vs thread?</strong> A process has its own address space; threads within a process share it, each with its own registers and stack. Threads are cheaper to create and switch but give no isolation.</li>
+<li><strong>What do threads in one process share?</strong> Code, globals, heap, open files, signal handlers. Not stacks, registers or program counters.</li>
+<li><strong>Why is a thread switch cheaper than a process switch?</strong> The page table stays the same, so there is no address-space switch and the TLB and caches stay warm.</li>
+<li><strong>User vs kernel threads?</strong> User threads are managed by a library and invisible to the kernel; cheap but one blocking call blocks all, and no multicore. Kernel threads are scheduled individually by the kernel.</li>
+<li><strong>Concurrency vs parallelism?</strong> Concurrency is dealing with many things at once (interleaving); parallelism is doing many things at once (multiple cores).</li>
+<li><strong>Why use a thread pool?</strong> It avoids the cost of creating threads per task and bounds the number of threads.</li>
+</ol>
+<h2>Key Points</h2>
+<ul>
+<li>A thread is an execution flow inside a process: own registers, PC and stack; shared memory and files.</li>
+<li>Threads are cheaper than processes but give no isolation; shared data needs synchronization.</li>
+<li>Linux uses one-to-one kernel threads; runtimes like Go multiplex many user threads on few kernel threads.</li>
+</ul><nav class="pager" aria-label="Page navigation"><a class="prev" href="#processes"><span>Previous</span><b>2 Processes</b></a><a class="next" href="#scheduling"><span>Next</span><b>4 CPU Scheduling</b></a></nav></section>
+<section class="page" id="page-scheduling" data-id="scheduling" data-num="4" hidden><h1>CPU Scheduling</h1>
+<details class="relsrc"><summary>Relevant source files</summary><p>The following references were used as context for generating this wiki page:</p><ul><li><a href="https://en.wikipedia.org/wiki/Scheduling_%28computing%29" target="_blank" rel="noopener">Wikipedia: Scheduling (computing)</a></li><li><a href="https://en.wikipedia.org/wiki/Round-robin_scheduling" target="_blank" rel="noopener">Wikipedia: Round-robin scheduling</a></li><li><a href="https://en.wikipedia.org/wiki/Multilevel_feedback_queue" target="_blank" rel="noopener">Wikipedia: Multilevel feedback queue</a></li><li><a href="https://en.wikipedia.org/wiki/Completely_Fair_Scheduler" target="_blank" rel="noopener">Wikipedia: Completely Fair Scheduler</a></li><li>Book: Silberschatz, Galvin and Gagne, <em>Operating System Concepts</em>, chapter 5</li></ul></details>
+<p>There are usually more ready threads than CPU cores. The <strong>scheduler</strong> is the part of the kernel that decides which ready thread runs next, and for how long. Different rules favour different goals: finishing jobs quickly on average, responding fast to the user, or being fair. Working out a schedule by hand on a Gantt chart is one of the most common OS interview questions.</p>
+<p>&gt; All schedules on this page were worked out by hand for one example and re-checked; they are illustrative.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers the metrics (turnaround, waiting, response time), preemptive versus non-preemptive scheduling, FCFS, SJF, SRTF, Round Robin, priority scheduling with aging, multilevel feedback queues, a short note on Linux's scheduler, and a full worked example. Process states are on <a href="#processes">Processes</a>.</p>
+<h2>The Supermarket Checkout Analogy</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Checkout rule</th>
+<th>Scheduling algorithm</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Serve people in the order they joined</td><td><strong>FCFS</strong></td></tr>
+<tr><td>Let the person with the fewest items go first</td><td><strong>SJF</strong></td></tr>
+<tr><td>Let anyone with fewer items than the person being served jump in</td><td><strong>SRTF</strong></td></tr>
+<tr><td>Serve each person for 1 minute, then send them to the back of the queue</td><td><strong>Round Robin</strong></td></tr>
+<tr><td>Serve VIPs first</td><td><strong>Priority</strong></td></tr>
+<tr><td>VIPs first, but anyone who has waited long becomes a VIP</td><td>Priority with <strong>aging</strong></td></tr>
+</tbody>
+</table></div>
+<h2>The Measures</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Measure</th>
+<th>Formula</th>
+<th>Who cares</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><strong>Turnaround time</strong> (TAT)</td><td>Completion time − arrival time</td><td>Batch jobs: "how long until my job finished?"</td></tr>
+<tr><td><strong>Waiting time</strong></td><td>Turnaround − burst time (time spent in the ready queue)</td><td>Most textbook questions</td></tr>
+<tr><td><strong>Response time</strong></td><td>First time on the CPU − arrival time</td><td>Interactive users</td></tr>
+<tr><td>Throughput</td><td>Jobs finished per unit time</td><td>Servers</td></tr>
+<tr><td>CPU utilisation</td><td>Fraction of time the CPU is busy</td><td>Everyone</td></tr>
+</tbody>
+</table></div>
+<p>A <strong>burst</strong> is how long a job needs the CPU before it finishes or blocks.</p>
+<h2>Preemptive or Not</h2>
+<pre class="mermaid">flowchart TD
+    R["A thread is running"] --&gt; Q{"Can the scheduler take&lt;br/&gt;the CPU away before it&lt;br/&gt;finishes or blocks?"}
+    Q --&gt;|"No"| NP["Non-preemptive&lt;br/&gt;FCFS, SJF"]
+    Q --&gt;|"Yes, on a timer or&lt;br/&gt;a better arrival"| P["Preemptive&lt;br/&gt;SRTF, Round Robin,&lt;br/&gt;preemptive priority"]
+</pre>
+<p>Every general-purpose OS today is preemptive: a hardware <strong>timer interrupt</strong> returns control to the kernel regularly so one thread cannot hog the CPU.</p>
+<h2>The Algorithms</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Algorithm</th>
+<th>Picks</th>
+<th>Preemptive?</th>
+<th>Strength</th>
+<th>Weakness</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><strong>FCFS</strong> (first come, first served)</td><td>Earliest arrival</td><td>No</td><td>Simple, no starvation</td><td><strong>Convoy effect</strong>: short jobs stuck behind a long one</td></tr>
+<tr><td><strong>SJF</strong> (shortest job first)</td><td>Shortest burst among arrived jobs</td><td>No</td><td>Minimum average waiting time (non-preemptive)</td><td>Needs burst lengths in advance; long jobs can starve</td></tr>
+<tr><td><strong>SRTF</strong> (shortest remaining time first)</td><td>Shortest remaining time; re-check on every arrival</td><td>Yes</td><td>Lowest average waiting time overall</td><td>Same as SJF, plus more switches</td></tr>
+<tr><td><strong>Round Robin</strong> (RR)</td><td>Next in queue, for at most one quantum <em>q</em></td><td>Yes</td><td>Good response time, fair, no starvation</td><td>Higher average turnaround; overhead if <em>q</em> is tiny</td></tr>
+<tr><td><strong>Priority</strong></td><td>Highest priority</td><td>Either</td><td>Lets important work go first</td><td><strong>Starvation</strong> of low priority; fix with <strong>aging</strong></td></tr>
+<tr><td><strong>MLFQ</strong></td><td>Highest non-empty queue; demote CPU hogs</td><td>Yes</td><td>Favours interactive jobs without knowing bursts</td><td>Many parameters to tune</td></tr>
+</tbody>
+</table></div>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Scheduling_%28computing%29" target="_blank" rel="noopener">Wikipedia: Scheduling (computing)</a></p>
+<h2>Worked Example</h2>
+<p>Four processes:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Process</th>
+<th>Arrival</th>
+<th>Burst</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>P1</td><td>0</td><td>8</td></tr>
+<tr><td>P2</td><td>1</td><td>4</td></tr>
+<tr><td>P3</td><td>2</td><td>9</td></tr>
+<tr><td>P4</td><td>3</td><td>5</td></tr>
+</tbody>
+</table></div>
+<p>The method is the same for every algorithm:</p>
+<pre class="mermaid">flowchart LR
+    A["Draw the Gantt chart&lt;br/&gt;time by time"] --&gt; B["Read each process's&lt;br/&gt;completion time"]
+    B --&gt; C["TAT = completion − arrival"]
+    C --&gt; D["Waiting = TAT − burst"]
+    D --&gt; E["Average over all processes"]
+</pre>
+<h3>FCFS</h3>
+<pre><code class="language-text">| P1             | P2       | P3                 | P4         |
+0                8          12                   21           26
+</code></pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Process</th>
+<th>Completion</th>
+<th>TAT</th>
+<th>Waiting</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>P1</td><td>8</td><td>8</td><td>0</td></tr>
+<tr><td>P2</td><td>12</td><td>11</td><td>7</td></tr>
+<tr><td>P3</td><td>21</td><td>19</td><td>10</td></tr>
+<tr><td>P4</td><td>26</td><td>23</td><td>18</td></tr>
+<tr><td><strong>Average</strong></td><td></td><td><strong>15.25</strong></td><td><strong>8.75</strong></td></tr>
+</tbody>
+</table></div>
+<h3>SJF (non-preemptive)</h3>
+<p>At time 0 only P1 has arrived, so it runs to the end. At time 8 the shortest of P2 (4), P3 (9), P4 (5) is P2, then P4, then P3.</p>
+<pre><code class="language-text">| P1             | P2       | P4         | P3                 |
+0                8          12           17                   26
+</code></pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Process</th>
+<th>Completion</th>
+<th>TAT</th>
+<th>Waiting</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>P1</td><td>8</td><td>8</td><td>0</td></tr>
+<tr><td>P2</td><td>12</td><td>11</td><td>7</td></tr>
+<tr><td>P3</td><td>26</td><td>24</td><td>15</td></tr>
+<tr><td>P4</td><td>17</td><td>14</td><td>9</td></tr>
+<tr><td><strong>Average</strong></td><td></td><td><strong>14.25</strong></td><td><strong>7.75</strong></td></tr>
+</tbody>
+</table></div>
+<h3>SRTF (preemptive SJF)</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Time</th>
+<th>Event</th>
+<th>Remaining times</th>
+<th>Runs</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>0</td><td>P1 arrives</td><td>P1=8</td><td>P1</td></tr>
+<tr><td>1</td><td>P2 arrives</td><td>P1=7, P2=4</td><td>P2 (4 &lt; 7, preempts P1)</td></tr>
+<tr><td>2</td><td>P3 arrives</td><td>P1=7, P2=3, P3=9</td><td>P2</td></tr>
+<tr><td>3</td><td>P4 arrives</td><td>P1=7, P2=2, P3=9, P4=5</td><td>P2</td></tr>
+<tr><td>5</td><td>P2 done</td><td>P1=7, P3=9, P4=5</td><td>P4</td></tr>
+<tr><td>10</td><td>P4 done</td><td>P1=7, P3=9</td><td>P1</td></tr>
+<tr><td>17</td><td>P1 done</td><td>P3=9</td><td>P3</td></tr>
+<tr><td>26</td><td>P3 done</td><td></td><td></td></tr>
+</tbody>
+</table></div>
+<pre><code class="language-text">|P1| P2       | P4         | P1               | P3                 |
+0  1          5            10                 17                   26
+</code></pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Process</th>
+<th>Completion</th>
+<th>TAT</th>
+<th>Waiting</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>P1</td><td>17</td><td>17</td><td>9</td></tr>
+<tr><td>P2</td><td>5</td><td>4</td><td>0</td></tr>
+<tr><td>P3</td><td>26</td><td>24</td><td>15</td></tr>
+<tr><td>P4</td><td>10</td><td>7</td><td>2</td></tr>
+<tr><td><strong>Average</strong></td><td></td><td><strong>13.00</strong></td><td><strong>6.50</strong></td></tr>
+</tbody>
+</table></div>
+<h3>Round Robin, quantum = 4</h3>
+<p>Convention: a process arriving during a quantum joins the queue <strong>before</strong> the process that was just preempted.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Time slice</th>
+<th>Runs</th>
+<th>Remaining after</th>
+<th>Ready queue after</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>0-4</td><td>P1</td><td>P1=4</td><td>P2, P3, P4, P1</td></tr>
+<tr><td>4-8</td><td>P2</td><td>P2 done</td><td>P3, P4, P1</td></tr>
+<tr><td>8-12</td><td>P3</td><td>P3=5</td><td>P4, P1, P3</td></tr>
+<tr><td>12-16</td><td>P4</td><td>P4=1</td><td>P1, P3, P4</td></tr>
+<tr><td>16-20</td><td>P1</td><td>P1 done</td><td>P3, P4</td></tr>
+<tr><td>20-24</td><td>P3</td><td>P3=1</td><td>P4, P3</td></tr>
+<tr><td>24-25</td><td>P4</td><td>P4 done</td><td>P3</td></tr>
+<tr><td>25-26</td><td>P3</td><td>P3 done</td><td></td></tr>
+</tbody>
+</table></div>
+<pre><code class="language-text">| P1     | P2     | P3     | P4     | P1     | P3     |P4|P3|
+0        4        8        12       16       20       24 25 26
+</code></pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Process</th>
+<th>Completion</th>
+<th>TAT</th>
+<th>Waiting</th>
+<th>Response</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>P1</td><td>20</td><td>20</td><td>12</td><td>0</td></tr>
+<tr><td>P2</td><td>8</td><td>7</td><td>3</td><td>3</td></tr>
+<tr><td>P3</td><td>26</td><td>24</td><td>15</td><td>6</td></tr>
+<tr><td>P4</td><td>25</td><td>22</td><td>17</td><td>9</td></tr>
+<tr><td><strong>Average</strong></td><td></td><td><strong>18.25</strong></td><td><strong>11.75</strong></td><td><strong>4.50</strong></td></tr>
+</tbody>
+</table></div>
+<h3>Comparing the Results</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Algorithm</th>
+<th>Avg turnaround</th>
+<th>Avg waiting</th>
+<th>Avg response</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>FCFS</td><td>15.25</td><td>8.75</td><td>8.75</td></tr>
+<tr><td>SJF</td><td>14.25</td><td>7.75</td><td>7.75</td></tr>
+<tr><td>SRTF</td><td><strong>13.00</strong></td><td><strong>6.50</strong></td><td><strong>4.25</strong></td></tr>
+<tr><td>RR (q = 4)</td><td>18.25</td><td>11.75</td><td>4.50</td></tr>
+</tbody>
+</table></div>
+<p>SRTF wins on averages, as theory says it must, but only because it knew every burst length in advance. RR has the worst turnaround but its response time does not depend on knowing anything, and it guarantees each process gets the CPU within (n − 1) × q of waiting. For non-preemptive algorithms response time equals waiting time.</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Round-robin_scheduling" target="_blank" rel="noopener">Wikipedia: Round-robin scheduling</a></p>
+<h2>Choosing the Round Robin Quantum</h2>
+<pre class="mermaid">flowchart LR
+    S["Quantum too small"] --&gt;|"many context switches,&lt;br/&gt;overhead dominates"| M["Good quantum&lt;br/&gt;a bit longer than&lt;br/&gt;most interactive bursts"]
+    L["Quantum too large"] --&gt;|"behaves like FCFS,&lt;br/&gt;poor response"| M
+</pre>
+<p>A common rule of thumb is that about 80% of CPU bursts should finish within one quantum.</p>
+<h2>Priority Scheduling and Aging</h2>
+<p>Each process has a priority number (in many textbooks a smaller number means higher priority). The danger is <strong>starvation</strong>: a steady stream of high-priority work means low-priority work never runs. <strong>Aging</strong> raises the priority of a process the longer it waits, so eventually it runs.</p>
+<h2>Multilevel Feedback Queue (MLFQ)</h2>
+<p>The scheduler doesn't know burst lengths, so MLFQ <em>learns</em> them from behaviour:</p>
+<pre class="mermaid">flowchart TD
+    N["New job"] --&gt; Q0["Queue 0: highest priority, q = 8 ms"]
+    Q0 --&gt;|"used whole quantum&lt;br/&gt;(looks CPU-bound)"| Q1["Queue 1: q = 16 ms"]
+    Q1 --&gt;|"used whole quantum"| Q2["Queue 2: lowest, FCFS"]
+    Q0 --&gt;|"blocked for I/O early&lt;br/&gt;(looks interactive): stays"| Q0
+    Q2 --&gt;|"periodic priority boost&lt;br/&gt;(prevents starvation)"| Q0
+</pre>
+<p>Rules: run the highest non-empty queue; a job that uses its whole quantum is demoted; a job that gives up the CPU early stays; every so often all jobs are boosted back to the top. Interactive jobs stay at high priority and respond quickly, while CPU-heavy jobs sink.</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Multilevel_feedback_queue" target="_blank" rel="noopener">Wikipedia: Multilevel feedback queue</a></p>
+<h2>What Linux Does</h2>
+<p>For ordinary threads, Linux long used the <strong>Completely Fair Scheduler (CFS)</strong>. It tracks each thread's <em>virtual runtime</em> (CPU time used, scaled by its <code>nice</code> weight) in a red-black tree and always runs the thread with the smallest virtual runtime, so CPU time is shared in proportion to weight. Since kernel 6.6 the default fair scheduler is EEVDF, which keeps the same weighted-fairness idea and adds a deadline to favour latency-sensitive threads. Real-time threads (<code>SCHED_FIFO</code>, <code>SCHED_RR</code>) use fixed priorities and always beat ordinary threads.</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Completely_Fair_Scheduler" target="_blank" rel="noopener">Wikipedia: Completely Fair Scheduler</a></p>
+<h2>Multicore Scheduling Notes</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Idea</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Per-core run queues</td><td>Each core has its own queue, avoiding one shared lock</td></tr>
+<tr><td>Load balancing</td><td>Idle cores pull (or busy cores push) threads from others</td></tr>
+<tr><td>Processor affinity</td><td>Prefer to keep a thread on the same core so its cache stays warm</td></tr>
+</tbody>
+</table></div>
+<h2>Common Traps</h2>
+<ul>
+<li>Waiting time is turnaround <strong>minus burst</strong>, not "start time minus arrival" (that is response time, and they differ for preemptive algorithms).</li>
+<li>In SJF, only jobs that have <strong>already arrived</strong> can be chosen.</li>
+<li>State your Round Robin tie-break convention; different textbooks put new arrivals before or after the preempted job.</li>
+<li>The CPU may be idle if no job has arrived yet; leave a gap in the Gantt chart.</li>
+</ul>
+<h2>Interview Questions</h2>
+<ol>
+<li><strong>Preemptive vs non-preemptive?</strong> Preemptive scheduling can stop a running thread (timer, higher-priority arrival); non-preemptive waits until it blocks or finishes.</li>
+<li><strong>Which algorithm gives minimum average waiting time?</strong> SJF among non-preemptive algorithms, SRTF overall, but both need burst lengths and can starve long jobs.</li>
+<li><strong>What is the convoy effect?</strong> In FCFS, many short jobs wait behind one long job, lowering utilisation and raising average wait.</li>
+<li><strong>How do you prevent starvation in priority scheduling?</strong> Aging: gradually raise the priority of waiting processes.</li>
+<li><strong>What happens if the RR quantum is very large? Very small?</strong> Large: it becomes FCFS. Small: context-switch overhead dominates.</li>
+<li><strong>How does MLFQ estimate burst length?</strong> By behaviour: jobs using whole quanta are demoted; jobs that block early stay high. Periodic boosts prevent starvation.</li>
+</ol>
+<h2>Key Points</h2>
+<ul>
+<li>Turnaround = completion − arrival; waiting = turnaround − burst; response = first run − arrival.</li>
+<li>SJF/SRTF minimise average waiting but need burst knowledge; RR gives good response and fairness.</li>
+<li>Real schedulers (MLFQ, CFS/EEVDF) approximate these goals without knowing the future.</li>
+</ul><nav class="pager" aria-label="Page navigation"><a class="prev" href="#threads"><span>Previous</span><b>3 Threads</b></a><a class="next" href="#synchronization"><span>Next</span><b>5 Synchronization</b></a></nav></section>
+<section class="page" id="page-synchronization" data-id="synchronization" data-num="5" hidden><h1>Synchronization</h1>
+<details class="relsrc"><summary>Relevant source files</summary><p>The following references were used as context for generating this wiki page:</p><ul><li><a href="https://en.wikipedia.org/wiki/Race_condition" target="_blank" rel="noopener">Wikipedia: Race condition</a></li><li><a href="https://en.wikipedia.org/wiki/Mutual_exclusion" target="_blank" rel="noopener">Wikipedia: Mutual exclusion</a></li><li><a href="https://en.wikipedia.org/wiki/Semaphore_%28programming%29" target="_blank" rel="noopener">Wikipedia: Semaphore (programming)</a></li><li><a href="https://en.wikipedia.org/wiki/Monitor_%28synchronization%29" target="_blank" rel="noopener">Wikipedia: Monitor (synchronization)</a></li><li><a href="https://en.wikipedia.org/wiki/Spinlock" target="_blank" rel="noopener">Wikipedia: Spinlock</a></li><li><a href="https://en.wikipedia.org/wiki/Producer%E2%80%93consumer_problem" target="_blank" rel="noopener">Wikipedia: Producer–consumer problem</a></li><li><a href="https://en.wikipedia.org/wiki/Readers%E2%80%93writers_problem" target="_blank" rel="noopener">Wikipedia: Readers–writers problem</a></li><li><a href="https://en.wikipedia.org/wiki/Dining_philosophers_problem" target="_blank" rel="noopener">Wikipedia: Dining philosophers problem</a></li><li>Book: Silberschatz, Galvin and Gagne, <em>Operating System Concepts</em>, chapters 6-7</li></ul></details>
+<p>When threads share data, the result can depend on the exact order in which they run. Synchronization is the set of tools (locks, semaphores, condition variables) that force the order to be safe. This is the topic interviewers probe most deeply, often by asking you to write code.</p>
+<p>&gt; Code on this page is illustrative C with POSIX threads and semaphores. It is written to show the pattern clearly; error checking is omitted.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers race conditions, critical sections and their three requirements, atomic instructions, spinlocks and mutexes, semaphores, condition variables and monitors, and the three classic problems: producer-consumer, readers-writers and dining philosophers. Deadlock is on <a href="#deadlock">Deadlock</a>.</p>
+<h2>The Bathroom Key Analogy</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Café</th>
+<th>Synchronization</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>One bathroom</td><td>A <strong>critical section</strong>: code that touches shared data</td></tr>
+<tr><td>One key on a hook</td><td>A <strong>mutex</strong></td></tr>
+<tr><td>Take the key, use it, hang it back</td><td><code>lock()</code> / <code>unlock()</code></td></tr>
+<tr><td>Waiting by the door checking constantly</td><td>A <strong>spinlock</strong></td></tr>
+<tr><td>Sitting down until called</td><td>A <strong>blocking</strong> mutex</td></tr>
+<tr><td>A car park with a "spaces: 5" counter</td><td>A <strong>counting semaphore</strong></td></tr>
+</tbody>
+</table></div>
+<h2>The Race Condition</h2>
+<pre><code class="language-c">// illustrative: shared by two threads
+int counter = 0;
+void *add(void *_) { for (int i = 0; i &lt; 1000000; i++) counter++; return NULL; }
+</code></pre>
+<p><code>counter++</code> is really three steps:</p>
+<pre><code class="language-text">load  r, counter
+add   r, r, 1
+store counter, r
+</code></pre>
+<pre class="mermaid">sequenceDiagram
+    participant A as Thread A
+    participant M as counter (memory)
+    participant B as Thread B
+    A-&gt;&gt;M: load (reads 5)
+    B-&gt;&gt;M: load (reads 5)
+    A-&gt;&gt;A: add -&gt; 6
+    B-&gt;&gt;B: add -&gt; 6
+    A-&gt;&gt;M: store 6
+    B-&gt;&gt;M: store 6
+    Note over M: two increments, value only went up by 1
+</pre>
+<p>A <strong>race condition</strong> is when the result depends on the timing of threads. The code that touches shared data is the <strong>critical section</strong>.</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Race_condition" target="_blank" rel="noopener">Wikipedia: Race condition</a></p>
+<h2>What a Correct Solution Needs</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Requirement</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><strong>Mutual exclusion</strong></td><td>At most one thread is in the critical section at a time</td></tr>
+<tr><td><strong>Progress</strong></td><td>If nobody is inside and someone wants in, someone gets in; no needless blocking</td></tr>
+<tr><td><strong>Bounded waiting</strong></td><td>A waiting thread gets in after a bounded number of others go first (no starvation)</td></tr>
+</tbody>
+</table></div>
+<p>Peterson's algorithm meets all three for two threads using only loads and stores, and is a common textbook question. On modern CPUs it needs memory barriers to work, because hardware may reorder its loads and stores (see the <a href="computer-architecture.html#memory-ordering">Architecture wiki: Memory and Ordering</a>). Real systems use atomic instructions instead.</p>
+<h2>Hardware Atomics</h2>
+<p>The CPU provides instructions that read and write a location as one indivisible step:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Primitive</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><strong>Test-and-set</strong></td><td>Set a flag to 1 and return its old value</td></tr>
+<tr><td><strong>Compare-and-swap (CAS)</strong></td><td>If the value equals <em>expected</em>, replace it with <em>new</em>; report success</td></tr>
+<tr><td>Fetch-and-add</td><td>Add to a value and return the old one</td></tr>
+</tbody>
+</table></div>
+<pre><code class="language-c">// illustrative: a fixed counter with C11 atomics
+#include &lt;stdatomic.h&gt;
+atomic_int counter = 0;
+atomic_fetch_add(&amp;counter, 1);     // one indivisible increment
+</code></pre>
+<p>All locks are built on these.</p>
+<h2>Spinlocks and Mutexes</h2>
+<pre><code class="language-c">// illustrative spinlock using test-and-set
+atomic_flag lock = ATOMIC_FLAG_INIT;
+void acquire(void) { while (atomic_flag_test_and_set(&amp;lock)) { /* spin */ } }
+void release(void) { atomic_flag_clear(&amp;lock); }
+</code></pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>Spinlock</th>
+<th>Mutex (blocking lock)</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>While waiting</td><td>Loops, burning CPU</td><td>Thread sleeps; kernel wakes it</td></tr>
+<tr><td>Good when</td><td>The lock is held for a very short time, on multicore</td><td>The wait might be long</td></tr>
+<tr><td>Bad when</td><td>Lock held long, or only one core</td><td>Very short sections (sleep/wake overhead)</td></tr>
+<tr><td>Used in</td><td>Kernels, interrupt handlers</td><td>Most application code (<code>pthread_mutex_t</code>)</td></tr>
+</tbody>
+</table></div>
+<p>Real mutexes often spin briefly, then sleep (Linux futex-based mutexes do this).</p>
+<pre><code class="language-c">// illustrative: the counter fixed with a mutex
+pthread_mutex_t m = PTHREAD_MUTEX_INITIALIZER;
+void *add(void *_) {
+    for (int i = 0; i &lt; 1000000; i++) {
+        pthread_mutex_lock(&amp;m);
+        counter++;                       // critical section
+        pthread_mutex_unlock(&amp;m);
+    }
+    return NULL;
+}
+</code></pre>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Spinlock" target="_blank" rel="noopener">Wikipedia: Spinlock</a>, <a href="https://en.wikipedia.org/wiki/Mutual_exclusion" target="_blank" rel="noopener">Wikipedia: Mutual exclusion</a></p>
+<h2>Semaphores</h2>
+<p>A semaphore is an integer with two atomic operations:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Operation</th>
+<th>Also called</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>wait(S)</code></td><td><code>P</code>, <code>down</code>, <code>sem_wait</code></td><td>Decrement; if the result would be negative, block</td></tr>
+<tr><td><code>signal(S)</code></td><td><code>V</code>, <code>up</code>, <code>sem_post</code></td><td>Increment; wake one waiting thread if any</td></tr>
+</tbody>
+</table></div>
+<pre class="mermaid">flowchart TD
+    W["wait(S)"] --&gt; C{"S &gt; 0 ?"}
+    C --&gt;|"yes"| D["S = S - 1, continue"]
+    C --&gt;|"no"| B["block on S's queue"]
+    SG["signal(S)"] --&gt; Q{"anyone blocked?"}
+    Q --&gt;|"yes"| WK["wake one"]
+    Q --&gt;|"no"| INC["S = S + 1"]
+</pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Initial value</th>
+<th>Used for</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><strong>Binary</strong> semaphore</td><td>1</td><td>Mutual exclusion (like a mutex)</td></tr>
+<tr><td><strong>Counting</strong> semaphore</td><td>N</td><td>N identical resources (buffer slots, connections)</td></tr>
+<tr><td>Signalling semaphore</td><td>0</td><td>"Wait until event happens" between threads</td></tr>
+</tbody>
+</table></div>
+<h3>Mutex versus Binary Semaphore</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>Mutex</th>
+<th>Binary semaphore</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Ownership</td><td>Only the thread that locked it may unlock it</td><td>Any thread may signal</td></tr>
+<tr><td>Purpose</td><td>Mutual exclusion</td><td>Mutual exclusion or signalling</td></tr>
+<tr><td>Priority inheritance</td><td>Often supported</td><td>Usually not</td></tr>
+</tbody>
+</table></div>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Semaphore_%28programming%29" target="_blank" rel="noopener">Wikipedia: Semaphore (programming)</a></p>
+<h2>Condition Variables and Monitors</h2>
+<p>A <strong>condition variable</strong> lets a thread sleep until some condition on shared data becomes true. It is always used with a mutex.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Call</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>pthread_cond_wait(&amp;cv, &amp;m)</code></td><td>Atomically release <code>m</code> and sleep; re-acquire <code>m</code> before returning</td></tr>
+<tr><td><code>pthread_cond_signal(&amp;cv)</code></td><td>Wake one waiter</td></tr>
+<tr><td><code>pthread_cond_broadcast(&amp;cv)</code></td><td>Wake all waiters</td></tr>
+</tbody>
+</table></div>
+<pre><code class="language-c">// illustrative pattern: always re-check in a while loop
+pthread_mutex_lock(&amp;m);
+while (!ready)                    // not "if": spurious wakeups, other threads may get there first
+    pthread_cond_wait(&amp;cv, &amp;m);
+/* ready is true and we hold m */
+pthread_mutex_unlock(&amp;m);
+</code></pre>
+<p>A <strong>monitor</strong> packages shared data, a lock and condition variables together so that only one thread is inside at a time. Java <code>synchronized</code> methods with <code>wait</code>/<code>notify</code> are a monitor.</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Monitor_%28synchronization%29" target="_blank" rel="noopener">Wikipedia: Monitor (synchronization)</a></p>
+<h2>Classic Problem 1: Producer-Consumer (Bounded Buffer)</h2>
+<p>Producers put items into a buffer of N slots; consumers take them out. Producers must wait when it is full, consumers when it is empty.</p>
+<pre class="mermaid">flowchart LR
+    P1["Producer"] --&gt; B["Buffer: N slots&lt;br/&gt;empty = free slots&lt;br/&gt;full = filled slots"]
+    P2["Producer"] --&gt; B
+    B --&gt; C1["Consumer"]
+    B --&gt; C2["Consumer"]
+</pre>
+<pre><code class="language-c">// illustrative: three semaphores
+sem_t empty;   // sem_init(&amp;empty, 0, N)  free slots
+sem_t full;    // sem_init(&amp;full,  0, 0)  filled slots
+sem_t mutex;   // sem_init(&amp;mutex, 0, 1)  protects the buffer indices
+
+void producer(item x) {
+    sem_wait(&amp;empty);      // wait for a free slot
+    sem_wait(&amp;mutex);
+    buffer[in] = x; in = (in + 1) % N;
+    sem_post(&amp;mutex);
+    sem_post(&amp;full);       // one more filled slot
+}
+
+item consumer(void) {
+    sem_wait(&amp;full);       // wait for a filled slot
+    sem_wait(&amp;mutex);
+    item x = buffer[out]; out = (out + 1) % N;
+    sem_post(&amp;mutex);
+    sem_post(&amp;empty);      // one more free slot
+    return x;
+}
+</code></pre>
+<p>Trap: swapping the order to <code>sem_wait(&amp;mutex)</code> then <code>sem_wait(&amp;empty)</code> can <strong>deadlock</strong>. A producer holding the mutex sleeps on a full buffer, and no consumer can get the mutex to empty it.</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Producer%E2%80%93consumer_problem" target="_blank" rel="noopener">Wikipedia: Producer–consumer problem</a></p>
+<h2>Classic Problem 2: Readers-Writers</h2>
+<p>Many readers may read together, but a writer needs exclusive access.</p>
+<pre><code class="language-c">// illustrative: "readers-preference" solution
+sem_t rw_mutex;   // 1: held by a writer, or by the group of readers
+sem_t mutex;      // 1: protects read_count
+int read_count = 0;
+
+void reader(void) {
+    sem_wait(&amp;mutex);
+    if (++read_count == 1) sem_wait(&amp;rw_mutex);   // first reader locks writers out
+    sem_post(&amp;mutex);
+    /* read */
+    sem_wait(&amp;mutex);
+    if (--read_count == 0) sem_post(&amp;rw_mutex);   // last reader lets writers in
+    sem_post(&amp;mutex);
+}
+
+void writer(void) {
+    sem_wait(&amp;rw_mutex);
+    /* write */
+    sem_post(&amp;rw_mutex);
+}
+</code></pre>
+<p>This version can <strong>starve writers</strong> if readers keep arriving. Writer-preference or fair versions exist; in practice use <code>pthread_rwlock_t</code>.</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Readers%E2%80%93writers_problem" target="_blank" rel="noopener">Wikipedia: Readers–writers problem</a></p>
+<h2>Classic Problem 3: Dining Philosophers</h2>
+<p>Five philosophers sit round a table with one fork between each pair. Each needs both neighbouring forks to eat.</p>
+<pre class="mermaid">flowchart LR
+    P0((P0)) --- F0[fork 0] --- P1((P1)) --- F1[fork 1] --- P2((P2)) --- F2[fork 2] --- P3((P3)) --- F3[fork 3] --- P4((P4)) --- F4[fork 4] --- P0
+</pre>
+<p>If every philosopher picks up the left fork first, all five can hold one fork and wait forever for the other: <strong>deadlock</strong>.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Fix</th>
+<th>Why it works</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><strong>Order the forks</strong>: always pick the lower-numbered fork first</td><td>Breaks circular wait (one philosopher picks right first)</td></tr>
+<tr><td>Allow at most 4 to sit at once (a semaphore of 4)</td><td>At least one can always get both forks</td></tr>
+<tr><td>Pick up both forks only if both are free (inside a monitor)</td><td>No one holds one fork while waiting</td></tr>
+</tbody>
+</table></div>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Dining_philosophers_problem" target="_blank" rel="noopener">Wikipedia: Dining philosophers problem</a></p>
+<h2>Common Traps</h2>
+<ul>
+<li><code>counter++</code> and <code>x = x + 1</code> are <strong>not</strong> atomic.</li>
+<li>Always wait on a condition variable inside a <code>while</code> loop, not an <code>if</code>.</li>
+<li>In producer-consumer, wait on the counting semaphore <strong>before</strong> the mutex.</li>
+<li><code>volatile</code> in C does <strong>not</strong> make code thread-safe; use atomics or locks.</li>
+<li>Hold locks for as short a time as possible; never do slow I/O while holding a lock if you can avoid it.</li>
+</ul>
+<h2>Interview Questions</h2>
+<ol>
+<li><strong>What is a race condition?</strong> A bug where the outcome depends on the relative timing of threads accessing shared data, at least one of them writing.</li>
+<li><strong>Mutex vs semaphore?</strong> A mutex is a lock with an owner, for mutual exclusion. A semaphore is a counter that any thread can signal, for counting resources or signalling events.</li>
+<li><strong>Spinlock vs mutex: when would you use a spinlock?</strong> For very short critical sections on a multicore machine, or in kernel code that cannot sleep (interrupt context).</li>
+<li><strong>Why must <code>cond_wait</code> be in a loop?</strong> Wakeups can be spurious, and another thread may have consumed the condition before this one re-acquires the lock.</li>
+<li><strong>Write producer-consumer with semaphores.</strong> Use <code>empty</code> = N, <code>full</code> = 0, <code>mutex</code> = 1, as above.</li>
+<li><strong>How do you avoid deadlock in dining philosophers?</strong> Impose a global order on the forks, or limit the number of diners to N − 1.</li>
+<li><strong>What does CAS do and how is a lock built from it?</strong> It atomically swaps a value only if it equals an expected value; a lock loops on CAS(lock, 0, 1).</li>
+</ol>
+<h2>Key Points</h2>
+<ul>
+<li>A critical section needs mutual exclusion, progress and bounded waiting.</li>
+<li>Locks are built on atomic instructions; spinlocks busy-wait, mutexes sleep.</li>
+<li>Semaphores count resources; condition variables wait for a condition under a mutex. Know the three classic problems.</li>
+</ul><nav class="pager" aria-label="Page navigation"><a class="prev" href="#scheduling"><span>Previous</span><b>4 CPU Scheduling</b></a><a class="next" href="#deadlock"><span>Next</span><b>6 Deadlock</b></a></nav></section>
+<section class="page" id="page-deadlock" data-id="deadlock" data-num="6" hidden><h1>Deadlock</h1>
+<details class="relsrc"><summary>Relevant source files</summary><p>The following references were used as context for generating this wiki page:</p><ul><li><a href="https://en.wikipedia.org/wiki/Deadlock_%28computer_science%29" target="_blank" rel="noopener">Wikipedia: Deadlock (computer science)</a></li><li><a href="https://en.wikipedia.org/wiki/Banker%27s_algorithm" target="_blank" rel="noopener">Wikipedia: Banker's algorithm</a></li><li><a href="https://en.wikipedia.org/wiki/Priority_inversion" target="_blank" rel="noopener">Wikipedia: Priority inversion</a></li><li>Book: Silberschatz, Galvin and Gagne, <em>Operating System Concepts</em>, chapter 8</li></ul></details>
+<p>A <strong>deadlock</strong> is a situation where a group of threads are all waiting for each other, so none of them can ever continue. It is the most common bug that locks introduce. Interviews ask for the four necessary conditions, the ways to handle deadlock, and a worked banker's algorithm.</p>
+<p>&gt; The banker's algorithm example on this page was computed with a short script and checked by hand.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers the four Coffman conditions, resource-allocation graphs, the four strategies (prevention, avoidance, detection and recovery, ignoring), the banker's algorithm with a worked example, livelock, starvation and priority inversion. Locks themselves are on <a href="#synchronization">Synchronization</a>.</p>
+<h2>The Narrow Bridge Analogy</h2>
+<p>Two cars meet in the middle of a one-lane bridge. Neither can go forward, and neither will reverse. Each holds part of the bridge and wants the part the other holds.</p>
+<pre class="mermaid">flowchart LR
+    A["Thread A&lt;br/&gt;holds lock 1"] --&gt;|"waits for"| L2["lock 2"]
+    B["Thread B&lt;br/&gt;holds lock 2"] --&gt;|"waits for"| L1["lock 1"]
+    L1 -.-&gt;|"held by"| A
+    L2 -.-&gt;|"held by"| B
+</pre>
+<pre><code class="language-c">// illustrative: the classic two-lock deadlock
+// Thread A                       // Thread B
+pthread_mutex_lock(&amp;m1);          pthread_mutex_lock(&amp;m2);
+pthread_mutex_lock(&amp;m2);  // waits pthread_mutex_lock(&amp;m1);  // waits
+</code></pre>
+<h2>The Four Necessary Conditions (Coffman)</h2>
+<p>A deadlock can happen <strong>only if all four</strong> hold at once. Break any one and deadlock is impossible.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Condition</th>
+<th>Meaning</th>
+<th>How to break it</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><strong>Mutual exclusion</strong></td><td>A resource can be held by only one thread</td><td>Use sharable resources (read-only data, lock-free structures); often impossible</td></tr>
+<tr><td><strong>Hold and wait</strong></td><td>A thread holds one resource while waiting for another</td><td>Request all resources at once, or release everything before asking for more</td></tr>
+<tr><td><strong>No preemption</strong></td><td>Resources can't be taken away forcibly</td><td>Allow taking them (e.g. <code>trylock</code> and back off, roll back a transaction)</td></tr>
+<tr><td><strong>Circular wait</strong></td><td>A cycle of threads, each waiting for the next</td><td><strong>Lock ordering</strong>: always acquire locks in one global order</td></tr>
+</tbody>
+</table></div>
+<p>Lock ordering is the most practical fix and the answer interviewers usually want.</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Deadlock_%28computer_science%29" target="_blank" rel="noopener">Wikipedia: Deadlock (computer science)</a></p>
+<h2>Resource-Allocation Graphs</h2>
+<p>Draw threads as circles and resources as boxes. An arrow from thread to resource means "requests"; from resource to thread means "held by".</p>
+<pre class="mermaid">flowchart LR
+    T1((T1)) --&gt;|"requests"| R2[R2]
+    R2 --&gt;|"held by"| T2((T2))
+    T2 --&gt;|"requests"| R1[R1]
+    R1 --&gt;|"held by"| T1
+</pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Graph</th>
+<th>Conclusion</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>No cycle</td><td>No deadlock</td></tr>
+<tr><td>Cycle, one instance of each resource</td><td><strong>Deadlock</strong></td></tr>
+<tr><td>Cycle, several instances of some resource</td><td><strong>Possible</strong> deadlock; must check further</td></tr>
+</tbody>
+</table></div>
+<h2>Four Strategies</h2>
+<pre class="mermaid">flowchart TD
+    D["Handling deadlock"] --&gt; P["Prevention&lt;br/&gt;design so one condition&lt;br/&gt;can never hold"]
+    D --&gt; A["Avoidance&lt;br/&gt;check each request; only grant&lt;br/&gt;if the system stays safe (banker's)"]
+    D --&gt; DR["Detection and recovery&lt;br/&gt;let it happen, find cycles,&lt;br/&gt;kill or roll back a thread"]
+    D --&gt; I["Ignore it&lt;br/&gt;(ostrich approach)&lt;br/&gt;rare enough; reboot / restart"]
+</pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Strategy</th>
+<th>Cost</th>
+<th>Used in</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Prevention</td><td>Restricts how programs use resources</td><td>Lock ordering in kernels and applications</td></tr>
+<tr><td>Avoidance</td><td>Needs each thread's maximum needs in advance; check on every request</td><td>Textbooks, some embedded or real-time systems</td></tr>
+<tr><td>Detection and recovery</td><td>Periodic cycle search; victims lose work</td><td>Databases (abort a transaction)</td></tr>
+<tr><td>Ignore</td><td>None, until it happens</td><td>Most general-purpose OSes for application locks</td></tr>
+</tbody>
+</table></div>
+<h2>Avoidance: The Banker's Algorithm</h2>
+<p>The idea: grant a request only if, afterwards, there is still <strong>some order</strong> in which every thread can get its maximum needs and finish. Such an order is a <strong>safe sequence</strong>, and the state is <strong>safe</strong>.</p>
+<pre class="mermaid">flowchart TD
+    S["Work = Available&lt;br/&gt;Finish[i] = false for all"] --&gt; F{"Find i with Finish[i] = false&lt;br/&gt;and Need[i] ≤ Work"}
+    F --&gt;|"found"| U["Work = Work + Allocation[i]&lt;br/&gt;Finish[i] = true&lt;br/&gt;(i finishes and returns its resources)"]
+    U --&gt; F
+    F --&gt;|"none"| C{"All Finish = true?"}
+    C --&gt;|"yes"| SAFE["Safe state"]
+    C --&gt;|"no"| UNSAFE["Unsafe state"]
+</pre>
+<p>Unsafe does <strong>not</strong> mean deadlocked; it means deadlock <em>might</em> happen, so the request is refused for now.</p>
+<h3>Worked Example</h3>
+<p>Five processes, three resource types A, B, C (10, 5 and 7 instances in total).</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Process</th>
+<th>Allocation (A B C)</th>
+<th>Max (A B C)</th>
+<th>Need = Max − Allocation</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>P0</td><td>0 1 0</td><td>7 5 3</td><td>7 4 3</td></tr>
+<tr><td>P1</td><td>2 0 0</td><td>3 2 2</td><td>1 2 2</td></tr>
+<tr><td>P2</td><td>3 0 2</td><td>9 0 2</td><td>6 0 0</td></tr>
+<tr><td>P3</td><td>2 1 1</td><td>2 2 2</td><td>0 1 1</td></tr>
+<tr><td>P4</td><td>0 0 2</td><td>4 3 3</td><td>4 3 1</td></tr>
+</tbody>
+</table></div>
+<p>Available = (3 3 2).</p>
+<p><strong>Is the state safe?</strong> Repeatedly pick a process whose Need fits in Work:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Pick</th>
+<th>Need ≤ Work?</th>
+<th>Work after it finishes</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>start</td><td></td><td></td><td>3 3 2</td></tr>
+<tr><td>1</td><td>P1</td><td>1 2 2 ≤ 3 3 2 ✔</td><td>5 3 2</td></tr>
+<tr><td>2</td><td>P3</td><td>0 1 1 ≤ 5 3 2 ✔</td><td>7 4 3</td></tr>
+<tr><td>3</td><td>P4</td><td>4 3 1 ≤ 7 4 3 ✔</td><td>7 4 5</td></tr>
+<tr><td>4</td><td>P0</td><td>7 4 3 ≤ 7 4 5 ✔</td><td>7 5 5</td></tr>
+<tr><td>5</td><td>P2</td><td>6 0 0 ≤ 7 5 5 ✔</td><td>10 5 7</td></tr>
+</tbody>
+</table></div>
+<p>All finish, so the state is <strong>safe</strong> with sequence <strong>P1, P3, P4, P0, P2</strong>. Other safe sequences also exist; any one is enough.</p>
+<p><strong>P1 requests (1 0 2).</strong> Request ≤ Need (1 2 2) ✔ and ≤ Available (3 3 2) ✔. Pretend to grant it: Available becomes (2 3 0), P1's Allocation (3 0 2), Need (0 2 0). Re-running the check finds the same safe sequence P1, P3, P4, P0, P2, so the request is <strong>granted</strong>.</p>
+<p><strong>Then P0 requests (0 2 0).</strong> It fits in Available (2 3 0). Pretend to grant it: Available becomes (2 1 0) and P0's Need (7 2 3). Now no process's Need fits in (2 1 0): P1 needs (0 2 0), P3 needs (0 1 1), and the others need more. The state is <strong>unsafe</strong>, so P0 must <strong>wait</strong>, even though the resources are free.</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Banker%27s_algorithm" target="_blank" rel="noopener">Wikipedia: Banker's algorithm</a></p>
+<h2>Detection and Recovery</h2>
+<p>With single-instance resources, keep a <strong>wait-for graph</strong> (thread → thread it is waiting on) and look for a cycle. With multiple instances, run a banker's-style check using current requests instead of maximum needs.</p>
+<p>Recovery options: kill one or more threads in the cycle, or preempt a resource and roll its owner back to a checkpoint. Choose a victim that has done the least work or holds the most resources.</p>
+<h2>Livelock, Starvation and Priority Inversion</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>What happens</th>
+<th>Example</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><strong>Deadlock</strong></td><td>Everyone waits; nothing runs</td><td>Two locks, opposite order</td><td>Lock ordering</td></tr>
+<tr><td><strong>Livelock</strong></td><td>Everyone keeps running but makes no progress</td><td>Two people in a corridor both stepping aside the same way, again and again; threads that <code>trylock</code>, fail, release, retry in sync</td><td>Random back-off</td></tr>
+<tr><td><strong>Starvation</strong></td><td>Some thread never gets the resource, while others progress</td><td>Low priority never scheduled; writers starved by readers</td><td>Aging, fair queues</td></tr>
+<tr><td><strong>Priority inversion</strong></td><td>A high-priority thread waits for a lock held by a low-priority one, while a medium-priority thread keeps the low one off the CPU</td><td>Mars Pathfinder, 1997</td><td><strong>Priority inheritance</strong>: the lock holder temporarily gets the waiter's priority</td></tr>
+</tbody>
+</table></div>
+<pre class="mermaid">sequenceDiagram
+    participant L as Low priority
+    participant M as Medium priority
+    participant H as High priority
+    L-&gt;&gt;L: acquires lock
+    H-&gt;&gt;H: wakes, needs lock: blocks
+    M-&gt;&gt;M: wakes, runs (beats L)
+    Note over L,H: H waits for L, L waits for M: H effectively has lowest priority
+    Note over L: with priority inheritance, L runs at H's priority,&lt;br/&gt;releases the lock, H continues
+</pre>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Priority_inversion" target="_blank" rel="noopener">Wikipedia: Priority inversion</a></p>
+<h2>Common Traps</h2>
+<ul>
+<li>All <strong>four</strong> conditions are needed; a cycle alone is not enough with multi-instance resources.</li>
+<li>Unsafe ≠ deadlocked.</li>
+<li>In the banker's algorithm, first check Request ≤ Need (otherwise it is an error) and Request ≤ Available (otherwise wait).</li>
+<li>Deadlock is permanent waiting; starvation is indefinite but not necessarily permanent.</li>
+</ul>
+<h2>Interview Questions</h2>
+<ol>
+<li><strong>What are the necessary conditions for deadlock?</strong> Mutual exclusion, hold and wait, no preemption, circular wait, all at the same time.</li>
+<li><strong>How do you prevent deadlock in practice?</strong> Acquire locks in a fixed global order; or use <code>trylock</code> with back-off; or hold at most one lock at a time.</li>
+<li><strong>Deadlock vs starvation vs livelock?</strong> Deadlock: everyone blocked forever. Starvation: one thread is never served while others run. Livelock: threads keep acting but make no progress.</li>
+<li><strong>What does the banker's algorithm do?</strong> Before granting a request it simulates whether all processes could still finish in some order using their declared maximums; if not, the request waits.</li>
+<li><strong>Why is the banker's algorithm rarely used in general-purpose OSes?</strong> Processes rarely know their maximum needs, the number of processes changes, and the check on every request is costly.</li>
+<li><strong>What is priority inversion and how is it fixed?</strong> A high-priority task waits on a lock held by a low-priority task that is preempted by medium-priority work. Fix with priority inheritance or priority ceiling.</li>
+</ol>
+<h2>Key Points</h2>
+<ul>
+<li>Deadlock needs mutual exclusion, hold and wait, no preemption and circular wait; break one to prevent it.</li>
+<li>The banker's algorithm grants requests only when a safe sequence still exists.</li>
+<li>Know the differences between deadlock, livelock, starvation and priority inversion.</li>
+</ul><nav class="pager" aria-label="Page navigation"><a class="prev" href="#synchronization"><span>Previous</span><b>5 Synchronization</b></a><a class="next" href="#memory"><span>Next</span><b>7 Memory Management</b></a></nav></section>
+<section class="page" id="page-memory" data-id="memory" data-num="7" hidden><h1>Memory Management</h1>
+<details class="relsrc"><summary>Relevant source files</summary><p>The following references were used as context for generating this wiki page:</p><ul><li><a href="https://en.wikipedia.org/wiki/Memory_paging" target="_blank" rel="noopener">Wikipedia: Memory paging</a></li><li><a href="https://en.wikipedia.org/wiki/Memory_segmentation" target="_blank" rel="noopener">Wikipedia: Memory segmentation</a></li><li><a href="https://en.wikipedia.org/wiki/Page_table" target="_blank" rel="noopener">Wikipedia: Page table</a></li><li><a href="https://en.wikipedia.org/wiki/Translation_lookaside_buffer" target="_blank" rel="noopener">Wikipedia: Translation lookaside buffer</a></li><li>Book: Silberschatz, Galvin and Gagne, <em>Operating System Concepts</em>, chapter 9</li></ul></details>
+<p>Many processes share one physical memory, but each one should see its own private memory starting at address 0, and none should be able to touch another's. The OS and the hardware <strong>memory management unit (MMU)</strong> achieve this by translating every address a program uses (a <strong>virtual</strong> or logical address) into a <strong>physical</strong> address in RAM. This page explains how that translation works.</p>
+<p>&gt; Numbers and addresses on this page are illustrative; the worked arithmetic was checked with a short script.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers logical versus physical addresses, contiguous allocation and fragmentation, paging, page tables (single-level, multi-level, inverted), the TLB with an effective-access-time calculation, and segmentation. Paging to disk, page faults and replacement are on <a href="#virtual-memory">Virtual Memory</a>.</p>
+<h2>The Apartment Building Analogy</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Building</th>
+<th>Memory</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Each tenant calls their rooms "room 1, room 2, ..."</td><td>Each process uses its own virtual addresses from 0</td></tr>
+<tr><td>The building manager's list: "tenant A's room 1 is flat 37"</td><td>The <strong>page table</strong></td></tr>
+<tr><td>Rooms are all the same size</td><td><strong>Pages</strong> and <strong>frames</strong> are all the same size</td></tr>
+<tr><td>A tenant can't open a door that isn't on their list</td><td>Memory protection</td></tr>
+<tr><td>The manager remembers the last few lookups</td><td>The <strong>TLB</strong></td></tr>
+</tbody>
+</table></div>
+<h2>Logical and Physical Addresses</h2>
+<pre class="mermaid">flowchart LR
+    CPU["CPU issues&lt;br/&gt;virtual address"] --&gt; MMU["MMU&lt;br/&gt;(TLB + page table walk)"]
+    MMU --&gt;|"physical address"| RAM["RAM"]
+    MMU --&gt;|"not allowed / not present"| F["Fault to the kernel"]
+</pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>Logical (virtual) address</th>
+<th>Physical address</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Seen by</td><td>The program</td><td>The memory chips</td></tr>
+<tr><td>Range</td><td>Same for every process (e.g. 0 to 2⁴⁸)</td><td>Size of installed RAM</td></tr>
+<tr><td>Translated by</td><td>The MMU, on every access</td><td></td></tr>
+</tbody>
+</table></div>
+<h2>Contiguous Allocation and Fragmentation</h2>
+<p>The simplest scheme gives each process one contiguous block of physical memory, using a <strong>base</strong> register (where it starts) and a <strong>limit</strong> register (how big it is).</p>
+<p>When processes come and go, free memory becomes scattered holes:</p>
+<pre class="mermaid">flowchart LR
+    A["P1&lt;br/&gt;100 KB"] --- H1["free 30 KB"] --- B["P2&lt;br/&gt;200 KB"] --- H2["free 50 KB"] --- C["P3&lt;br/&gt;80 KB"] --- H3["free 40 KB"]
+</pre>
+<p>A new 100 KB process cannot fit, even though 120 KB is free in total.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>What is wasted</th>
+<th>Caused by</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><strong>External fragmentation</strong></td><td>Free memory split into holes too small to use</td><td>Variable-size allocation</td><td><strong>Compaction</strong> (move processes), or <strong>paging</strong></td></tr>
+<tr><td><strong>Internal fragmentation</strong></td><td>Unused space <em>inside</em> an allocated block</td><td>Fixed-size allocation units</td><td>Smaller units</td></tr>
+</tbody>
+</table></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Placement rule</th>
+<th>Picks</th>
+<th>Note</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>First fit</td><td>The first hole big enough</td><td>Fast</td></tr>
+<tr><td>Best fit</td><td>The smallest hole big enough</td><td>Leaves tiny useless holes</td></tr>
+<tr><td>Worst fit</td><td>The largest hole</td><td>Leaves big holes, usually worse overall</td></tr>
+</tbody>
+</table></div>
+<h2>Paging</h2>
+<p>Paging removes external fragmentation by cutting both spaces into equal fixed-size pieces:</p>
+<ul>
+<li>virtual memory into <strong>pages</strong>,</li>
+<li>physical memory into <strong>frames</strong> (same size, commonly 4 KB),</li>
+</ul>
+<p>and allowing any page to go in any frame. A process's pages need not be next to each other in RAM.</p>
+<pre class="mermaid">flowchart LR
+    subgraph V["Process virtual pages"]
+        v0["page 0"]
+        v1["page 1"]
+        v2["page 2"]
+        v3["page 3"]
+    end
+    subgraph PT["Page table"]
+        t0["0 → frame 5"]
+        t1["1 → frame 2"]
+        t2["2 → not present"]
+        t3["3 → frame 7"]
+    end
+    subgraph P["Physical frames"]
+        f2["frame 2"]
+        f5["frame 5"]
+        f7["frame 7"]
+    end
+    v0 --&gt; t0 --&gt; f5
+    v1 --&gt; t1 --&gt; f2
+    v3 --&gt; t3 --&gt; f7
+</pre>
+<p>Paging has no external fragmentation, but on average wastes half a page per region at the end (internal fragmentation).</p>
+<h3>Address Translation</h3>
+<p>A virtual address splits into a <strong>page number</strong> and an <strong>offset</strong>. With page size 2ᵏ bytes, the offset is the low <em>k</em> bits.</p>
+<pre class="mermaid">flowchart LR
+    VA["Virtual address"] --&gt; PN["Page number&lt;br/&gt;(high bits)"]
+    VA --&gt; OF["Offset&lt;br/&gt;(low k bits)"]
+    PN --&gt; PT["Page table lookup"] --&gt; FN["Frame number"]
+    FN --&gt; PA["Physical address =&lt;br/&gt;frame number × page size + offset"]
+    OF --&gt; PA
+</pre>
+<p><strong>Worked example.</strong> Page size 4 KB = 4096 = 2¹², so the offset is the low 12 bits (3 hex digits).</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Virtual address</td><td><code>0x3A7F</code></td></tr>
+<tr><td>Page number = <code>0x3A7F</code> &gt;&gt; 12</td><td>3</td></tr>
+<tr><td>Offset = <code>0x3A7F</code> &amp; <code>0xFFF</code></td><td><code>0xA7F</code></td></tr>
+<tr><td>Page table says page 3 → frame 7</td><td>7</td></tr>
+<tr><td>Physical address = 7 × 4096 + <code>0xA7F</code></td><td><code>0x7A7F</code></td></tr>
+</tbody>
+</table></div>
+<h3>Page Table Entries</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Bit or field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Frame number</td><td>Where the page is in RAM</td></tr>
+<tr><td><strong>Valid / present</strong></td><td>Is the page in memory? If not, a page fault (<a href="#virtual-memory">Virtual Memory</a>)</td></tr>
+<tr><td>Read / write / execute</td><td>Protection: a write to a read-only page faults</td></tr>
+<tr><td>User / kernel</td><td>Can user mode access it?</td></tr>
+<tr><td><strong>Dirty</strong></td><td>Written since loaded; must be saved before eviction</td></tr>
+<tr><td><strong>Accessed</strong> (referenced)</td><td>Used recently; helps replacement</td></tr>
+</tbody>
+</table></div>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Memory_paging" target="_blank" rel="noopener">Wikipedia: Memory paging</a></p>
+<h2>Page Table Size and Multi-Level Tables</h2>
+<p>A flat table needs one entry per virtual page:</p>
+<pre><code class="language-text">32-bit addresses, 4 KB pages:  2^32 / 2^12 = 2^20 entries
+× 4 bytes per entry             = 4 MB per process
+</code></pre>
+<p>That is wasteful because most of the address space is unused. A <strong>multi-level</strong> (hierarchical) page table only builds the lower levels where memory is actually used.</p>
+<pre class="mermaid">flowchart LR
+    VA["Virtual address:&lt;br/&gt;L1 index | L2 index | offset"] --&gt; R["Table base register&lt;br/&gt;(Arm TTBR, x86 CR3)"]
+    R --&gt; L1["Level-1 table"]
+    L1 --&gt;|"L1 index"| L2["Level-2 table&lt;br/&gt;(only exists if used)"]
+    L2 --&gt;|"L2 index"| F["Frame number"]
+    F --&gt; PA["+ offset = physical address"]
+</pre>
+<p>64-bit systems typically use 4 levels (48-bit addresses with 4 KB pages: 9 + 9 + 9 + 9 index bits + 12 offset bits). The cost is one memory access per level on every translation, which is why the TLB is essential.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Type</th>
+<th>Idea</th>
+<th>Trade-off</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Flat</td><td>One big array</td><td>Simple; huge for large address spaces</td></tr>
+<tr><td><strong>Multi-level</strong></td><td>Tree of tables</td><td>Small for sparse address spaces; several memory accesses per walk</td></tr>
+<tr><td>Hashed</td><td>Hash of page number → entry</td><td>Good for very large sparse spaces</td></tr>
+<tr><td><strong>Inverted</strong></td><td>One entry per <em>physical frame</em>, holding (process, page)</td><td>Size depends on RAM, not address space; lookup needs a search or hash</td></tr>
+</tbody>
+</table></div>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Page_table" target="_blank" rel="noopener">Wikipedia: Page table</a></p>
+<h2>The TLB</h2>
+<p>The <strong>translation lookaside buffer</strong> is a small, fast cache of recent page-to-frame translations inside the MMU.</p>
+<pre class="mermaid">flowchart TD
+    VA["Virtual address"] --&gt; T{"In TLB?"}
+    T --&gt;|"hit (most accesses)"| PA["Physical address, no extra memory access"]
+    T --&gt;|"miss"| W["Walk the page table in memory"]
+    W --&gt; V{"Entry valid?"}
+    V --&gt;|"yes"| U["Put translation in TLB"] --&gt; PA
+    V --&gt;|"no"| PF["Page fault → kernel"]
+</pre>
+<h3>Effective Access Time</h3>
+<p>With a single-level page table, a TLB miss costs one extra memory access.</p>
+<pre><code class="language-text">EAT = hit ratio × (TLB time + memory time) + miss ratio × (TLB time + 2 × memory time)
+</code></pre>
+<p>Memory access 100 ns, TLB hit ratio 90%:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>TLB lookup time</th>
+<th>EAT</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Ignored (0 ns)</td><td>0.9 × 100 + 0.1 × 200 = <strong>110 ns</strong></td></tr>
+<tr><td>20 ns</td><td>0.9 × 120 + 0.1 × 220 = <strong>130 ns</strong></td></tr>
+</tbody>
+</table></div>
+<p>Without any TLB every access would cost 200 ns, so even a small TLB nearly halves the cost.</p>
+<h3>TLBs and Context Switches</h3>
+<p>Different processes use the same virtual addresses for different data. On a switch the OS must either <strong>flush</strong> the TLB or tag each entry with an address-space ID (<strong>ASID</strong> on Arm, <strong>PCID</strong> on x86) so entries from different processes can coexist. Threads in the same process share the address space, so their switches keep the TLB.</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Translation_lookaside_buffer" target="_blank" rel="noopener">Wikipedia: Translation lookaside buffer</a></p>
+<h2>Segmentation</h2>
+<p>Segmentation divides memory by meaning instead of fixed size: a code segment, a data segment, a stack segment, each with its own base, limit and permissions. An address is (segment, offset).</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>Paging</th>
+<th>Segmentation</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Unit</td><td>Fixed-size page</td><td>Variable-size segment</td></tr>
+<tr><td>Visible to the programmer</td><td>No</td><td>Yes (logical divisions)</td></tr>
+<tr><td>External fragmentation</td><td>No</td><td>Yes</td></tr>
+<tr><td>Internal fragmentation</td><td>Yes, a little</td><td>No</td></tr>
+<tr><td>Used today</td><td>Everywhere</td><td>Mostly historical; x86-64 keeps it only in vestigial form</td></tr>
+</tbody>
+</table></div>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Memory_segmentation" target="_blank" rel="noopener">Wikipedia: Memory segmentation</a></p>
+<h2>Common Traps</h2>
+<ul>
+<li>Paging removes <strong>external</strong> fragmentation but not internal.</li>
+<li>Physical address = frame × page size + offset; the offset is never translated.</li>
+<li>A TLB miss is not a page fault: a miss means "walk the table"; a fault means "the page is not present or not allowed".</li>
+<li>Page table size depends on the <strong>virtual</strong> address space; inverted tables depend on physical memory.</li>
+</ul>
+<h2>Interview Questions</h2>
+<ol>
+<li><strong>Why do we need virtual memory addresses?</strong> Isolation (each process has its own space), relocation (load anywhere), and the ability to use more memory than RAM.</li>
+<li><strong>Internal vs external fragmentation?</strong> Internal: unused space inside an allocated block. External: free memory split into holes too small to use.</li>
+<li><strong>How is a virtual address translated with paging?</strong> Split into page number and offset; look up the page number in the page table (or TLB) to get the frame; physical address = frame × page size + offset.</li>
+<li><strong>Why multi-level page tables?</strong> A flat table for a large, sparse address space is huge; multi-level tables only allocate the parts in use.</li>
+<li><strong>What is a TLB and why does it matter?</strong> A cache of recent translations; without it every memory access would need extra accesses to walk the page table.</li>
+<li><strong>Compute: 4 KB pages, address 0x3A7F, page 3 maps to frame 7.</strong> Physical 0x7A7F.</li>
+</ol>
+<h2>Key Points</h2>
+<ul>
+<li>The MMU translates virtual to physical addresses on every access, giving isolation and relocation.</li>
+<li>Paging uses fixed-size pages and frames, avoiding external fragmentation; page tables can be multi-level.</li>
+<li>The TLB caches translations; EAT = hit × (TLB + mem) + miss × (TLB + 2 × mem) for one level.</li>
+</ul><nav class="pager" aria-label="Page navigation"><a class="prev" href="#deadlock"><span>Previous</span><b>6 Deadlock</b></a><a class="next" href="#virtual-memory"><span>Next</span><b>8 Virtual Memory</b></a></nav></section>
+<section class="page" id="page-virtual-memory" data-id="virtual-memory" data-num="8" hidden><h1>Virtual Memory</h1>
+<details class="relsrc"><summary>Relevant source files</summary><p>The following references were used as context for generating this wiki page:</p><ul><li><a href="https://en.wikipedia.org/wiki/Virtual_memory" target="_blank" rel="noopener">Wikipedia: Virtual memory</a></li><li><a href="https://en.wikipedia.org/wiki/Page_replacement_algorithm" target="_blank" rel="noopener">Wikipedia: Page replacement algorithm</a></li><li><a href="https://en.wikipedia.org/wiki/B%C3%A9l%C3%A1dy%27s_anomaly" target="_blank" rel="noopener">Wikipedia: Bélády's anomaly</a></li><li><a href="https://en.wikipedia.org/wiki/Thrashing_%28computer_science%29" target="_blank" rel="noopener">Wikipedia: Thrashing (computer science)</a></li><li><a href="https://en.wikipedia.org/wiki/Copy-on-write" target="_blank" rel="noopener">Wikipedia: Copy-on-write</a></li><li>Book: Silberschatz, Galvin and Gagne, <em>Operating System Concepts</em>, chapter 10</li></ul></details>
+<p>Virtual memory lets a process use more memory than the machine has RAM. Only the pages a process is actually using need to be in RAM; the rest can stay on disk and are brought in when first touched. When RAM fills up, the OS chooses a page to push out. Page-fault counting with FIFO, LRU and optimal replacement is one of the most common OS interview problems.</p>
+<p>&gt; All page-fault counts on this page were computed with a short script and the step tables were checked against it.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers demand paging, what happens on a page fault, effective access time with faults, the replacement algorithms (FIFO, optimal, LRU, clock) with worked traces, Bélády's anomaly, thrashing and the working set, and copy-on-write and memory-mapped files. Address translation and the TLB are on <a href="#memory">Memory Management</a>.</p>
+<h2>The Desk and Bookshelf Analogy</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Study</th>
+<th>Virtual memory</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Your desk holds 3 books</td><td>RAM holds a few frames</td></tr>
+<tr><td>The bookshelf holds all your books</td><td>Disk (swap or the program file)</td></tr>
+<tr><td>Fetching a book from the shelf</td><td>A <strong>page fault</strong></td></tr>
+<tr><td>Desk full: put one book back to make room</td><td><strong>Page replacement</strong></td></tr>
+<tr><td>Which book to put back?</td><td>FIFO, LRU, optimal, clock</td></tr>
+<tr><td>Constantly swapping books, never reading</td><td><strong>Thrashing</strong></td></tr>
+</tbody>
+</table></div>
+<h2>Demand Paging</h2>
+<p>Pages are loaded only when a program first touches them. A page not in RAM has its <strong>valid/present</strong> bit clear in the page table.</p>
+<pre class="mermaid">sequenceDiagram
+    participant P as Process
+    participant M as MMU
+    participant K as Kernel
+    participant D as Disk
+    P-&gt;&gt;M: access address in page 5
+    M--&gt;&gt;K: page fault (present bit = 0)
+    K-&gt;&gt;K: is the address legal? if not: segmentation fault
+    K-&gt;&gt;K: find a free frame (or evict a victim)
+    K-&gt;&gt;D: read page 5 into the frame
+    Note over K,D: process blocked; another runs meanwhile
+    D--&gt;&gt;K: read done
+    K-&gt;&gt;K: update page table: present, frame number
+    K-&gt;&gt;P: restart the faulting instruction
+</pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Kind of fault</th>
+<th>Meaning</th>
+<th>Cost</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><strong>Minor</strong> (soft)</td><td>The page is already in RAM (e.g. shared library, page cache); just map it</td><td>Microseconds</td></tr>
+<tr><td><strong>Major</strong> (hard)</td><td>Must read from disk</td><td>Milliseconds on HDD; tens to hundreds of µs on SSD</td></tr>
+<tr><td><strong>Invalid</strong></td><td>Address not part of the process at all</td><td>The process gets <code>SIGSEGV</code></td></tr>
+</tbody>
+</table></div>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Virtual_memory" target="_blank" rel="noopener">Wikipedia: Virtual memory</a></p>
+<h2>Effective Access Time with Page Faults</h2>
+<pre><code class="language-text">EAT = (1 − p) × memory access time + p × page-fault service time
+</code></pre>
+<p>Memory access 100 ns, fault service 8 ms (8,000,000 ns), fault rate p = 1/1000:</p>
+<pre><code class="language-text">EAT = 0.999 × 100 + 0.001 × 8,000,000 = 99.9 + 8,000 ≈ 8,100 ns
+</code></pre>
+<p>One fault per thousand accesses makes memory about <strong>80 times slower</strong>. To keep the slowdown under 10% (EAT ≤ 110 ns) the fault rate must be below about 1 in 800,000. That is why good replacement matters so much.</p>
+<h2>Page Replacement</h2>
+<p>When a fault needs a frame and none is free, a <strong>victim</strong> page is chosen. If it is dirty it must first be written back to disk.</p>
+<pre class="mermaid">flowchart TD
+    F["Page fault"] --&gt; Q{"Free frame?"}
+    Q --&gt;|"yes"| L["Load page into it"]
+    Q --&gt;|"no"| V["Choose victim (replacement algorithm)"]
+    V --&gt; D{"Victim dirty?"}
+    D --&gt;|"yes"| W["Write victim to disk"] --&gt; L
+    D --&gt;|"no"| L
+    L --&gt; U["Update page tables, restart instruction"]
+</pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Algorithm</th>
+<th>Evicts</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><strong>FIFO</strong></td><td>The page loaded longest ago</td><td>Simple; ignores use; suffers Bélády's anomaly</td></tr>
+<tr><td><strong>Optimal (OPT / Bélády's MIN)</strong></td><td>The page that will not be used for the longest time in the future</td><td>Fewest possible faults; needs the future, so only a benchmark</td></tr>
+<tr><td><strong>LRU</strong></td><td>The page not used for the longest time in the past</td><td>Close to optimal in practice; exact LRU is expensive in hardware</td></tr>
+<tr><td><strong>Clock</strong> (second chance)</td><td>Sweeps frames like a clock hand; a page with its accessed bit set gets the bit cleared and a second chance</td><td>Cheap LRU approximation used by real kernels</td></tr>
+<tr><td>LFU / MFU</td><td>Least / most frequently used</td><td>Rarely good on their own</td></tr>
+</tbody>
+</table></div>
+<h3>Worked Example</h3>
+<p>Reference string (12 references), <strong>3 frames</strong>, all empty at the start:</p>
+<pre><code class="language-text">7 0 1 2 0 3 0 4 2 3 0 3
+</code></pre>
+<p>In the tables, <strong>F</strong> marks a fault; the frame column shows the three frames' contents after each reference.</p>
+<p><strong>FIFO: 10 faults</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Ref</th>
+<th>7</th>
+<th>0</th>
+<th>1</th>
+<th>2</th>
+<th>0</th>
+<th>3</th>
+<th>0</th>
+<th>4</th>
+<th>2</th>
+<th>3</th>
+<th>0</th>
+<th>3</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Frames</td><td>7</td><td>7 0</td><td>7 0 1</td><td>2 0 1</td><td>2 0 1</td><td>2 3 1</td><td>2 3 0</td><td>4 3 0</td><td>4 2 0</td><td>4 2 3</td><td>0 2 3</td><td>0 2 3</td></tr>
+<tr><td>Fault</td><td>F</td><td>F</td><td>F</td><td>F</td><td></td><td>F</td><td>F</td><td>F</td><td>F</td><td>F</td><td>F</td><td></td></tr>
+</tbody>
+</table></div>
+<p><strong>LRU: 9 faults</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Ref</th>
+<th>7</th>
+<th>0</th>
+<th>1</th>
+<th>2</th>
+<th>0</th>
+<th>3</th>
+<th>0</th>
+<th>4</th>
+<th>2</th>
+<th>3</th>
+<th>0</th>
+<th>3</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Frames</td><td>7</td><td>7 0</td><td>7 0 1</td><td>2 0 1</td><td>2 0 1</td><td>2 0 3</td><td>2 0 3</td><td>4 0 3</td><td>4 0 2</td><td>4 3 2</td><td>0 3 2</td><td>0 3 2</td></tr>
+<tr><td>Fault</td><td>F</td><td>F</td><td>F</td><td>F</td><td></td><td>F</td><td></td><td>F</td><td>F</td><td>F</td><td>F</td><td></td></tr>
+</tbody>
+</table></div>
+<p><strong>Optimal: 7 faults</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Ref</th>
+<th>7</th>
+<th>0</th>
+<th>1</th>
+<th>2</th>
+<th>0</th>
+<th>3</th>
+<th>0</th>
+<th>4</th>
+<th>2</th>
+<th>3</th>
+<th>0</th>
+<th>3</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Frames</td><td>7</td><td>7 0</td><td>7 0 1</td><td>2 0 1</td><td>2 0 1</td><td>2 0 3</td><td>2 0 3</td><td>2 4 3</td><td>2 4 3</td><td>2 4 3</td><td>0 4 3</td><td>0 4 3</td></tr>
+<tr><td>Fault</td><td>F</td><td>F</td><td>F</td><td>F</td><td></td><td>F</td><td></td><td>F</td><td></td><td></td><td>F</td><td></td></tr>
+</tbody>
+</table></div>
+<p>How to choose the victim at the reference to <strong>3</strong> (time 6, frames 2 0 1):</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Algorithm</th>
+<th>Reasoning</th>
+<th>Evicts</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>FIFO</td><td>2 was loaded most recently, 0 and 1 earlier; 0 was loaded first</td><td>0</td></tr>
+<tr><td>LRU</td><td>Last used: 2 at time 4, 0 at time 5, 1 at time 3</td><td>1</td></tr>
+<tr><td>OPT</td><td>Next use: 0 at time 7, 2 at time 9, 1 never in this string</td><td>1</td></tr>
+</tbody>
+</table></div>
+<p>The full classic 20-reference string <code>7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1</code> gives:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Frames</th>
+<th>FIFO</th>
+<th>LRU</th>
+<th>OPT</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>3</td><td>15</td><td>12</td><td>9</td></tr>
+<tr><td>4</td><td>10</td><td>8</td><td>8</td></tr>
+</tbody>
+</table></div>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Page_replacement_algorithm" target="_blank" rel="noopener">Wikipedia: Page replacement algorithm</a></p>
+<h3>The Clock Algorithm</h3>
+<pre class="mermaid">flowchart TD
+    H["Look at frame under the hand"] --&gt; A{"Accessed bit = 1?"}
+    A --&gt;|"yes"| C["Clear it to 0 (second chance)&lt;br/&gt;advance hand"] --&gt; H
+    A --&gt;|"no"| E["Evict this page&lt;br/&gt;load new page here, advance hand"]
+</pre>
+<p>Hardware sets the accessed bit on every use, so the kernel gets an approximate "used recently" signal for free.</p>
+<h2>Bélády's Anomaly</h2>
+<p>Normally more frames mean fewer faults. With FIFO that is not guaranteed:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Reference string <code>1 2 3 4 1 2 5 1 2 3 4 5</code></th>
+<th>FIFO faults</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>3 frames</td><td><strong>9</strong></td></tr>
+<tr><td>4 frames</td><td><strong>10</strong></td></tr>
+</tbody>
+</table></div>
+<p>LRU and OPT never show this: they are <strong>stack algorithms</strong>, where the pages kept with <em>n</em> frames are always a subset of those kept with <em>n</em> + 1.</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/B%C3%A9l%C3%A1dy%27s_anomaly" target="_blank" rel="noopener">Wikipedia: Bélády's anomaly</a></p>
+<h2>Thrashing and the Working Set</h2>
+<p>If the processes together need more pages than there are frames, nearly every access faults; the system spends its time moving pages and CPU utilisation collapses. This is <strong>thrashing</strong>.</p>
+<pre class="mermaid">flowchart LR
+    A["More processes"] --&gt; B["Fewer frames each"] --&gt; C["More page faults"] --&gt; D["CPU idle waiting for disk"]
+    D --&gt; E["Naive scheduler sees low CPU use,&lt;br/&gt;admits even more processes"] --&gt; A
+</pre>
+<p>The <strong>working set</strong> of a process is the set of pages it used in the last Δ references. If the sum of all working sets exceeds RAM, thrashing follows.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Remedy</th>
+<th>How</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Working-set model</td><td>Keep each process's working set resident; suspend a process if they don't all fit</td></tr>
+<tr><td>Page-fault-frequency control</td><td>Give more frames to processes faulting a lot, take frames from those faulting little</td></tr>
+<tr><td>Reduce load</td><td>Swap out whole processes, or kill one (Linux OOM killer)</td></tr>
+<tr><td>Add RAM</td><td>The real fix</td></tr>
+</tbody>
+</table></div>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Thrashing_%28computer_science%29" target="_blank" rel="noopener">Wikipedia: Thrashing (computer science)</a></p>
+<h2>Copy-on-Write</h2>
+<p>After <code>fork</code>, parent and child would each need a full copy of memory, but the child usually calls <code>exec</code> almost at once. <strong>Copy-on-write (COW)</strong> shares the pages, marked read-only, and copies a page only when one side writes to it.</p>
+<pre class="mermaid">flowchart TD
+    F["fork()"] --&gt; S["Parent and child page tables point to&lt;br/&gt;the same frames, all marked read-only"]
+    S --&gt; W{"Someone writes a page"}
+    W --&gt; PF["Protection fault"]
+    PF --&gt; C["Kernel copies just that page,&lt;br/&gt;gives the writer its own writable copy"]
+</pre>
+<p>This makes <code>fork</code> fast and is why counting <code>fork</code> calls says nothing about memory use. (<a href="#processes">Processes</a>)</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Copy-on-write" target="_blank" rel="noopener">Wikipedia: Copy-on-write</a></p>
+<h2>Memory-Mapped Files</h2>
+<p><code>mmap</code> maps a file into the address space. Reading the memory faults pages in from the file, and dirty pages are written back to it. The same mechanism loads program code and shared libraries, and lets several processes share one physical copy of a library.</p>
+<h2>Common Traps</h2>
+<ul>
+<li>OPT needs the future; use it only to compare other algorithms.</li>
+<li>On a tie, state your rule; with FIFO the victim is by load time, not last use.</li>
+<li>A page hit under FIFO does <strong>not</strong> change the queue order; under LRU it does.</li>
+<li>Bélády's anomaly affects FIFO, not LRU or OPT.</li>
+<li>More processes do not mean more throughput once the working sets exceed RAM.</li>
+</ul>
+<h2>Interview Questions</h2>
+<ol>
+<li><strong>What is a page fault, step by step?</strong> The MMU finds the present bit clear and traps to the kernel; the kernel checks the address is valid, finds or frees a frame, reads the page from disk, updates the page table and restarts the instruction.</li>
+<li><strong>FIFO vs LRU vs OPT?</strong> FIFO evicts the oldest loaded page, LRU the least recently used, OPT the one used furthest in the future. OPT is the lower bound; LRU is usually close.</li>
+<li><strong>What is Bélády's anomaly?</strong> More frames causing more faults, possible with FIFO; e.g. <code>1 2 3 4 1 2 5 1 2 3 4 5</code> gives 9 faults with 3 frames and 10 with 4.</li>
+<li><strong>What is thrashing and how do you stop it?</strong> Constant paging because working sets exceed RAM; reduce the degree of multiprogramming, use working-set or fault-frequency control, or add memory.</li>
+<li><strong>How does copy-on-write make <code>fork</code> cheap?</strong> Pages are shared read-only and copied only when written.</li>
+<li><strong>Why is LRU approximated rather than implemented exactly?</strong> Exact LRU needs an update on every memory access; the clock algorithm uses the hardware accessed bit instead.</li>
+</ol>
+<h2>Key Points</h2>
+<ul>
+<li>Demand paging loads pages on first use; a fault costs milliseconds, so fault rates must be tiny.</li>
+<li>FIFO, LRU and OPT give different fault counts; OPT is the minimum and LRU approximates it; FIFO can show Bélády's anomaly.</li>
+<li>Thrashing happens when working sets exceed RAM; copy-on-write and <code>mmap</code> reuse the same paging machinery.</li>
+</ul><nav class="pager" aria-label="Page navigation"><a class="prev" href="#memory"><span>Previous</span><b>7 Memory Management</b></a><a class="next" href="#files-io"><span>Next</span><b>9 Files, Storage and I/O</b></a></nav></section>
+<section class="page" id="page-files-io" data-id="files-io" data-num="9" hidden><h1>Files, Storage and I/O</h1>
+<details class="relsrc"><summary>Relevant source files</summary><p>The following references were used as context for generating this wiki page:</p><ul><li><a href="https://en.wikipedia.org/wiki/File_system" target="_blank" rel="noopener">Wikipedia: File system</a></li><li><a href="https://en.wikipedia.org/wiki/Inode" target="_blank" rel="noopener">Wikipedia: Inode</a></li><li><a href="https://en.wikipedia.org/wiki/Journaling_file_system" target="_blank" rel="noopener">Wikipedia: Journaling file system</a></li><li><a href="https://en.wikipedia.org/wiki/I/O_scheduling" target="_blank" rel="noopener">Wikipedia: I/O scheduling</a></li><li><a href="https://en.wikipedia.org/wiki/Interrupt" target="_blank" rel="noopener">Wikipedia: Interrupt</a></li><li><a href="https://en.wikipedia.org/wiki/Direct_memory_access" target="_blank" rel="noopener">Wikipedia: Direct memory access</a></li><li>Book: Silberschatz, Galvin and Gagne, <em>Operating System Concepts</em>, chapters 11-14</li></ul></details>
+<p>A file system turns a disk, which is just a long row of numbered blocks, into named files and folders with permissions. Underneath, the OS talks to devices using interrupts and DMA, and decides the order in which disk requests are served. Interviews ask about inodes, hard versus soft links, journaling, file descriptors, disk scheduling and polling versus interrupts.</p>
+<p>&gt; All disk-scheduling totals on this page were computed with a short script.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers files and file descriptors, directories and inodes, hard and symbolic links, block allocation, journaling, the page cache, disk scheduling (FCFS, SSTF, SCAN, LOOK, C-SCAN, C-LOOK) with a worked example, and I/O methods (polling, interrupts, DMA). System calls are on <a href="#kernel">Kernel and System Calls</a>.</p>
+<h2>The Library Catalogue Analogy</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Library</th>
+<th>File system</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Shelves of numbered slots</td><td>Disk blocks</td></tr>
+<tr><td>A catalogue card: author, size, which slots hold the book</td><td>An <strong>inode</strong></td></tr>
+<tr><td>The alphabetical index: title → card number</td><td>A <strong>directory</strong>: name → inode number</td></tr>
+<tr><td>Two index entries pointing to the same card</td><td>A <strong>hard link</strong></td></tr>
+<tr><td>A note saying "see the entry for X"</td><td>A <strong>symbolic link</strong></td></tr>
+<tr><td>A librarian's log of changes in progress</td><td>A <strong>journal</strong></td></tr>
+</tbody>
+</table></div>
+<h2>Files and File Descriptors</h2>
+<p>To a program a file is a sequence of bytes. It opens a file and gets back a small integer, the <strong>file descriptor</strong> (fd).</p>
+<pre><code class="language-c">// illustrative
+int fd = open("notes.txt", O_RDONLY);   // e.g. returns 3
+char buf[100];
+ssize_t n = read(fd, buf, sizeof buf);  // read up to 100 bytes
+close(fd);
+</code></pre>
+<pre class="mermaid">flowchart LR
+    subgraph P["Process"]
+        FD["fd table&lt;br/&gt;0 stdin, 1 stdout, 2 stderr, 3 →"]
+    end
+    FD --&gt;|"3"| OF["Open-file entry&lt;br/&gt;current offset, mode"]
+    OF --&gt; IN["Inode&lt;br/&gt;size, owner, block pointers"]
+    IN --&gt; B["Data blocks on disk"]
+</pre>
+<p>Three levels: the per-process fd table, a system-wide open-file table (holding the current read/write offset), and the inode. After <code>fork</code>, parent and child share the same open-file entries, so they share the file offset.</p>
+<h2>Inodes and Directories</h2>
+<p>On Unix-like file systems each file has an <strong>inode</strong> holding everything about it <strong>except its name</strong>:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>In the inode</th>
+<th>Not in the inode</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Type, permissions, owner, size, timestamps</td><td>The file name</td></tr>
+<tr><td>Link count</td><td></td></tr>
+<tr><td>Pointers to the data blocks</td><td></td></tr>
+</tbody>
+</table></div>
+<p>A <strong>directory</strong> is a special file that maps names to inode numbers. Looking up <code>/home/ana/notes.txt</code> reads the root directory, finds <code>home</code>, reads that directory, finds <code>ana</code>, and so on.</p>
+<pre class="mermaid">flowchart LR
+    R["/ (inode 2)"] --&gt;|"home"| H["home (inode 11)"]
+    H --&gt;|"ana"| A["ana (inode 340)"]
+    A --&gt;|"notes.txt"| N["inode 812&lt;br/&gt;size, owner, blocks"]
+    N --&gt; D["data blocks"]
+</pre>
+<h3>Block Pointers in a Classic Inode</h3>
+<pre class="mermaid">flowchart LR
+    I["Inode"] --&gt; D1["12 direct pointers → data blocks"]
+    I --&gt; S["single indirect → block of pointers → data"]
+    I --&gt; DB["double indirect → pointers → pointers → data"]
+    I --&gt; T["triple indirect → three levels → data"]
+</pre>
+<p>Small files need only direct pointers (fast); big files use the indirect levels. Modern file systems such as ext4 use <strong>extents</strong> instead: (start block, length) runs.</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Inode" target="_blank" rel="noopener">Wikipedia: Inode</a>, <a href="https://en.wikipedia.org/wiki/File_system" target="_blank" rel="noopener">Wikipedia: File system</a></p>
+<h2>Hard Links and Symbolic Links</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>Hard link</th>
+<th>Symbolic (soft) link</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>What it is</td><td>Another directory entry for the <strong>same inode</strong></td><td>A small file containing a <strong>path</strong></td></tr>
+<tr><td>Command</td><td><code>ln a b</code></td><td><code>ln -s a b</code></td></tr>
+<tr><td>Delete the original name</td><td>File still exists (link count &gt; 0)</td><td>Link becomes <strong>dangling</strong></td></tr>
+<tr><td>Across file systems</td><td>No</td><td>Yes</td></tr>
+<tr><td>To a directory</td><td>Usually not allowed</td><td>Yes</td></tr>
+</tbody>
+</table></div>
+<pre class="mermaid">flowchart TD
+    subgraph Hard["Hard link"]
+        n1["name: a"] --&gt; i1["inode 812 (links = 2)"]
+        n2["name: b"] --&gt; i1
+    end
+    subgraph Soft["Symbolic link"]
+        s1["name: c (inode 900)&lt;br/&gt;contents: 'a'"] -.-&gt;|"path lookup"| n3["name: a"] --&gt; i2["inode 812"]
+    end
+</pre>
+<p>A file's data is freed only when its link count reaches 0 <strong>and</strong> no process still has it open.</p>
+<h2>Allocating Blocks</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Idea</th>
+<th>Good</th>
+<th>Bad</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Contiguous</td><td>Each file in one run of blocks</td><td>Fast sequential and random access</td><td>External fragmentation; hard to grow</td></tr>
+<tr><td>Linked</td><td>Each block points to the next (FAT keeps the chain in a table)</td><td>No fragmentation</td><td>Slow random access</td></tr>
+<tr><td>Indexed</td><td>An index block (or inode) lists all blocks</td><td>Fast random access</td><td>Index overhead</td></tr>
+<tr><td>Extents</td><td>List of (start, length) runs</td><td>Compact, fast</td><td>More complex</td></tr>
+</tbody>
+</table></div>
+<p>Free space is tracked with a <strong>bitmap</strong> (one bit per block) or a free list.</p>
+<h2>Journaling and Crash Consistency</h2>
+<p>Creating a file touches several blocks: the inode, the directory, the free-space bitmap. If power fails halfway, the file system can be left inconsistent.</p>
+<pre class="mermaid">sequenceDiagram
+    participant FS as File system
+    participant J as Journal (log)
+    participant D as Main disk area
+    FS-&gt;&gt;J: 1. write intended changes
+    FS-&gt;&gt;J: 2. write "commit" record
+    FS-&gt;&gt;D: 3. apply changes in place (checkpoint)
+    FS-&gt;&gt;J: 4. mark transaction done
+    Note over FS,D: crash before 2: ignore it. Crash after 2: replay from journal
+</pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Journal mode (ext4 names)</th>
+<th>What is logged</th>
+<th>Trade-off</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><code>journal</code></td><td>Metadata and data</td><td>Safest, slowest</td></tr>
+<tr><td><code>ordered</code> (default)</td><td>Metadata only; data written before its metadata commits</td><td>Good balance</td></tr>
+<tr><td><code>writeback</code></td><td>Metadata only, no ordering</td><td>Fastest; files may contain stale data after a crash</td></tr>
+</tbody>
+</table></div>
+<p>Without a journal, recovery needs a full scan (<code>fsck</code>). Copy-on-write file systems (btrfs, ZFS) avoid in-place updates altogether.</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Journaling_file_system" target="_blank" rel="noopener">Wikipedia: Journaling file system</a></p>
+<h2>The Page Cache</h2>
+<p>The kernel keeps recently used file data in otherwise free RAM. <code>read</code> often copies from RAM without touching the disk; <code>write</code> usually just updates the cache and marks pages dirty, and they are written back later. <code>fsync(fd)</code> forces them to disk. That is why a crash can lose data that <code>write</code> already "returned" for.</p>
+<h2>Disk Scheduling</h2>
+<p>For a hard disk the slow part is moving the head (seek). The OS reorders pending requests to cut total head movement.</p>
+<p><strong>Worked example.</strong> Cylinders 0-199, head at <strong>53</strong>, pending requests:</p>
+<pre><code class="language-text">98, 183, 37, 122, 14, 124, 65, 67
+</code></pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Algorithm</th>
+<th>Rule</th>
+<th>Order served</th>
+<th>Total head movement</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><strong>FCFS</strong></td><td>In arrival order</td><td>98, 183, 37, 122, 14, 124, 65, 67</td><td><strong>640</strong></td></tr>
+<tr><td><strong>SSTF</strong></td><td>Nearest request next</td><td>65, 67, 37, 14, 98, 122, 124, 183</td><td><strong>236</strong></td></tr>
+<tr><td><strong>SCAN</strong> (elevator), moving toward 0</td><td>Sweep to the end of the disk, then reverse</td><td>37, 14, (0), 65, 67, 98, 122, 124, 183</td><td><strong>236</strong></td></tr>
+<tr><td><strong>LOOK</strong>, moving toward 0</td><td>Like SCAN but turn at the last request</td><td>37, 14, 65, 67, 98, 122, 124, 183</td><td><strong>208</strong></td></tr>
+<tr><td><strong>C-SCAN</strong>, moving toward 199</td><td>Sweep up to the end, jump to 0, sweep up again</td><td>65, 67, 98, 122, 124, 183, (199), (0), 14, 37</td><td><strong>382</strong> counting the 199 → 0 return; 183 if the return is not counted</td></tr>
+<tr><td><strong>C-LOOK</strong>, moving toward 199</td><td>Up to the last request, jump to the lowest request</td><td>65, 67, 98, 122, 124, 183, 14, 37</td><td><strong>322</strong> counting the jump</td></tr>
+</tbody>
+</table></div>
+<pre class="mermaid">flowchart LR
+    S["head 53"] --&gt; A["37"] --&gt; B["14"] --&gt; C["turn at 14"] --&gt; D["65"] --&gt; E["67"] --&gt; F["98"] --&gt; G["122"] --&gt; H["124"] --&gt; I["183"]
+</pre>
+<p>(The diagram shows LOOK: 53 − 14 = 39, then 183 − 14 = 169, total 208.)</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Algorithm</th>
+<th>Pros</th>
+<th>Cons</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>FCFS</td><td>Fair</td><td>Lots of movement</td></tr>
+<tr><td>SSTF</td><td>Low movement</td><td>Can starve far requests</td></tr>
+<tr><td>SCAN / LOOK</td><td>No starvation, low movement</td><td>Middle cylinders get better service</td></tr>
+<tr><td>C-SCAN / C-LOOK</td><td>More uniform waiting time</td><td>Return sweep costs movement</td></tr>
+</tbody>
+</table></div>
+<p>SSDs have no head, so modern Linux uses simple or deadline-based I/O schedulers (<code>none</code>, <code>mq-deadline</code>, <code>bfq</code>) that focus on merging and fairness instead.</p>
+<p>Trap: always state the starting direction, whether SCAN goes to the physical end, and whether you count the C-SCAN return jump; answers differ by convention.</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/I/O_scheduling" target="_blank" rel="noopener">Wikipedia: I/O scheduling</a></p>
+<h2>How the OS Talks to Devices</h2>
+<pre class="mermaid">flowchart TD
+    Q["How does the CPU learn the device is ready?"] --&gt; PO["Polling&lt;br/&gt;CPU keeps checking a status register"]
+    Q --&gt; IN["Interrupts&lt;br/&gt;device signals the CPU when done"]
+    IN --&gt; DMA["DMA&lt;br/&gt;device copies the data to memory itself,&lt;br/&gt;interrupts once at the end"]
+</pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Method</th>
+<th>CPU work</th>
+<th>Best for</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><strong>Polling</strong> (busy waiting)</td><td>CPU loops checking status</td><td>Very fast devices or very short waits (high-speed NICs and NVMe can poll)</td></tr>
+<tr><td><strong>Interrupt-driven</strong></td><td>CPU does other work; handler runs when the device interrupts</td><td>Slow or unpredictable devices (keyboard, network)</td></tr>
+<tr><td><strong>DMA</strong></td><td>CPU only sets up the transfer; the DMA engine moves the data</td><td>Large transfers (disk, network buffers)</td></tr>
+</tbody>
+</table></div>
+<h3>Interrupt Handling</h3>
+<pre class="mermaid">sequenceDiagram
+    participant D as Device
+    participant C as CPU
+    participant K as Kernel
+    D-&gt;&gt;C: interrupt line raised
+    C-&gt;&gt;K: finish current instruction, save state, jump to handler
+    K-&gt;&gt;K: top half: acknowledge device, grab data quickly
+    K-&gt;&gt;K: schedule bottom half (softirq / work queue) for slower work
+    K-&gt;&gt;C: restore state, return to interrupted code
+</pre>
+<p>Handlers are split in two because interrupts must be handled fast; slow work is deferred.</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Interrupt" target="_blank" rel="noopener">Wikipedia: Interrupt</a>, <a href="https://en.wikipedia.org/wiki/Direct_memory_access" target="_blank" rel="noopener">Wikipedia: Direct memory access</a></p>
+<h2>Common Traps</h2>
+<ul>
+<li>The file name is in the directory, not the inode.</li>
+<li>Deleting a file (<code>unlink</code>) removes a name; the data stays while other links or open fds exist.</li>
+<li><code>write</code> returning does not mean the data is on disk; use <code>fsync</code>.</li>
+<li>Disk scheduling answers depend on direction and end-of-disk conventions; say which you use.</li>
+</ul>
+<h2>Interview Questions</h2>
+<ol>
+<li><strong>What is an inode?</strong> A structure holding a file's metadata (type, permissions, owner, size, timestamps, link count) and the locations of its data blocks, but not its name.</li>
+<li><strong>Hard link vs soft link?</strong> A hard link is another name for the same inode; a soft link is a file containing a path, which can dangle or cross file systems.</li>
+<li><strong>What does journaling do?</strong> Writes intended metadata changes to a log and commits them before applying in place, so after a crash the file system can replay or discard incomplete operations instead of running a full check.</li>
+<li><strong>What is a file descriptor?</strong> A per-process integer index into the open-file table; 0, 1 and 2 are stdin, stdout and stderr.</li>
+<li><strong>Solve SSTF for head 53 and requests 98, 183, 37, 122, 14, 124, 65, 67.</strong> Order 65, 67, 37, 14, 98, 122, 124, 183; total 236.</li>
+<li><strong>Polling vs interrupts vs DMA?</strong> Polling wastes CPU but has low latency; interrupts free the CPU until the device is ready; DMA lets the device move data itself with one interrupt at the end.</li>
+</ol>
+<h2>Key Points</h2>
+<ul>
+<li>Directories map names to inodes; inodes hold metadata and block pointers; hard links share an inode, soft links store a path.</li>
+<li>Journaling makes multi-block updates crash-safe; the page cache delays writes until <code>fsync</code> or write-back.</li>
+<li>Disk schedulers (SSTF, SCAN, LOOK, C-SCAN) cut seek distance; devices are driven by polling, interrupts and DMA.</li>
+</ul><nav class="pager" aria-label="Page navigation"><a class="prev" href="#virtual-memory"><span>Previous</span><b>8 Virtual Memory</b></a><a class="next" href="#kernel"><span>Next</span><b>10 Kernel and System Calls</b></a></nav></section>
+<section class="page" id="page-kernel" data-id="kernel" data-num="10" hidden><h1>Kernel and System Calls</h1>
+<details class="relsrc"><summary>Relevant source files</summary><p>The following references were used as context for generating this wiki page:</p><ul><li><a href="https://en.wikipedia.org/wiki/Kernel_%28operating_system%29" target="_blank" rel="noopener">Wikipedia: Kernel (operating system)</a></li><li><a href="https://en.wikipedia.org/wiki/System_call" target="_blank" rel="noopener">Wikipedia: System call</a></li><li><a href="https://en.wikipedia.org/wiki/Protection_ring" target="_blank" rel="noopener">Wikipedia: Protection ring</a></li><li><a href="https://en.wikipedia.org/wiki/Microkernel" target="_blank" rel="noopener">Wikipedia: Microkernel</a></li><li><a href="https://en.wikipedia.org/wiki/Monolithic_kernel" target="_blank" rel="noopener">Wikipedia: Monolithic kernel</a></li><li><a href="https://en.wikipedia.org/wiki/Interrupt" target="_blank" rel="noopener">Wikipedia: Interrupt</a></li><li>Book: Silberschatz, Galvin and Gagne, <em>Operating System Concepts</em>, chapter 2</li></ul></details>
+<p>The kernel is the part of the OS that runs with full hardware privilege. Programs cannot call it like an ordinary function; they must cross a hardware-enforced boundary using a <strong>system call</strong>. This page explains how that crossing works, the three ways the CPU enters the kernel, how kernels are structured, and what happens when the machine boots. It finishes with the classic interview trace: "what happens when you type <code>ls</code> and press Enter?"</p>
+<p>&gt; Assembly and traces on this page are illustrative.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers privilege levels, the system call path, interrupts versus traps versus exceptions, monolithic, micro- and hybrid kernels, loadable modules, the boot sequence, and an end-to-end trace. Device interrupts in detail are on <a href="#files-io">Files and I/O</a>.</p>
+<h2>The Bank Counter Analogy</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Bank</th>
+<th>Computer</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Customers in the public hall</td><td>User-mode programs</td></tr>
+<tr><td>The vault behind the counter</td><td>Kernel memory and hardware</td></tr>
+<tr><td>Filling in a form and handing it through the window</td><td>A <strong>system call</strong></td></tr>
+<tr><td>The teller checks the form before acting</td><td>The kernel validates arguments</td></tr>
+<tr><td>The fire alarm interrupts everyone</td><td>A hardware <strong>interrupt</strong></td></tr>
+<tr><td>A customer faints: staff must respond</td><td>An <strong>exception</strong> (fault)</td></tr>
+</tbody>
+</table></div>
+<h2>Privilege Levels</h2>
+<pre class="mermaid">flowchart TB
+    subgraph Arm["Arm A-profile exception levels"]
+        EL0["EL0: applications"]
+        EL1["EL1: OS kernel"]
+        EL2["EL2: hypervisor"]
+        EL3["EL3: secure monitor / firmware"]
+    end
+    subgraph X86["x86 protection rings"]
+        R3["Ring 3: applications"]
+        R0["Ring 0: kernel"]
+    end
+</pre>
+<p>User code that tries a privileged instruction (change the page table base, disable interrupts) causes an exception, and the kernel usually kills the program.</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Protection_ring" target="_blank" rel="noopener">Wikipedia: Protection ring</a></p>
+<h2>The System Call Path</h2>
+<pre><code class="language-c">// illustrative: what a program writes
+write(1, "hi\n", 3);
+</code></pre>
+<pre class="mermaid">sequenceDiagram
+    participant A as Application (user mode)
+    participant L as libc wrapper
+    participant C as CPU
+    participant K as Kernel (kernel mode)
+    A-&gt;&gt;L: write(1, "hi\n", 3)
+    L-&gt;&gt;L: put syscall number and arguments in registers
+    L-&gt;&gt;C: SVC #0 (Arm) / syscall (x86-64)
+    C-&gt;&gt;K: switch to kernel mode, jump to the fixed entry point
+    K-&gt;&gt;K: save user registers, look up syscall table[number]
+    K-&gt;&gt;K: sys_write: check fd, copy data from user memory safely
+    K--&gt;&gt;C: put return value in a register
+    C--&gt;&gt;L: return to user mode (ERET / sysret)
+    L--&gt;&gt;A: return 3 (or -1 and set errno)
+</pre>
+<pre><code class="language-text">// illustrative Arm64 Linux: write(1, msg, 3)
+mov  x0, #1          // fd
+adr  x1, msg         // buffer
+mov  x2, #3          // count
+mov  x8, #64         // syscall number for write on arm64 Linux
+svc  #0              // trap into the kernel
+</code></pre>
+<p>Key points:</p>
+<ul>
+<li>Entry is only through a fixed, kernel-chosen address; programs can't jump into arbitrary kernel code.</li>
+<li>The kernel must <strong>never trust user pointers</strong>; it checks them and copies with special routines (<code>copy_from_user</code>).</li>
+<li>A system call costs far more than a function call (mode switch, register saving, cache and TLB effects), so programs batch work (buffered I/O in <code>stdio</code>).</li>
+</ul>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Category</th>
+<th>Examples</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Process control</td><td><code>fork</code>, <code>execve</code>, <code>exit</code>, <code>wait4</code>, <code>kill</code></td></tr>
+<tr><td>Files</td><td><code>open</code>, <code>read</code>, <code>write</code>, <code>close</code>, <code>lseek</code>, <code>stat</code></td></tr>
+<tr><td>Memory</td><td><code>mmap</code>, <code>munmap</code>, <code>brk</code></td></tr>
+<tr><td>Communication</td><td><code>pipe</code>, <code>socket</code>, <code>send</code>, <code>recv</code></td></tr>
+<tr><td>Information</td><td><code>getpid</code>, <code>clock_gettime</code></td></tr>
+</tbody>
+</table></div>
+<p>Some calls such as <code>clock_gettime</code> are often served in user mode through the <strong>vDSO</strong>, a small kernel-provided library, without a real mode switch.</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/System_call" target="_blank" rel="noopener">Wikipedia: System call</a></p>
+<h2>Three Ways into the Kernel</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Caused by</th>
+<th>Synchronous?</th>
+<th>Examples</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><strong>Interrupt</strong></td><td>A device or timer, outside the program</td><td>No: can arrive at any time</td><td>Timer tick, disk done, network packet</td></tr>
+<tr><td><strong>Trap</strong> (software interrupt)</td><td>The program on purpose</td><td>Yes</td><td>System call (<code>SVC</code>, <code>syscall</code>), breakpoint</td></tr>
+<tr><td><strong>Exception / fault</strong></td><td>The program by accident</td><td>Yes</td><td>Page fault, divide by zero, illegal instruction</td></tr>
+</tbody>
+</table></div>
+<pre class="mermaid">flowchart TD
+    U["User code running"] --&gt; I["Interrupt&lt;br/&gt;(device, timer)"]
+    U --&gt; T["Trap&lt;br/&gt;(system call)"]
+    U --&gt; F["Fault&lt;br/&gt;(page fault, bad instruction)"]
+    I --&gt; V["Exception vector table&lt;br/&gt;in the kernel"]
+    T --&gt; V
+    F --&gt; V
+    V --&gt; H["Handler runs in kernel mode"]
+    H --&gt; R{"Outcome"}
+    R --&gt; RE["Return to the same program"]
+    R --&gt; SW["Schedule another thread"]
+    R --&gt; KI["Kill the program (SIGSEGV, SIGILL)"]
+</pre>
+<p>The <strong>timer interrupt</strong> is what makes preemptive scheduling possible (<a href="#scheduling">CPU Scheduling</a>).</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Interrupt" target="_blank" rel="noopener">Wikipedia: Interrupt</a></p>
+<h2>Kernel Designs</h2>
+<pre class="mermaid">flowchart TB
+    subgraph Mono["Monolithic kernel"]
+        direction TB
+        MU["Apps"] --&gt; MK["Kernel: scheduler, memory, file systems,&lt;br/&gt;drivers, network stack — all in kernel mode"]
+    end
+    subgraph Micro["Microkernel"]
+        direction TB
+        UU["Apps"] --&gt; SV["User-mode servers:&lt;br/&gt;file system, drivers, network"]
+        SV --&gt;|"IPC messages"| UK["Small kernel: scheduling,&lt;br/&gt;address spaces, IPC"]
+        UU --&gt;|"IPC"| UK
+    end
+</pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>Monolithic</th>
+<th>Microkernel</th>
+<th>Hybrid</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>In kernel mode</td><td>Everything</td><td>Only the minimum</td><td>Most services, some in user space</td></tr>
+<tr><td>Speed</td><td>Fast: direct function calls</td><td>Slower: IPC for every service</td><td>In between</td></tr>
+<tr><td>A driver crash</td><td>Can crash the whole system</td><td>Restart the server; system survives</td><td>Depends</td></tr>
+<tr><td>Examples</td><td>Linux, traditional Unix</td><td>seL4, QNX, MINIX 3</td><td>Windows NT, macOS XNU</td></tr>
+</tbody>
+</table></div>
+<p>Linux is monolithic but <strong>modular</strong>: drivers can be loaded and unloaded at run time as <strong>loadable kernel modules</strong> (<code>insmod</code>, <code>modprobe</code>), still running in kernel mode.</p>
+<p class="sources"><strong>Sources:</strong> <a href="https://en.wikipedia.org/wiki/Monolithic_kernel" target="_blank" rel="noopener">Wikipedia: Monolithic kernel</a>, <a href="https://en.wikipedia.org/wiki/Microkernel" target="_blank" rel="noopener">Wikipedia: Microkernel</a></p>
+<h2>Booting</h2>
+<pre class="mermaid">flowchart LR
+    P["Power on"] --&gt; R["Boot ROM / firmware&lt;br/&gt;(UEFI or BIOS; on Arm, trusted firmware)"]
+    R --&gt; B["Bootloader&lt;br/&gt;(GRUB, U-Boot)"]
+    B --&gt; K["Kernel: set up memory, MMU,&lt;br/&gt;interrupts, drivers"]
+    K --&gt; M["Mount root file system"]
+    M --&gt; I["Start init (PID 1)&lt;br/&gt;(systemd)"]
+    I --&gt; S["Services, login, shell"]
+</pre>
+<h2>End-to-End Trace: Typing <code>ls</code> in a Shell</h2>
+<p>A favourite interview question. A good answer touches most of this wiki:</p>
+<pre class="mermaid">sequenceDiagram
+    participant KB as Keyboard
+    participant K as Kernel
+    participant SH as Shell
+    participant LS as ls process
+    KB-&gt;&gt;K: key interrupts; driver buffers characters
+    K-&gt;&gt;SH: Enter pressed: shell's blocked read() returns "ls\n"
+    SH-&gt;&gt;SH: parse command, search PATH for /bin/ls
+    SH-&gt;&gt;K: fork()
+    K--&gt;&gt;LS: child created (copy-on-write pages)
+    LS-&gt;&gt;K: execve("/bin/ls")
+    K-&gt;&gt;K: load ELF: map code, set up stack, dynamic linker loads libc
+    LS-&gt;&gt;K: openat("."), getdents64(): read directory entries
+    K-&gt;&gt;K: file system reads inodes/blocks (page cache or disk, DMA, interrupt)
+    LS-&gt;&gt;K: write(1, names): terminal driver displays them
+    LS-&gt;&gt;K: exit(0)
+    K-&gt;&gt;SH: SIGCHLD; shell's waitpid() returns
+    SH-&gt;&gt;K: write prompt, read() again (blocks)
+</pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Concept</th>
+<th>Page</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Keyboard interrupt, driver buffer</td><td>Interrupts</td><td><a href="#files-io">Files and I/O</a></td></tr>
+<tr><td>Shell blocked in <code>read</code> wakes up</td><td>Process states</td><td><a href="#processes">Processes</a></td></tr>
+<tr><td><code>fork</code> + <code>execve</code> + <code>waitpid</code></td><td>Process creation</td><td><a href="#processes">Processes</a></td></tr>
+<tr><td>Child gets the CPU</td><td>Scheduling</td><td><a href="#scheduling">CPU Scheduling</a></td></tr>
+<tr><td>Pages loaded lazily; COW after fork</td><td>Virtual memory</td><td><a href="#virtual-memory">Virtual Memory</a></td></tr>
+<tr><td>Directory read through inodes</td><td>File systems</td><td><a href="#files-io">Files and I/O</a></td></tr>
+<tr><td>Every request to the kernel</td><td>System calls</td><td>this page</td></tr>
+</tbody>
+</table></div>
+<h2>Common Traps</h2>
+<ul>
+<li>A system call is not a normal function call; it changes privilege level.</li>
+<li>Interrupts are asynchronous; traps and faults are caused by the current instruction.</li>
+<li>"Monolithic" does not mean "not modular"; Linux has loadable modules.</li>
+<li>The kernel is not a process that runs alongside others; it runs in the context of whichever thread trapped into it (plus its own kernel threads).</li>
+</ul>
+<h2>Interview Questions</h2>
+<ol>
+<li><strong>What happens during a system call?</strong> The library puts the call number and arguments in registers and executes a trap instruction; the CPU switches to kernel mode at a fixed entry point; the kernel saves state, dispatches through the syscall table, validates arguments, does the work, and returns to user mode with a result.</li>
+<li><strong>Interrupt vs trap vs exception?</strong> Interrupt: asynchronous, from hardware. Trap: deliberate, from an instruction (syscall). Exception/fault: accidental, from an instruction (page fault, divide by zero).</li>
+<li><strong>Monolithic vs microkernel?</strong> Monolithic runs all services in kernel mode (fast, less isolated); a microkernel keeps only the essentials in the kernel and runs services in user space (more robust, more IPC overhead).</li>
+<li><strong>Why can't user programs just disable interrupts?</strong> It is a privileged instruction; allowing it would let one program take over the CPU.</li>
+<li><strong>What is a kernel module?</strong> Code (often a driver) loaded into a running kernel, running in kernel mode.</li>
+<li><strong>What happens when you type <code>ls</code> and press Enter?</strong> See the trace above: interrupt, read returns, fork, exec, file system reads, writes to the terminal, exit, wait.</li>
+</ol>
+<h2>Key Points</h2>
+<ul>
+<li>Hardware enforces user and kernel modes; programs cross into the kernel only via system calls, interrupts and exceptions.</li>
+<li>System calls go through a fixed entry point and a dispatch table, with careful checking of user arguments.</li>
+<li>Kernels are monolithic, micro or hybrid; Linux is monolithic with loadable modules.</li>
+</ul><nav class="pager" aria-label="Page navigation"><a class="prev" href="#files-io"><span>Previous</span><b>9 Files, Storage and I/O</b></a><a class="next" href="#interview-qa"><span>Next</span><b>11 Interview Q&amp;A and Glossary</b></a></nav></section>
+<section class="page" id="page-interview-qa" data-id="interview-qa" data-num="11" hidden><h1>Interview Q&amp;A and Glossary</h1>
+<details class="relsrc"><summary>Relevant source files</summary><p>The following references were used as context for generating this wiki page:</p><ul><li><a href="https://en.wikipedia.org/wiki/Operating_system" target="_blank" rel="noopener">Wikipedia: Operating system</a></li><li>Book: Silberschatz, Galvin and Gagne, <em>Operating System Concepts</em></li><li>Book: Arpaci-Dusseau and Arpaci-Dusseau, <em>Operating Systems: Three Easy Pieces</em> (free online)</li></ul></details>
+<p>This page is for revision just before an interview. It puts the whole wiki on one diagram, lists the most common questions with short model answers grouped by topic, gives a checklist of the worked problems to practise, and ends with a glossary.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers a one-picture summary, a quick-fire question bank, the "X vs Y" comparisons interviewers like, a problem-practice checklist and the glossary. It introduces no new ideas; each answer links to the page that explains it.</p>
+<h2>The Whole Wiki in One Picture</h2>
+<pre class="mermaid">flowchart TD
+    OS["Operating system"] --&gt; CPU["Sharing the CPU"]
+    OS --&gt; MEM["Sharing memory"]
+    OS --&gt; IO["Storage and devices"]
+    OS --&gt; PROT["Protection"]
+
+    CPU --&gt; PR["Processes: PCB, states, fork/exec"]
+    CPU --&gt; TH["Threads: shared memory, own stack"]
+    CPU --&gt; SC["Scheduling: FCFS, SJF, SRTF, RR, MLFQ"]
+    TH --&gt; SY["Synchronization: mutex, semaphore, condvar"]
+    SY --&gt; DL["Deadlock: 4 conditions, banker's"]
+
+    MEM --&gt; PG["Paging, page tables, TLB"]
+    PG --&gt; VM["Virtual memory: faults, FIFO/LRU/OPT,&lt;br/&gt;thrashing, copy-on-write"]
+
+    IO --&gt; FS["File systems: inodes, links, journaling"]
+    IO --&gt; DS["Disk scheduling, interrupts, DMA"]
+
+    PROT --&gt; KM["User/kernel mode, system calls"]
+    KM --&gt; KD["Monolithic vs microkernel"]
+</pre>
+<h2>Quick-Fire Questions</h2>
+<h3>Processes and Threads</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Short answer</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Process vs program?</td><td>A program is code in a file; a process is it running, with memory, registers and resources (<a href="#processes">Processes</a>)</td></tr>
+<tr><td>Process vs thread?</td><td>Processes have separate address spaces; threads in a process share one, each with its own stack and registers (<a href="#threads">Threads</a>)</td></tr>
+<tr><td>What is a PCB?</td><td>The kernel's record of a process: PID, state, registers, PC, memory info, open files</td></tr>
+<tr><td>What does <code>fork</code> return?</td><td>0 in the child, the child's PID in the parent, −1 on error</td></tr>
+<tr><td><code>fork()</code> called 3 times in a row: how many processes?</td><td>8 (7 new)</td></tr>
+<tr><td><code>exec</code> vs <code>fork</code>?</td><td><code>fork</code> makes a copy; <code>exec</code> replaces the program in the current process (same PID)</td></tr>
+<tr><td>Zombie vs orphan?</td><td>Zombie: finished, not yet reaped. Orphan: parent died, adopted by init</td></tr>
+<tr><td>What is a context switch and why is it costly?</td><td>Saving one thread's state and loading another's; pure overhead plus cold caches and TLB</td></tr>
+<tr><td>Fastest IPC?</td><td>Shared memory (but needs synchronization)</td></tr>
+</tbody>
+</table></div>
+<h3>Scheduling</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Short answer</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Turnaround, waiting, response?</td><td>Completion − arrival; turnaround − burst; first run − arrival (<a href="#scheduling">CPU Scheduling</a>)</td></tr>
+<tr><td>Which minimises average waiting time?</td><td>SJF (non-preemptive) / SRTF (preemptive), if bursts are known</td></tr>
+<tr><td>Convoy effect?</td><td>Short jobs stuck behind a long one in FCFS</td></tr>
+<tr><td>Starvation fix?</td><td>Aging</td></tr>
+<tr><td>RR quantum too big / too small?</td><td>Becomes FCFS / too many context switches</td></tr>
+<tr><td>How does MLFQ work?</td><td>Several priority queues; jobs that use a full quantum are demoted; periodic boost</td></tr>
+</tbody>
+</table></div>
+<h3>Synchronization and Deadlock</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Short answer</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Race condition?</td><td>Result depends on thread timing on shared data (<a href="#synchronization">Synchronization</a>)</td></tr>
+<tr><td>Critical section requirements?</td><td>Mutual exclusion, progress, bounded waiting</td></tr>
+<tr><td>Mutex vs semaphore?</td><td>Mutex: owned lock for exclusion. Semaphore: counter any thread can signal</td></tr>
+<tr><td>Spinlock vs mutex?</td><td>Spin for very short waits on multicore or where sleeping is impossible; otherwise sleep</td></tr>
+<tr><td>Why <code>while</code> around <code>cond_wait</code>?</td><td>Spurious wakeups and condition already consumed by another thread</td></tr>
+<tr><td>Four deadlock conditions?</td><td>Mutual exclusion, hold and wait, no preemption, circular wait (<a href="#deadlock">Deadlock</a>)</td></tr>
+<tr><td>Practical deadlock prevention?</td><td>Global lock ordering</td></tr>
+<tr><td>Safe vs unsafe state?</td><td>Safe: some order lets every process finish. Unsafe: deadlock possible (not certain)</td></tr>
+<tr><td>Priority inversion fix?</td><td>Priority inheritance</td></tr>
+</tbody>
+</table></div>
+<h3>Memory</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Short answer</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Internal vs external fragmentation?</td><td>Waste inside a block / waste between blocks (<a href="#memory">Memory Management</a>)</td></tr>
+<tr><td>Why paging?</td><td>No external fragmentation; any page in any frame</td></tr>
+<tr><td>Translate an address?</td><td>Split into page number and offset; frame from page table; frame × size + offset</td></tr>
+<tr><td>What is the TLB?</td><td>Cache of page-table translations</td></tr>
+<tr><td>TLB miss vs page fault?</td><td>Miss: walk the page table. Fault: page not present or access not allowed</td></tr>
+<tr><td>Page fault steps?</td><td>Trap, check address, get frame (evict if needed), read from disk, update table, restart (<a href="#virtual-memory">Virtual Memory</a>)</td></tr>
+<tr><td>FIFO vs LRU vs OPT?</td><td>Oldest loaded / least recently used / used furthest in future (best possible)</td></tr>
+<tr><td>Bélády's anomaly?</td><td>More frames, more faults; FIFO only</td></tr>
+<tr><td>Thrashing?</td><td>Working sets exceed RAM; constant paging</td></tr>
+<tr><td>Copy-on-write?</td><td>Share pages read-only after <code>fork</code>; copy on first write</td></tr>
+</tbody>
+</table></div>
+<h3>Files, I/O and Kernel</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Short answer</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>What is an inode?</td><td>File metadata and block pointers, no name (<a href="#files-io">Files and I/O</a>)</td></tr>
+<tr><td>Hard vs soft link?</td><td>Same inode / file holding a path</td></tr>
+<tr><td>Journaling?</td><td>Log changes and commit before applying, so crashes can be recovered</td></tr>
+<tr><td>Polling vs interrupts vs DMA?</td><td>CPU checks / device signals / device moves data itself</td></tr>
+<tr><td>SSTF vs SCAN?</td><td>Nearest first (may starve) / elevator sweep (no starvation)</td></tr>
+<tr><td>System call path?</td><td>Trap instruction, kernel entry, dispatch table, checks, return (<a href="#kernel">Kernel and System Calls</a>)</td></tr>
+<tr><td>Interrupt vs trap vs fault?</td><td>Asynchronous hardware / deliberate instruction / accidental instruction</td></tr>
+<tr><td>Monolithic vs microkernel?</td><td>All services in kernel (fast) / minimal kernel, services in user space (robust)</td></tr>
+</tbody>
+</table></div>
+<h2>Comparisons to Know Cold</h2>
+<pre class="mermaid">flowchart LR
+    A["Process"] &lt;--&gt;|"isolation vs sharing"| B["Thread"]
+    C["Mutex"] &lt;--&gt;|"ownership vs counting"| D["Semaphore"]
+    E["Paging"] &lt;--&gt;|"fixed vs variable size"| F["Segmentation"]
+    G["Hard link"] &lt;--&gt;|"inode vs path"| H["Soft link"]
+    I["Monolithic"] &lt;--&gt;|"speed vs isolation"| J["Microkernel"]
+    K["Preemptive"] &lt;--&gt;|"can interrupt vs cannot"| L["Non-preemptive"]
+</pre>
+<p>Answer every "X vs Y" with three things: <strong>what each is</strong>, <strong>the key difference</strong>, and <strong>when you would choose each</strong>.</p>
+<h2>Problem-Practice Checklist</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Worked example</th>
+<th>Check yourself</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Scheduling Gantt chart and averages</td><td><a href="#scheduling">CPU Scheduling</a></td><td>FCFS 8.75, SJF 7.75, SRTF 6.50, RR(q=4) 11.75 average waiting</td></tr>
+<tr><td>Count <code>fork</code> processes</td><td><a href="#processes">Processes</a></td><td>3 forks → 8 processes</td></tr>
+<tr><td>Producer-consumer with semaphores</td><td><a href="#synchronization">Synchronization</a></td><td><code>empty</code> = N, <code>full</code> = 0, <code>mutex</code> = 1; counting semaphore before mutex</td></tr>
+<tr><td>Banker's safety check</td><td><a href="#deadlock">Deadlock</a></td><td>Safe sequence P1, P3, P4, P0, P2</td></tr>
+<tr><td>Address translation</td><td><a href="#memory">Memory Management</a></td><td>0x3A7F with page 3 → frame 7 gives 0x7A7F</td></tr>
+<tr><td>TLB effective access time</td><td><a href="#memory">Memory Management</a></td><td>90% hit, 100 ns memory: 110 ns</td></tr>
+<tr><td>Page faults FIFO / LRU / OPT</td><td><a href="#virtual-memory">Virtual Memory</a></td><td>12-ref string, 3 frames: 10 / 9 / 7</td></tr>
+<tr><td>Bélády's anomaly</td><td><a href="#virtual-memory">Virtual Memory</a></td><td>FIFO: 9 faults with 3 frames, 10 with 4</td></tr>
+<tr><td>Disk scheduling totals</td><td><a href="#files-io">Files and I/O</a></td><td>Head 53: FCFS 640, SSTF 236, LOOK 208</td></tr>
+<tr><td>"What happens when you run <code>ls</code>?"</td><td><a href="#kernel">Kernel and System Calls</a></td><td>Interrupt → read → fork → exec → syscalls → exit → wait</td></tr>
+</tbody>
+</table></div>
+<h2>How to Answer Well</h2>
+<pre class="mermaid">flowchart LR
+    Q["Question"] --&gt; D["Define the term&lt;br/&gt;in one sentence"]
+    D --&gt; W["Explain how it works&lt;br/&gt;(draw a diagram)"]
+    W --&gt; T["Give the trade-off&lt;br/&gt;or a trap"]
+    T --&gt; E["Give a real example&lt;br/&gt;(Linux, Arm, a bug)"]
+</pre>
+<ul>
+<li>Say your assumptions out loud (tie-breaking in scheduling, direction in disk scheduling, page-replacement tie rules).</li>
+<li>Draw: Gantt charts, state diagrams and frame tables make answers easy to follow and check.</li>
+<li>When writing synchronization code, explain <strong>why</strong> each lock or semaphore is there.</li>
+</ul>
+<h2>Glossary</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Term</th>
+<th>Meaning</th>
+<th>Page</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Aging</td><td>Raising a waiting process's priority over time to prevent starvation</td><td><a href="#scheduling">CPU Scheduling</a></td></tr>
+<tr><td>Banker's algorithm</td><td>Deadlock avoidance: grant a request only if a safe sequence remains</td><td><a href="#deadlock">Deadlock</a></td></tr>
+<tr><td>Bélády's anomaly</td><td>More frames causing more page faults (FIFO)</td><td><a href="#virtual-memory">Virtual Memory</a></td></tr>
+<tr><td>Burst time</td><td>CPU time a job needs before it blocks or ends</td><td><a href="#scheduling">CPU Scheduling</a></td></tr>
+<tr><td>Condition variable</td><td>Lets a thread sleep until signalled, used with a mutex</td><td><a href="#synchronization">Synchronization</a></td></tr>
+<tr><td>Context switch</td><td>Saving one thread's CPU state and restoring another's</td><td><a href="#processes">Processes</a></td></tr>
+<tr><td>Convoy effect</td><td>Short jobs delayed behind a long one in FCFS</td><td><a href="#scheduling">CPU Scheduling</a></td></tr>
+<tr><td>Copy-on-write</td><td>Share pages until written, then copy</td><td><a href="#virtual-memory">Virtual Memory</a></td></tr>
+<tr><td>Critical section</td><td>Code that accesses shared data</td><td><a href="#synchronization">Synchronization</a></td></tr>
+<tr><td>Deadlock</td><td>Threads waiting on each other forever</td><td><a href="#deadlock">Deadlock</a></td></tr>
+<tr><td>Demand paging</td><td>Loading pages only when first used</td><td><a href="#virtual-memory">Virtual Memory</a></td></tr>
+<tr><td>DMA</td><td>Device transfers data to memory without the CPU</td><td><a href="#files-io">Files and I/O</a></td></tr>
+<tr><td>File descriptor</td><td>Per-process integer handle for an open file</td><td><a href="#files-io">Files and I/O</a></td></tr>
+<tr><td>Fragmentation</td><td>Wasted memory: internal (inside blocks) or external (between)</td><td><a href="#memory">Memory Management</a></td></tr>
+<tr><td>Inode</td><td>File metadata and block locations, without the name</td><td><a href="#files-io">Files and I/O</a></td></tr>
+<tr><td>Interrupt</td><td>Asynchronous hardware signal to the CPU</td><td><a href="#kernel">Kernel and System Calls</a></td></tr>
+<tr><td>IPC</td><td>Inter-process communication: pipes, sockets, shared memory, signals</td><td><a href="#processes">Processes</a></td></tr>
+<tr><td>Journaling</td><td>Logging file-system changes before applying them</td><td><a href="#files-io">Files and I/O</a></td></tr>
+<tr><td>Kernel mode</td><td>Privileged CPU mode for the OS</td><td><a href="#overview">Overview</a></td></tr>
+<tr><td>Livelock</td><td>Threads active but making no progress</td><td><a href="#deadlock">Deadlock</a></td></tr>
+<tr><td>MLFQ</td><td>Multilevel feedback queue scheduler</td><td><a href="#scheduling">CPU Scheduling</a></td></tr>
+<tr><td>MMU</td><td>Hardware that translates virtual to physical addresses</td><td><a href="#memory">Memory Management</a></td></tr>
+<tr><td>Monitor</td><td>Data plus lock plus condition variables, one thread inside at a time</td><td><a href="#synchronization">Synchronization</a></td></tr>
+<tr><td>Mutex</td><td>Lock providing mutual exclusion, with an owner</td><td><a href="#synchronization">Synchronization</a></td></tr>
+<tr><td>Orphan</td><td>Process whose parent has exited</td><td><a href="#processes">Processes</a></td></tr>
+<tr><td>Page / frame</td><td>Fixed-size block of virtual / physical memory</td><td><a href="#memory">Memory Management</a></td></tr>
+<tr><td>Page fault</td><td>Trap when an accessed page is not present or not allowed</td><td><a href="#virtual-memory">Virtual Memory</a></td></tr>
+<tr><td>Page table</td><td>Map from page numbers to frame numbers</td><td><a href="#memory">Memory Management</a></td></tr>
+<tr><td>PCB</td><td>Process control block</td><td><a href="#processes">Processes</a></td></tr>
+<tr><td>Preemption</td><td>Taking the CPU from a running thread</td><td><a href="#scheduling">CPU Scheduling</a></td></tr>
+<tr><td>Priority inversion</td><td>High-priority task blocked by a low-priority lock holder</td><td><a href="#deadlock">Deadlock</a></td></tr>
+<tr><td>Race condition</td><td>Outcome depends on thread timing</td><td><a href="#synchronization">Synchronization</a></td></tr>
+<tr><td>Round Robin</td><td>Each ready process runs for one quantum in turn</td><td><a href="#scheduling">CPU Scheduling</a></td></tr>
+<tr><td>Safe state</td><td>Some ordering lets all processes finish</td><td><a href="#deadlock">Deadlock</a></td></tr>
+<tr><td>Semaphore</td><td>Counter with atomic wait and signal</td><td><a href="#synchronization">Synchronization</a></td></tr>
+<tr><td>Spinlock</td><td>Lock that busy-waits</td><td><a href="#synchronization">Synchronization</a></td></tr>
+<tr><td>Starvation</td><td>A process never gets a resource</td><td><a href="#deadlock">Deadlock</a></td></tr>
+<tr><td>System call</td><td>Controlled entry from a program into the kernel</td><td><a href="#kernel">Kernel and System Calls</a></td></tr>
+<tr><td>Thrashing</td><td>Constant paging; little useful work</td><td><a href="#virtual-memory">Virtual Memory</a></td></tr>
+<tr><td>Thread</td><td>Execution flow inside a process</td><td><a href="#threads">Threads</a></td></tr>
+<tr><td>TLB</td><td>Cache of address translations</td><td><a href="#memory">Memory Management</a></td></tr>
+<tr><td>Trap</td><td>Deliberate entry to the kernel by an instruction</td><td><a href="#kernel">Kernel and System Calls</a></td></tr>
+<tr><td>Turnaround time</td><td>Completion − arrival</td><td><a href="#scheduling">CPU Scheduling</a></td></tr>
+<tr><td>Virtual memory</td><td>Each process sees a private address space, possibly larger than RAM</td><td><a href="#virtual-memory">Virtual Memory</a></td></tr>
+<tr><td>Waiting time</td><td>Turnaround − burst</td><td><a href="#scheduling">CPU Scheduling</a></td></tr>
+<tr><td>Working set</td><td>Pages a process used recently</td><td><a href="#virtual-memory">Virtual Memory</a></td></tr>
+<tr><td>Zombie</td><td>Finished process not yet reaped by its parent</td><td><a href="#processes">Processes</a></td></tr>
+</tbody>
+</table></div>
+<h2>Further Reading</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Resource</th>
+<th>Good for</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>Arpaci-Dusseau, <em>Operating Systems: Three Easy Pieces</em> (free online)</td><td>Clear beginner explanations of virtualisation, concurrency, persistence</td></tr>
+<tr><td>Silberschatz, Galvin and Gagne, <em>Operating System Concepts</em></td><td>The standard textbook; most interview problems come from here</td></tr>
+<tr><td>The Wikipedia articles linked from each page</td><td>Quick refreshers</td></tr>
+<tr><td>The <a href="computer-architecture.html#overview">Computer Architecture wiki</a></td><td>The hardware underneath: caches, memory ordering, multicore</td></tr>
+</tbody>
+</table></div><nav class="pager" aria-label="Page navigation"><a class="prev" href="#kernel"><span>Previous</span><b>10 Kernel and System Calls</b></a></nav></section>
+    </main>
+    <aside class="toc" id="toc" aria-label="On this page"><h2>On this page</h2><ul id="toc-list"></ul></aside>
+  </div>
+</div>
+<div class="foot">
+  Pages cite llvm/llvm-project at commit <code>a2171756dd5d690faf30bafe63810d1dc6cdb342</code> (main). Line ranges link to that commit.
+  Written in the DeepWiki page format (numbered page tree, relevant source files, purpose and scope, diagrams, source citations); this site is not hosted by or affiliated with DeepWiki.
+  Output shown as MIR or assembly was produced by an LLVM 24.0.0git <code>llc</code> (release build) built from that commit; examples marked illustrative (the Toy target) are not tool output. Line numbers for AArch64ISelLowering.cpp come from the committed file, not the locally modified checkout.
+</div>
+
+<script>
+(function () {
+  var NAV = [{"id": "overview", "num": "1", "title": "Operating Systems Overview", "depth": 0}, {"id": "processes", "num": "2", "title": "Processes", "depth": 0}, {"id": "threads", "num": "3", "title": "Threads", "depth": 0}, {"id": "scheduling", "num": "4", "title": "CPU Scheduling", "depth": 0}, {"id": "synchronization", "num": "5", "title": "Synchronization", "depth": 0}, {"id": "deadlock", "num": "6", "title": "Deadlock", "depth": 0}, {"id": "memory", "num": "7", "title": "Memory Management", "depth": 0}, {"id": "virtual-memory", "num": "8", "title": "Virtual Memory", "depth": 0}, {"id": "files-io", "num": "9", "title": "Files, Storage and I/O", "depth": 0}, {"id": "kernel", "num": "10", "title": "Kernel and System Calls", "depth": 0}, {"id": "interview-qa", "num": "11", "title": "Interview Q&A and Glossary", "depth": 0}];
+  var tree = document.getElementById("tree");
+  var sections = Array.prototype.slice.call(document.querySelectorAll("section.page"));
+  var byId = {};
+  sections.forEach(function (s) { byId[s.dataset.id] = s; });
+
+  NAV.forEach(function (n) {
+    var li = document.createElement("li");
+    li.className = n.depth === 0 ? "top-lvl" : "d" + n.depth;
+    var a = document.createElement("a");
+    a.href = "#" + n.id;
+    a.dataset.id = n.id;
+    a.innerHTML = '<span class="n"></span><span class="t"></span>';
+    a.querySelector(".n").textContent = n.num;
+    a.querySelector(".t").textContent = n.title;
+    li.appendChild(a);
+    tree.appendChild(li);
+  });
+
+  var tocList = document.getElementById("toc-list");
+  var spyTargets = [];
+
+  function buildToc(sec) {
+    tocList.innerHTML = "";
+    spyTargets = [];
+    Array.prototype.forEach.call(sec.querySelectorAll("h2, h3"), function (h) {
+      var li = document.createElement("li");
+      li.className = h.tagName === "H3" ? "l3" : "l2";
+      var a = document.createElement("a");
+      a.href = "#" + sec.dataset.id;
+      a.textContent = h.textContent;
+      a.addEventListener("click", function (e) {
+        e.preventDefault();
+        h.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+      });
+      li.appendChild(a);
+      tocList.appendChild(li);
+      spyTargets.push({ el: h, a: a });
+    });
+  }
+
+  function spy() {
+    var cur = null;
+    var edge = 90;
+    spyTargets.forEach(function (t) { if (t.el.getBoundingClientRect().top <= edge) cur = t; });
+    spyTargets.forEach(function (t) { t.a.classList.toggle("on", t === cur); });
+  }
+
+  function show(id) {
+    if (!byId[id]) id = "overview";
+    sections.forEach(function (s) { s.hidden = s.dataset.id !== id; });
+    Array.prototype.forEach.call(tree.querySelectorAll("a"), function (a) {
+      if (a.dataset.id === id) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+    });
+    buildToc(byId[id]);
+    document.body.classList.remove("nav-open");
+    document.getElementById("menu-btn").setAttribute("aria-expanded", "false");
+    window.scrollTo(0, 0);
+    spy();
+  }
+
+  window.addEventListener("hashchange", function () { show(location.hash.slice(1)); });
+  window.addEventListener("scroll", spy, { passive: true });
+  document.getElementById("menu-btn").addEventListener("click", function () {
+    var open = document.body.classList.toggle("nav-open");
+    this.setAttribute("aria-expanded", open ? "true" : "false");
+  });
+  document.addEventListener("click", function (e) {
+    if (document.body.classList.contains("nav-open") && !e.target.closest("#side") && !e.target.closest("#menu-btn")) {
+      document.body.classList.remove("nav-open");
+    }
+  });
+  document.getElementById("filter").addEventListener("input", function () {
+    var q = this.value.trim().toLowerCase();
+    Array.prototype.forEach.call(tree.children, function (li) {
+      li.hidden = q && li.textContent.toLowerCase().indexOf(q) === -1;
+    });
+  });
+
+  /* If the viewer's built-in renderer has not turned a diagram into an SVG after a while, show its source instead of a blank box. */
+  function checkDiagrams() {
+    var active = document.querySelector("section.page:not([hidden])");
+    if (!active) return;
+    Array.prototype.forEach.call(active.querySelectorAll("pre.mermaid"), function (p) {
+      if (p.querySelector("svg")) p.classList.remove("mermaid-raw");
+      else p.classList.add("mermaid-raw");
+    });
+  }
+  var lastShown = null;
+  var showOrig = show;
+  show = function (id) {
+    showOrig(id);
+    clearTimeout(lastShown);
+    lastShown = setTimeout(checkDiagrams, 2500);
+  };
+
+  show(location.hash.slice(1));
+})();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js"></script>
+<script>
+(function () {
+  if (!window.mermaid) return;
+  var dark = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches;
+  mermaid.initialize({ startOnLoad: false, theme: dark ? "dark" : "neutral", securityLevel: "loose" });
+  function run() {
+    var a = document.querySelector("section.page:not([hidden])");
+    if (!a) return;
+    var n = Array.prototype.filter.call(a.querySelectorAll("pre.mermaid"), function (p) { return !p.querySelector("svg") && !p.getAttribute("data-processed"); });
+    if (n.length) mermaid.run({ nodes: n }).catch(function () {});
+  }
+  window.addEventListener("hashchange", function () { setTimeout(run, 50); });
+  setTimeout(run, 50);
+})();
+</script>
+</body>
+</html>
