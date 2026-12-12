@@ -179,7 +179,7 @@ details.relsrc li { margin: 2px 0; }
   <div class="main">
     <main class="doc" id="doc">
 <section class="page" id="page-overview" data-id="overview" data-num="1" hidden><h1>MLIR Overview: What It Is and Why It Exists</h1>
-<details class="relsrc"><summary>Relevant source files</summary><p></p><ul><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/mlir/include/mlir/IR/Operation.h#L83-L86" target="_blank" rel="noopener">mlir/include/mlir/IR/Operation.h</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/mlir/include/mlir/IR/Dialect.h#L38-L40" target="_blank" rel="noopener">mlir/include/mlir/IR/Dialect.h</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/mlir/include/mlir/IR/MLIRContext.h#L63-L65" target="_blank" rel="noopener">mlir/include/mlir/IR/MLIRContext.h</a></li><li>Related wikis: <a href="llvm-ir.html#overview">LLVM IR: Overview</a>, >AMD interview prep: Frameworks and compilers</a></li></ul></details>
+<details class="relsrc"><summary>Relevant source files</summary><p></p><ul><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/mlir/include/mlir/IR/Operation.h#L83-L86" target="_blank" rel="noopener">mlir/include/mlir/IR/Operation.h</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/mlir/include/mlir/IR/Dialect.h#L38-L40" target="_blank" rel="noopener">mlir/include/mlir/IR/Dialect.h</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/mlir/include/mlir/IR/MLIRContext.h#L63-L65" target="_blank" rel="noopener">mlir/include/mlir/IR/MLIRContext.h</a></li><li>Related wikis: <a href="llvm-ir.html#overview">LLVM IR: Overview</a>, <a >AMD interview prep: Frameworks and compilers</a></li></ul></details>
 <p>MLIR ("Multi-Level Intermediate Representation") is a framework inside the LLVM project for <em>building</em> compilers. It is not one IR. It supplies the common pieces every compiler needs: SSA values, operations, regions, a pass manager, pattern rewriting, a parser and printer, and verification. Each project then defines its own <strong>dialects</strong>, which are sets of operations and types at the level of abstraction it needs. A program is lowered step by step from high-level dialects (a tensor graph) to low-level ones (loops, vectors, LLVM IR). If you understand that one sentence, <em>progressive lowering through dialects</em>, you can answer most "what is MLIR" interview questions.</p>
 <h2>Purpose and Scope</h2>
 <p>This page explains the problem MLIR solves, the core vocabulary, and how this wiki is organised. Later pages cover the IR structure, the standard dialects, ODS, passes and patterns, dialect conversion, a full lowering pipeline, bufferization, codegen transforms, the ML compilers built on MLIR, tooling, and interview questions.</p>
@@ -209,7 +209,7 @@ details.relsrc li { margin: 2px 0; }
   C --&gt;|"one-shot-bufferize"| D["linalg / memref&lt;br/&gt;(buffers, side effects)"]
   D --&gt;|"vectorize / convert-linalg-to-loops"| E["scf / affine loops + vector ops"]
   E --&gt;|"convert-scf-to-cf, convert-*-to-llvm"| F["llvm dialect"]
-  F --&gt;|"mlir-translate --mlir-to-llvmir"| G["LLVM IR Ã¢â€ â€™ llc Ã¢â€ â€™ machine code"]
+  F --&gt;|"mlir-translate --mlir-to-llvmir"| G["LLVM IR → llc → machine code"]
 </pre>
 <p>Each step removes one kind of abstraction and keeps the rest. Each level is the right place for some optimisations:</p>
 <ul>
@@ -231,7 +231,7 @@ details.relsrc li { margin: 2px 0; }
 <tbody>
 <tr><td>What it is</td><td>One fixed IR, with a fixed instruction set</td><td>A framework for defining many IRs</td></tr>
 <tr><td>Extensibility</td><td>Intrinsics and metadata</td><td>New ops, types and attributes per dialect</td></tr>
-<tr><td>Structure</td><td>Function Ã¢â€ â€™ basic blocks Ã¢â€ â€™ instructions</td><td>Operation Ã¢â€ â€™ regions Ã¢â€ â€™ blocks Ã¢â€ â€™ operations (nested, recursive)</td></tr>
+<tr><td>Structure</td><td>Function → basic blocks → instructions</td><td>Operation → regions → blocks → operations (nested, recursive)</td></tr>
 <tr><td>Control flow</td><td>CFG only (<code>br</code>, <code>phi</code>)</td><td>CFG <em>and</em> structured ops (<code>scf.for</code>, <code>affine.for</code>)</td></tr>
 <tr><td>SSA merges</td><td><code>phi</code> nodes</td><td>Block arguments</td></tr>
 <tr><td>Types</td><td>Integers, floats, pointers, vectors, aggregates</td><td>Anything: <code>tensor&lt;4x?xf32&gt;</code>, <code>memref</code>, custom types</td></tr>
@@ -285,7 +285,7 @@ details.relsrc li { margin: 2px 0; }
 <h2>Key Points</h2>
 <ul>
 <li>MLIR is compiler <em>infrastructure</em>. Dialects are the IRs built on top of it.</li>
-<li>Programs are progressively lowered: graph Ã¢â€ â€™ <code>linalg</code> on tensors Ã¢â€ â€™ bufferized <code>memref</code> Ã¢â€ â€™ loops and vectors Ã¢â€ â€™ <code>llvm</code> Ã¢â€ â€™ LLVM IR.</li>
+<li>Programs are progressively lowered: graph → <code>linalg</code> on tensors → bufferized <code>memref</code> → loops and vectors → <code>llvm</code> → LLVM IR.</li>
 <li>Keep high-level structure as long as it helps optimisation. Lowering too early loses information.</li>
 <li>MLIR usually ends in LLVM IR and reuses the LLVM backend. It complements LLVM rather than replacing it.</li>
 </ul><nav class="pager" aria-label="Page navigation"><span></span><a class="next" href="#ir-structure"><span>Next</span><b>2 IR Structure: Operations, Values, Regions, Blocks</b></a></nav></section>
@@ -346,7 +346,7 @@ module {                                             // builtin.module: 1 region
   B0 --&gt; F["Operation: func.func @relu_sum"]
   F --&gt; R1["Region (body)"]
   R1 --&gt; B1["Block ^entry(%x)"]
-  B1 --&gt; O1["arith.constant Ãƒâ€”3, memref.dim"]
+  B1 --&gt; O1["arith.constant ×3, memref.dim"]
   B1 --&gt; L["Operation: scf.for"]
   B1 --&gt; RET["func.return (terminator)"]
   L --&gt; R2["Region"]
@@ -377,7 +377,7 @@ module {                                             // builtin.module: 1 region
 <tr><td>Interface</td><td>An abstract API that ops implement, so passes work across dialects</td><td><code>MemoryEffectOpInterface</code>, <code>LoopLikeOpInterface</code>, <code>CallOpInterface</code>, <code>TilingInterface</code>, <code>DestinationStyleOpInterface</code>, <code>BufferizableOpInterface</code></td></tr>
 </tbody>
 </table></div>
-<p>Interfaces are the reason generic passes work on dialects they have never heard of. For example, <code>loop-invariant-code-motion</code> hoists out of <em>any</em> op that implements <code>LoopLikeOpInterface</code>, using <code>MemoryEffectOpInterface</code> to decide what is safe to move. Interviewers like this point because it explains how MLIR avoids an NÃƒâ€”M explosion of passes and dialects.</p>
+<p>Interfaces are the reason generic passes work on dialects they have never heard of. For example, <code>loop-invariant-code-motion</code> hoists out of <em>any</em> op that implements <code>LoopLikeOpInterface</code>, using <code>MemoryEffectOpInterface</code> to decide what is safe to move. Interviewers like this point because it explains how MLIR avoids an N×M explosion of passes and dialects.</p>
 <h2>C++ classes behind the IR</h2>
 <div class="table-wrap"><table>
 <thead>
@@ -421,14 +421,14 @@ module {                                             // builtin.module: 1 region
 <p>Common attributes: <code>42 : i32</code>, <code>dense&lt;0.0&gt; : tensor&lt;4xf32&gt;</code> (constant tensors, including weights), <code>affine_map&lt;(d0, d1) -&gt; (d1, d0)&gt;</code>, arrays <code>[1, 2]</code>, dictionaries, and <code>#dialect.attr&lt;...&gt;</code> custom attributes.</p>
 <h2>Key Points</h2>
 <ul>
-<li>One recursive structure: operation Ã¢â€ â€™ regions Ã¢â€ â€™ blocks Ã¢â€ â€™ operations.</li>
+<li>One recursive structure: operation → regions → blocks → operations.</li>
 <li>Values are SSA. Block arguments replace phi nodes. Every block ends in a terminator.</li>
 <li><code>IsolatedFromAbove</code> ops (functions) form the unit of parallel compilation.</li>
 <li>Traits are static properties and interfaces are abstract APIs. Interfaces let generic passes work on any dialect.</li>
 <li><code>tensor</code> is a value with no address. <code>memref</code> is a buffer with a layout. Bufferization converts one to the other.</li>
 </ul><nav class="pager" aria-label="Page navigation"><a class="prev" href="#overview"><span>Previous</span><b>1 MLIR Overview: What It Is and Why It Exists</b></a><a class="next" href="#dialects"><span>Next</span><b>3 The Standard Dialects: Who Does What</b></a></nav></section>
 <section class="page" id="page-dialects" data-id="dialects" data-num="3" hidden><h1>The Standard Dialects: Who Does What</h1>
-<details class="relsrc"><summary>Relevant source files</summary><p></p><ul><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/mlir/include/mlir/IR/Dialect.h#L38-L40" target="_blank" rel="noopener">mlir/include/mlir/IR/Dialect.h</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/mlir/include/mlir/Dialect/Linalg/Passes.td#L117-L119" target="_blank" rel="noopener">mlir/include/mlir/Dialect/Linalg/Passes.td</a></li><li>Related: >AMD interview prep: Frameworks and compilers</a></li></ul></details>
+<details class="relsrc"><summary>Relevant source files</summary><p></p><ul><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/mlir/include/mlir/IR/Dialect.h#L38-L40" target="_blank" rel="noopener">mlir/include/mlir/IR/Dialect.h</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/mlir/include/mlir/Dialect/Linalg/Passes.td#L117-L119" target="_blank" rel="noopener">mlir/include/mlir/Dialect/Linalg/Passes.td</a></li><li>Related: <a >AMD interview prep: Frameworks and compilers</a></li></ul></details>
 <p>MLIR ships with dozens of "upstream" dialects. You do not need all of them. You need to know the dozen that appear in every ML compilation pipeline, what abstraction level each one sits at, and which dialect a given op lowers into. The single most useful thing to memorise is the <strong>ladder</strong> below.</p>
 <h2>Purpose and Scope</h2>
 <p>Covers the dialect ladder, a one-line role for each common dialect, <code>tensor</code> vs <code>memref</code>, <code>scf</code> vs <code>affine</code> vs <code>cf</code>, a close look at <code>linalg</code> (the heart of ML codegen), and the <code>vector</code> dialect. Entry dialects from frameworks (TOSA, StableHLO, torch) are introduced here and covered more in <a href="#ml-compilers">ML compilers</a>.</p>
@@ -482,7 +482,7 @@ module {                                             // builtin.module: 1 region
 <tr><td><code>bufferization</code></td><td>bridge</td><td>Glue between tensor and memref worlds</td><td><code>bufferization.to_tensor</code>, <code>bufferization.alloc_tensor</code>, <code>bufferization.materialize_in_destination</code></td></tr>
 <tr><td><code>memref</code></td><td>buffer</td><td>Buffers with layout and memory space</td><td><code>memref.alloc</code>, <code>memref.load</code>, <code>memref.store</code>, <code>memref.subview</code>, <code>memref.dealloc</code></td></tr>
 <tr><td><code>scf</code></td><td>loop</td><td>Structured control flow</td><td><code>scf.for</code>, <code>scf.forall</code>, <code>scf.while</code>, <code>scf.if</code>, <code>scf.yield</code></td></tr>
-<tr><td><code>affine</code></td><td>loop</td><td>Loops/accesses with affine bounds &amp; subscripts Ã¢â€ â€™ exact dependence analysis</td><td><code>affine.for</code>, <code>affine.load</code>, <code>affine.apply</code></td></tr>
+<tr><td><code>affine</code></td><td>loop</td><td>Loops/accesses with affine bounds &amp; subscripts → exact dependence analysis</td><td><code>affine.for</code>, <code>affine.load</code>, <code>affine.apply</code></td></tr>
 <tr><td><code>vector</code></td><td>loop/SIMD</td><td>Multi-dimensional SIMD values, target-independent</td><td><code>vector.transfer_read</code>, <code>vector.contract</code>, <code>vector.fma</code>, <code>vector.broadcast</code></td></tr>
 <tr><td><code>cf</code></td><td>low</td><td>Unstructured CFG branches</td><td><code>cf.br</code>, <code>cf.cond_br</code>, <code>cf.assert</code></td></tr>
 <tr><td><code>gpu</code></td><td>low</td><td>GPU kernels, launch, thread/block ids, barriers</td><td><code>gpu.launch</code>, <code>gpu.thread_id</code>, <code>gpu.barrier</code></td></tr>
@@ -551,11 +551,11 @@ module {                                             // builtin.module: 1 region
 </table></div>
 <p><strong>Destination-passing style (DPS)</strong>: ops take an "init"/<code>outs</code> tensor and return a tensor of the same type. <code>tensor.empty</code> creates a shape-only placeholder for <code>outs</code> when the initial value does not matter; <code>linalg.fill</code> creates a zeroed accumulator for reductions.</p>
 <h2><code>vector</code>: target-independent SIMD</h2>
-<p><code>vector</code> values are multi-dimensional (<code>vector&lt;8x16xf32&gt;</code>). Typical flow: <code>linalg</code> Ã¢â€ â€™ <strong>vectorization</strong> produces <code>vector.transfer_read</code> (read a tile from memory/tensor into a vector, with masking/padding), <code>vector.contract</code> (generalized matmul on vectors), <code>vector.transfer_write</code>. Then progressive <em>vector lowering</em> unrolls n-D vectors to 1-D ones the hardware has, maps <code>vector.contract</code> to <code>vector.fma</code>/outer products or to target intrinsics (<code>amx</code>, <code>arm_sme</code>, <code>nvvm.mma</code>), and finally <code>convert-vector-to-llvm</code> produces LLVM vector instructions.</p>
+<p><code>vector</code> values are multi-dimensional (<code>vector&lt;8x16xf32&gt;</code>). Typical flow: <code>linalg</code> → <strong>vectorization</strong> produces <code>vector.transfer_read</code> (read a tile from memory/tensor into a vector, with masking/padding), <code>vector.contract</code> (generalized matmul on vectors), <code>vector.transfer_write</code>. Then progressive <em>vector lowering</em> unrolls n-D vectors to 1-D ones the hardware has, maps <code>vector.contract</code> to <code>vector.fma</code>/outer products or to target intrinsics (<code>amx</code>, <code>arm_sme</code>, <code>nvvm.mma</code>), and finally <code>convert-vector-to-llvm</code> produces LLVM vector instructions.</p>
 <p class="sources"><strong>Sources:</strong> <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/mlir/include/mlir/Dialect/Linalg/Passes.td#L117-L119" target="_blank" rel="noopener">Linalg/Passes.td:117-119</a> (<code>convert-linalg-to-loops</code>), <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/mlir/include/mlir/Dialect/Linalg/Passes.td#L155-L157" target="_blank" rel="noopener">Linalg/Passes.td:155-157</a> (<code>linalg-fuse-elementwise-ops</code>), <a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/mlir/include/mlir/Conversion/Passes.td#L1655-L1657" target="_blank" rel="noopener">Conversion/Passes.td:1655-1657</a> (<code>convert-vector-to-llvm</code>)</p>
 <h2>Key Points</h2>
 <ul>
-<li>Memorise the ladder: graph dialects (tosa/stablehlo/torch) Ã¢â€ â€™ <code>linalg</code> + <code>tensor</code> Ã¢â€ â€™ <code>memref</code> + <code>scf</code>/<code>affine</code> + <code>vector</code> Ã¢â€ â€™ <code>cf</code> + <code>arith</code> Ã¢â€ â€™ <code>llvm</code>.</li>
+<li>Memorise the ladder: graph dialects (tosa/stablehlo/torch) → <code>linalg</code> + <code>tensor</code> → <code>memref</code> + <code>scf</code>/<code>affine</code> + <code>vector</code> → <code>cf</code> + <code>arith</code> → <code>llvm</code>.</li>
 <li><code>tensor</code> = immutable value, <code>memref</code> = buffer. Transform on tensors, then bufferize.</li>
 <li><code>linalg</code> = iteration space + indexing maps + body; parallel/reduction iterator types and DPS make tiling, fusion and bufferization mechanical.</li>
 <li><code>affine</code> trades generality for exact dependence analysis; <code>scf</code> is general; <code>cf</code> is a plain CFG.</li>
@@ -650,8 +650,8 @@ def ToyNPU_MatmulOp : ToyNPU_Op&lt;"matmul", [Pure]&gt; {
 </table></div>
 <h2>Fold vs canonicalize (common interview question)</h2>
 <ul>
-<li><strong><code>fold</code></strong> may only return an existing value or an attribute (constant), or update the op in place. It cannot create new ops. It is called by the canonicalizer, by <code>OpBuilder::createOrFold</code> and by the greedy driver. Example: <code>addi(x, 0) Ã¢â€ â€™ x</code>, or <code>addi(3, 4) Ã¢â€ â€™ 7</code>.</li>
-<li><strong>Canonicalization patterns</strong> are full <code>RewritePattern</code>s that may create and erase ops. Example: <code>addi(addi(x, c1), c2) Ã¢â€ â€™ addi(x, c1+c2)</code>.</li>
+<li><strong><code>fold</code></strong> may only return an existing value or an attribute (constant), or update the op in place. It cannot create new ops. It is called by the canonicalizer, by <code>OpBuilder::createOrFold</code> and by the greedy driver. Example: <code>addi(x, 0) → x</code>, or <code>addi(3, 4) → 7</code>.</li>
+<li><strong>Canonicalization patterns</strong> are full <code>RewritePattern</code>s that may create and erase ops. Example: <code>addi(addi(x, c1), c2) → addi(x, c1+c2)</code>.</li>
 <li>Both must move the IR toward one <em>canonical form</em>. They must not be target-specific or cost-model-driven, because the canonicalizer runs everywhere.</li>
 </ul>
 <h2>Generated files and build wiring</h2>
@@ -826,11 +826,11 @@ struct ToyNPUFuseReluPass : impl::ToyNPUFuseReluBase&lt;ToyNPUFuseReluPass&gt; {
 </ul><nav class="pager" aria-label="Page navigation"><a class="prev" href="#ods-tablegen"><span>Previous</span><b>4 ODS: Defining Dialects and Ops with TableGen</b></a><a class="next" href="#dialect-conversion"><span>Next</span><b>6 Dialect Conversion: Lowering Between Dialects</b></a></nav></section>
 <section class="page" id="page-dialect-conversion" data-id="dialect-conversion" data-num="6" hidden><h1>Dialect Conversion: Lowering Between Dialects</h1>
 <details class="relsrc"><summary>Relevant source files</summary><p></p><ul><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/mlir/include/mlir/Transforms/DialectConversion.h#L41-L43" target="_blank" rel="noopener">mlir/include/mlir/Transforms/DialectConversion.h</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/mlir/include/mlir/Conversion/Passes.td#L38-L40" target="_blank" rel="noopener">mlir/include/mlir/Conversion/Passes.td</a></li><li>Related: <a href="llvm-backend-guide.html#sdag-legalization">SelectionDAG: Legalization</a>, <a href="llvm-backend-guide.html#sdag-type-legalization">SelectionDAG: Type legalization</a></li></ul></details>
-<p>Lowering from one dialect to another (for example <code>arith</code> Ã¢â€ â€™ <code>llvm</code>) is done by the <strong>dialect conversion</strong> framework. You tell it three things:</p>
+<p>Lowering from one dialect to another (for example <code>arith</code> → <code>llvm</code>) is done by the <strong>dialect conversion</strong> framework. You tell it three things:</p>
 <ol>
 <li><strong>What is legal</strong> after the conversion: a <code>ConversionTarget</code>.</li>
 <li><strong>How to rewrite illegal ops</strong>: <code>ConversionPattern</code>s.</li>
-<li><strong>How to convert types</strong>: a <code>TypeConverter</code>, for example <code>index</code> Ã¢â€ â€™ <code>i64</code>, or <code>memref</code> Ã¢â€ â€™ an LLVM struct descriptor.</li>
+<li><strong>How to convert types</strong>: a <code>TypeConverter</code>, for example <code>index</code> → <code>i64</code>, or <code>memref</code> → an LLVM struct descriptor.</li>
 </ol>
 <p>The framework then finds a sequence of rewrites that leaves only legal ops. If you know LLVM's SelectionDAG legalizer, the analogy is close. <code>ConversionTarget</code> plays the role of <code>setOperationAction(Legal/Expand/Custom)</code>, and <code>TypeConverter</code> plays the role of type legalization.</p>
 <h2>Purpose and Scope</h2>
@@ -856,9 +856,9 @@ target.addDynamicallyLegalOp&lt;func::FuncOp&gt;([&amp;](func::FuncOp f) {
 <h3>TypeConverter</h3>
 <p>A <code>TypeConverter</code> maps each source type to zero, one or several target types:</p>
 <ul>
-<li><code>index</code> Ã¢â€ â€™ <code>i64</code></li>
-<li><code>memref&lt;?xf32&gt;</code> Ã¢â€ â€™ <code>!llvm.struct&lt;(ptr, ptr, i64, array&lt;1 x i64&gt;, array&lt;1 x i64&gt;)&gt;</code>, the memref descriptor</li>
-<li><code>tensor</code> Ã¢â€ â€™ <code>memref</code> (in bufferization-like conversions)</li>
+<li><code>index</code> → <code>i64</code></li>
+<li><code>memref&lt;?xf32&gt;</code> → <code>!llvm.struct&lt;(ptr, ptr, i64, array&lt;1 x i64&gt;, array&lt;1 x i64&gt;)&gt;</code>, the memref descriptor</li>
+<li><code>tensor</code> → <code>memref</code> (in bufferization-like conversions)</li>
 </ul>
 <p>It also provides <strong>materializations</strong>. When a converted value meets an unconverted user, the converter inserts cast ops to bridge the gap. In the middle of a pipeline these bridges are <code>builtin.unrealized_conversion_cast</code>. They must all be gone by the end, and the <code>reconcile-unrealized-casts</code> pass removes pairs that cancel out. <strong>If one remains, you are missing a conversion.</strong> This is a very common bug.</p>
 <h3>OpConversionPattern</h3>
@@ -888,7 +888,7 @@ struct ReluLowering : OpConversionPattern&lt;toy_npu::ReluOp&gt; {
 <tbody>
 <tr><td>Ops not mentioned in the target</td><td>Left alone</td><td>Must be legal, otherwise conversion fails</td></tr>
 <tr><td>Use</td><td>Lowering <em>one</em> dialect while others remain (most <code>convert-X-to-Y</code> passes)</td><td>Final lowerings where everything must reach the target, e.g. to <code>llvm</code></td></tr>
-<tr><td>On failure</td><td>Illegal ops remaining Ã¢â€ â€™ failure</td><td>Any non-legal op remaining Ã¢â€ â€™ failure</td></tr>
+<tr><td>On failure</td><td>Illegal ops remaining → failure</td><td>Any non-legal op remaining → failure</td></tr>
 </tbody>
 </table></div>
 <p>Both are transactional: pattern rewrites are recorded and <strong>rolled back</strong> if a pattern fails partway or no legalization is found. That is why conversion patterns must use the <code>ConversionPatternRewriter</code> and never mutate IR directly. (<code>applyAnalysisConversion</code> also exists; it only computes which ops <em>would</em> be legalized.)</p>
@@ -905,14 +905,14 @@ struct ReluLowering : OpConversionPattern&lt;toy_npu::ReluOp&gt; {
 </thead>
 <tbody>
 <tr><td><code>convert-to-llvm</code></td><td>38</td><td>Everything that implements <code>ConvertToLLVMPatternInterface</code>, in one pass (the modern, generic route)</td></tr>
-<tr><td><code>lower-affine</code></td><td>66</td><td><code>affine</code> Ã¢â€ â€™ <code>scf</code> + <code>arith</code></td></tr>
-<tr><td><code>convert-arith-to-llvm</code></td><td>178</td><td><code>arith</code> Ã¢â€ â€™ <code>llvm</code></td></tr>
-<tr><td><code>convert-cf-to-llvm</code></td><td>384</td><td><code>cf</code> Ã¢â€ â€™ <code>llvm</code> branches</td></tr>
-<tr><td><code>convert-func-to-llvm</code></td><td>483</td><td><code>func</code> Ã¢â€ â€™ <code>llvm.func</code>; applies the calling convention for memref arguments (descriptor expansion)</td></tr>
-<tr><td><code>finalize-memref-to-llvm</code></td><td>1000</td><td><code>memref</code> Ã¢â€ â€™ descriptor structs, <code>llvm.getelementptr</code>, <code>malloc</code>/<code>free</code> calls</td></tr>
+<tr><td><code>lower-affine</code></td><td>66</td><td><code>affine</code> → <code>scf</code> + <code>arith</code></td></tr>
+<tr><td><code>convert-arith-to-llvm</code></td><td>178</td><td><code>arith</code> → <code>llvm</code></td></tr>
+<tr><td><code>convert-cf-to-llvm</code></td><td>384</td><td><code>cf</code> → <code>llvm</code> branches</td></tr>
+<tr><td><code>convert-func-to-llvm</code></td><td>483</td><td><code>func</code> → <code>llvm.func</code>; applies the calling convention for memref arguments (descriptor expansion)</td></tr>
+<tr><td><code>finalize-memref-to-llvm</code></td><td>1000</td><td><code>memref</code> → descriptor structs, <code>llvm.getelementptr</code>, <code>malloc</code>/<code>free</code> calls</td></tr>
 <tr><td><code>reconcile-unrealized-casts</code></td><td>1156</td><td>Removes cancelling <code>unrealized_conversion_cast</code> pairs at the end</td></tr>
-<tr><td><code>convert-scf-to-cf</code></td><td>1218</td><td>Structured loops/ifs Ã¢â€ â€™ blocks and <code>cf.br</code>/<code>cf.cond_br</code></td></tr>
-<tr><td><code>convert-vector-to-llvm</code></td><td>1655</td><td><code>vector</code> Ã¢â€ â€™ LLVM vector types and intrinsics</td></tr>
+<tr><td><code>convert-scf-to-cf</code></td><td>1218</td><td>Structured loops/ifs → blocks and <code>cf.br</code>/<code>cf.cond_br</code></td></tr>
+<tr><td><code>convert-vector-to-llvm</code></td><td>1655</td><td><code>vector</code> → LLVM vector types and intrinsics</td></tr>
 </tbody>
 </table></div>
 <p>Each pass is a thin wrapper around a pattern population function (e.g. <code>populateArithToLLVMConversionPatterns</code>) plus an <code>LLVMTypeConverter</code>. Downstream compilers often skip the individual passes and call the populate functions together inside one conversion, which avoids many intermediate casts.</p>
@@ -926,7 +926,7 @@ struct ReluLowering : OpConversionPattern&lt;toy_npu::ReluOp&gt; {
 <li><strong>sizes</strong>: one <code>i64</code> per dimension</li>
 <li><strong>strides</strong>: one <code>i64</code> per dimension</li>
 </ol>
-<p>So <code>memref&lt;?x?xf32&gt;</code> Ã¢â€ â€™ <code>!llvm.struct&lt;(ptr, ptr, i64, array&lt;2 x i64&gt;, array&lt;2 x i64&gt;)&gt;</code>. An element address is <code>aligned + offset + ÃŽÂ£ index_i Ãƒâ€” stride_i</code>. Subviews and transposes only change offset, sizes and strides; they copy no data. Static shapes let the compiler fold these values into constants.</p>
+<p>So <code>memref&lt;?x?xf32&gt;</code> → <code>!llvm.struct&lt;(ptr, ptr, i64, array&lt;2 x i64&gt;, array&lt;2 x i64&gt;)&gt;</code>. An element address is <code>aligned + offset + Σ index_i × stride_i</code>. Subviews and transposes only change offset, sizes and strides; they copy no data. Static shapes let the compiler fold these values into constants.</p>
 <h2>Common conversion bugs</h2>
 <div class="table-wrap"><table>
 <thead>
@@ -969,7 +969,7 @@ struct ReluLowering : OpConversionPattern&lt;toy_npu::ReluOp&gt; {
 <p>(An older equivalent of <code>--convert-to-llvm</code> is the explicit list <code>--convert-arith-to-llvm --convert-cf-to-llvm --finalize-memref-to-llvm --convert-func-to-llvm</code>.)</p>
 <pre class="mermaid">flowchart TB
   S0["Stage 0: linalg.matmul on tensors"] --&gt;|"one-shot-bufferize"| S1["Stage 1: linalg.matmul on memrefs"]
-  S1 --&gt;|"convert-linalg-to-loops"| S2["Stage 2: scf.for Ãƒâ€”3 + memref.load/store + arith"]
+  S1 --&gt;|"convert-linalg-to-loops"| S2["Stage 2: scf.for ×3 + memref.load/store + arith"]
   S2 --&gt;|"convert-scf-to-cf"| S3["Stage 3: blocks + cf.br / cf.cond_br"]
   S3 --&gt;|"convert-to-llvm, reconcile-unrealized-casts"| S4["Stage 4: llvm dialect"]
   S4 --&gt;|"mlir-translate --mlir-to-llvmir"| S5["Stage 5: LLVM IR (.ll)"]
@@ -1018,9 +1018,9 @@ scf.for %i = %c0 to %c4 step %c1 {
 <p>Each <code>scf.for</code> becomes a header block with a block argument for the induction variable, an <code>arith.cmpi slt</code>, a <code>cf.cond_br</code> into the body, and a latch that increments and branches back, exactly the CFG shape you would see in LLVM IR. <strong>Lost:</strong> structured loops.</p>
 <h2>Stage 4: after <code>convert-to-llvm</code> + <code>reconcile-unrealized-casts</code></h2>
 <ul>
-<li><code>func.func</code> Ã¢â€ â€™ <code>llvm.func</code>; each memref argument expands into its descriptor fields (allocated ptr, aligned ptr, offset, sizes, strides).</li>
-<li><code>memref.alloc</code> Ã¢â€ â€™ <code>llvm.call @malloc</code> plus alignment arithmetic; <code>memref.load</code> Ã¢â€ â€™ <code>llvm.getelementptr</code> + <code>llvm.load</code>.</li>
-<li><code>arith.mulf</code> Ã¢â€ â€™ <code>llvm.fmul</code>, <code>index</code> Ã¢â€ â€™ <code>i64</code>, <code>cf.br</code> Ã¢â€ â€™ <code>llvm.br</code>.</li>
+<li><code>func.func</code> → <code>llvm.func</code>; each memref argument expands into its descriptor fields (allocated ptr, aligned ptr, offset, sizes, strides).</li>
+<li><code>memref.alloc</code> → <code>llvm.call @malloc</code> plus alignment arithmetic; <code>memref.load</code> → <code>llvm.getelementptr</code> + <code>llvm.load</code>.</li>
+<li><code>arith.mulf</code> → <code>llvm.fmul</code>, <code>index</code> → <code>i64</code>, <code>cf.br</code> → <code>llvm.br</code>.</li>
 <li>Any <code>unrealized_conversion_cast</code> left over means a conversion is missing.</li>
 </ul>
 <h2>Stage 5: LLVM IR and beyond</h2>
@@ -1036,18 +1036,18 @@ scf.for %i = %c0 to %c4 step %c1 {
 </tr>
 </thead>
 <tbody>
-<tr><td>Before Stage 0</td><td>Import (torch/tosa/stablehlo Ã¢â€ â€™ linalg), <code>canonicalize</code>, <code>linalg-fuse-elementwise-ops</code></td><td>Normalize the graph, fuse elementwise chains</td></tr>
+<tr><td>Before Stage 0</td><td>Import (torch/tosa/stablehlo → linalg), <code>canonicalize</code>, <code>linalg-fuse-elementwise-ops</code></td><td>Normalize the graph, fuse elementwise chains</td></tr>
 <tr><td>Stage 0</td><td>Tile (and tile-and-fuse) with <code>scf.forall</code>/<code>scf.for</code>; pad to tile multiples</td><td>Fit caches / on-chip memory, expose parallelism across cores</td></tr>
-<tr><td>Stage 0Ã¢â€ â€™1</td><td><code>eliminate-empty-tensors</code> before bufferization</td><td>Avoid extra allocations and copies</td></tr>
+<tr><td>Stage 0→1</td><td><code>eliminate-empty-tensors</code> before bufferization</td><td>Avoid extra allocations and copies</td></tr>
 <tr><td>Stage 1</td><td>Promote tiles to fast memory (memory space attribute), insert DMAs, double buffering</td><td>Accelerator memory hierarchies</td></tr>
-<tr><td>Stage 1Ã¢â€ â€™2</td><td><strong>Vectorize</strong> linalg instead of converting to scalar loops; lower <code>vector.contract</code> to FMAs/intrinsics</td><td>SIMD / matrix units</td></tr>
+<tr><td>Stage 1→2</td><td><strong>Vectorize</strong> linalg instead of converting to scalar loops; lower <code>vector.contract</code> to FMAs/intrinsics</td><td>SIMD / matrix units</td></tr>
 <tr><td>Stage 2</td><td>Map <code>scf.forall</code> to <code>gpu</code> blocks/threads or NPU cores</td><td>Parallel hardware</td></tr>
 <tr><td>Throughout</td><td><code>canonicalize</code>, <code>cse</code>, <code>loop-invariant-code-motion</code></td><td>Clean up after every structural step</td></tr>
 </tbody>
 </table></div>
 <h2>Key Points</h2>
 <ul>
-<li>Memorise: <code>one-shot-bufferize</code> Ã¢â€ â€™ <code>convert-linalg-to-loops</code> Ã¢â€ â€™ <code>convert-scf-to-cf</code> Ã¢â€ â€™ <code>convert-to-llvm</code> Ã¢â€ â€™ <code>reconcile-unrealized-casts</code> Ã¢â€ â€™ <code>mlir-translate --mlir-to-llvmir</code> Ã¢â€ â€™ <code>llc</code>.</li>
+<li>Memorise: <code>one-shot-bufferize</code> → <code>convert-linalg-to-loops</code> → <code>convert-scf-to-cf</code> → <code>convert-to-llvm</code> → <code>reconcile-unrealized-casts</code> → <code>mlir-translate --mlir-to-llvmir</code> → <code>llc</code>.</li>
 <li>Each stage throws something away: value semantics, then "this is a matmul", then structured loops, then MLIR types.</li>
 <li>Do the expensive, structure-dependent optimizations (tiling, fusion, vectorization) while that structure still exists.</li>
 <li>After <code>mlir-translate</code> it is ordinary LLVM; the backend wikis take over.</li>
@@ -1099,7 +1099,7 @@ scf.for %i = %c0 to %c4 step %c1 {
 <h2>Destination-passing style (DPS) makes this work</h2>
 <p>DPS ops such as <code>linalg.*</code>, <code>tensor.insert_slice</code> and <code>vector.transfer_write</code> take an <code>outs</code>/destination tensor and return a result "tied" to it. The tie tells the bufferizer: <em>this result may reuse the destination's buffer</em>. Two consequences:</p>
 <ul>
-<li>A well-written pipeline threads the same destination through a chain of ops: <code>tensor.empty</code> Ã¢â€ â€™ <code>linalg.fill</code> Ã¢â€ â€™ <code>linalg.matmul</code>. The whole chain then bufferizes into <strong>one</strong> allocation.</li>
+<li>A well-written pipeline threads the same destination through a chain of ops: <code>tensor.empty</code> → <code>linalg.fill</code> → <code>linalg.matmul</code>. The whole chain then bufferizes into <strong>one</strong> allocation.</li>
 <li><code>scf.for</code> with <code>iter_args</code> carrying a tensor bufferizes to a loop that updates one buffer in place, provided the yielded value is tied to the iteration argument.</li>
 </ul>
 <h2>Eliminating <code>tensor.empty</code></h2>
@@ -1135,7 +1135,7 @@ scf.for %i = %c0 to %c4 step %c1 {
 <li>Deallocation is ownership-based upstream. Production compilers often use static memory planning instead.</li>
 </ul><nav class="pager" aria-label="Page navigation"><a class="prev" href="#lowering-pipeline"><span>Previous</span><b>7 End-to-End Lowering: A Matmul from Tensors to LLVM IR</b></a><a class="next" href="#codegen-transforms"><span>Next</span><b>9 Codegen Transforms: Tiling, Fusion, Vectorization, Transform Dialect</b></a></nav></section>
 <section class="page" id="page-codegen-transforms" data-id="codegen-transforms" data-num="9" hidden><h1>Codegen Transforms: Tiling, Fusion, Vectorization, Transform Dialect</h1>
-<details class="relsrc"><summary>Relevant source files</summary><p></p><ul><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/mlir/include/mlir/Interfaces/TilingInterface.td#L19-L21" target="_blank" rel="noopener">mlir/include/mlir/Interfaces/TilingInterface.td</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/mlir/include/mlir/Dialect/Linalg/TransformOps/LinalgTransformOps.td#L2259-L2261" target="_blank" rel="noopener">mlir/include/mlir/Dialect/Linalg/TransformOps/LinalgTransformOps.td</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/mlir/include/mlir/Dialect/Linalg/Passes.td#L155-L157" target="_blank" rel="noopener">mlir/include/mlir/Dialect/Linalg/Passes.td</a></li><li>Related: <a href="computer-architecture.html#caches-coherence">Computer architecture: Caches and coherence</a>, <a href="computer-architecture.html#simd-gpu">Computer architecture: SIMD and GPU</a>, >AMD interview prep: Ryzen AI performance</a></li></ul></details>
+<details class="relsrc"><summary>Relevant source files</summary><p></p><ul><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/mlir/include/mlir/Interfaces/TilingInterface.td#L19-L21" target="_blank" rel="noopener">mlir/include/mlir/Interfaces/TilingInterface.td</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/mlir/include/mlir/Dialect/Linalg/TransformOps/LinalgTransformOps.td#L2259-L2261" target="_blank" rel="noopener">mlir/include/mlir/Dialect/Linalg/TransformOps/LinalgTransformOps.td</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/mlir/include/mlir/Dialect/Linalg/Passes.td#L155-L157" target="_blank" rel="noopener">mlir/include/mlir/Dialect/Linalg/Passes.td</a></li><li>Related: <a href="computer-architecture.html#caches-coherence">Computer architecture: Caches and coherence</a>, <a href="computer-architecture.html#simd-gpu">Computer architecture: SIMD and GPU</a>, <a >AMD interview prep: Ryzen AI performance</a></li></ul></details>
 <p>The naive pipeline on <a href="#lowering-pipeline">Lowering pipeline</a> turns a matmul straight into three scalar loops. That is correct but slow: every element is loaded from DRAM again and no SIMD unit is used. Real ML compilers do the performance work <strong>on <code>linalg</code> ops, before and around bufferization</strong>. They <strong>tile</strong> to fit the memory hierarchy, <strong>fuse</strong> producers into consumer tiles so intermediates never reach DRAM, <strong>pad</strong> to friendly sizes, <strong>promote</strong> tiles into fast memory, and <strong>vectorize</strong>. MLIR exposes all of these as reusable transforms, and the <strong>transform dialect</strong> lets you script them.</p>
 <h2>Purpose and Scope</h2>
 <p>This page covers:</p>
@@ -1149,7 +1149,7 @@ scf.for %i = %c0 to %c4 step %c1 {
 <li>how tile sizes get chosen</li>
 </ul>
 <h2>Why tile?</h2>
-<p>A 1024Ãƒâ€”1024Ãƒâ€”1024 f32 matmul does about 2.1 GFLOP of work on 12 MB of data (three matrices of 4 MB each). If every operand were reloaded for every multiply-add, the traffic would be about 8 GB. Tiling into blocks that fit in L1/L2 (or in NPU local memory) reuses each loaded element many times, which turns a memory-bound loop into a compute-bound one. The interview phrase is <strong>"tiling raises arithmetic intensity"</strong>.</p>
+<p>A 1024×1024×1024 f32 matmul does about 2.1 GFLOP of work on 12 MB of data (three matrices of 4 MB each). If every operand were reloaded for every multiply-add, the traffic would be about 8 GB. Tiling into blocks that fit in L1/L2 (or in NPU local memory) reuses each loaded element many times, which turns a memory-bound loop into a compute-bound one. The interview phrase is <strong>"tiling raises arithmetic intensity"</strong>.</p>
 <h2><code>TilingInterface</code></h2>
 <p>Any op that implements <code>TilingInterface</code> can be tiled by the generic tiling driver. All <code>linalg</code> ops do, and so do <code>tensor.pad</code> and many downstream ops. The interface answers three questions:</p>
 <div class="table-wrap"><table>
@@ -1180,7 +1180,7 @@ scf.for %i = %c0 to %c4 step %c1 {
 </code></pre>
 <p>There are two loop forms. <code>scf.forall</code> is parallel: each iteration writes a disjoint slice, and the loop can be mapped to threads, GPU blocks or NPU cores. <code>scf.for</code> is sequential and is the right form for tiling reductions.</p>
 <h2>Tile-and-fuse</h2>
-<p>Suppose <code>D = relu(A Ãƒâ€” B + bias)</code>. If you tile the final consumer (relu) first and then <strong>pull each producer into the tile loop</strong>, every tile computes just the slice of matmul and add that it needs. The full intermediate tensors are never materialized.</p>
+<p>Suppose <code>D = relu(A × B + bias)</code>. If you tile the final consumer (relu) first and then <strong>pull each producer into the tile loop</strong>, every tile computes just the slice of matmul and add that it needs. The full intermediate tensors are never materialized.</p>
 <pre class="mermaid">flowchart LR
   subgraph Before["Before: 3 full ops, 2 full intermediates in DRAM"]
     M1["matmul (full)"] --&gt; A1["add bias (full)"] --&gt; R1["relu (full)"]
@@ -1237,7 +1237,7 @@ module attributes {transform.with_named_sequence} {
 <li>an <strong>analytical cost model</strong></li>
 <li><strong>autotuning</strong>: compile many candidates and measure them</li>
 </ul>
-<p>A typical CPU strategy uses multi-level tiling. An outer tile is sized for L2 and parallelized across cores. An inner tile is sized for L1 and registers and vectorized. A <em>microkernel</em> of, say, 8Ãƒâ€”8 accumulators in registers sits innermost.</p>
+<p>A typical CPU strategy uses multi-level tiling. An outer tile is sized for L2 and parallelized across cores. An inner tile is sized for L1 and registers and vectorized. A <em>microkernel</em> of, say, 8×8 accumulators in registers sits innermost.</p>
 <h2>Key Points</h2>
 <ul>
 <li>Tiling raises arithmetic intensity by reusing data from fast memory. <code>TilingInterface</code> makes tiling generic across ops.</li>
@@ -1248,7 +1248,7 @@ module attributes {transform.with_named_sequence} {
 <li>The transform dialect separates the schedule from the algorithm: tile, fuse and vectorize are scripted as IR and run with <code>--transform-interpreter</code>.</li>
 </ul><nav class="pager" aria-label="Page navigation"><a class="prev" href="#bufferization"><span>Previous</span><b>8 Bufferization: From Tensors to Buffers</b></a><a class="next" href="#ml-compilers"><span>Next</span><b>10 ML Compilers Built on MLIR: IREE, torch-mlir, Triton, StableHLO, and NPU Stacks</b></a></nav></section>
 <section class="page" id="page-ml-compilers" data-id="ml-compilers" data-num="10" hidden><h1>ML Compilers Built on MLIR: IREE, torch-mlir, Triton, StableHLO, and NPU Stacks</h1>
-<details class="relsrc"><summary>Relevant source files</summary><p></p><ul><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/mlir/include/mlir/Conversion/Passes.td#L38-L40" target="_blank" rel="noopener">mlir/include/mlir/Conversion/Passes.td</a></li><li>Related: >AMD interview prep: Frameworks and compilers</a>, >AMD interview prep: Ryzen AI performance</a>, <a href="hexagon-isa.html#hvx">Hexagon: HVX</a>, <a href="hexagon-isa.html#memory-system">Hexagon: Memory system</a></li></ul></details>
+<details class="relsrc"><summary>Relevant source files</summary><p></p><ul><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/mlir/include/mlir/Conversion/Passes.td#L38-L40" target="_blank" rel="noopener">mlir/include/mlir/Conversion/Passes.td</a></li><li>Related: <a >AMD interview prep: Frameworks and compilers</a>, <a >AMD interview prep: Ryzen AI performance</a>, <a href="hexagon-isa.html#hvx">Hexagon: HVX</a>, <a href="hexagon-isa.html#memory-system">Hexagon: Memory system</a></li></ul></details>
 <p>Upstream MLIR is a toolkit. The compilers people actually ship are built <em>on</em> it, each adding its own entry dialect, its own pipeline, a runtime, and target-specific dialects. Interviewers for ML-compiler roles expect you to name the main ones, place each in the model-to-hardware path, and explain what problem each solves.</p>
 <h2>Purpose and Scope</h2>
 <p>Covers the importers (torch-mlir, StableHLO, TOSA, onnx-mlir), the end-to-end compilers (IREE, XLA), kernel languages (Triton), and how an NPU vendor typically uses MLIR.</p>
@@ -1264,9 +1264,9 @@ module attributes {transform.with_named_sequence} {
   OD --&gt; LG
   TO --&gt; LG
   TD -.-&gt; TO
-  LG --&gt; IREE["IREE: dispatch regions Ã¢â€ â€™ per-target codegen + HAL runtime"]
-  LG --&gt; VEND["Vendor NPU compiler: tile Ã¢â€ â€™ DMA Ã¢â€ â€™ core kernels"]
-  TRI["Triton Python kernels"] --&gt; TTIR["tt / ttg dialects"] --&gt; GPUIR["nvvm / rocdl Ã¢â€ â€™ PTX / AMDGCN"]
+  LG --&gt; IREE["IREE: dispatch regions → per-target codegen + HAL runtime"]
+  LG --&gt; VEND["Vendor NPU compiler: tile → DMA → core kernels"]
+  TRI["Triton Python kernels"] --&gt; TTIR["tt / ttg dialects"] --&gt; GPUIR["nvvm / rocdl → PTX / AMDGCN"]
 </pre>
 <p>The shared pattern is: <strong>import into a framework dialect, legalize to a common middle layer (usually <code>linalg</code> on tensors, sometimes TOSA), then run target-specific codegen.</strong></p>
 <h2>Importers and entry dialects</h2>
@@ -1342,7 +1342,7 @@ module attributes {transform.with_named_sequence} {
 </thead>
 <tbody>
 <tr><td><code>mlir-opt</code></td><td>Parse MLIR, run passes or a pipeline, print the result. The main tool.</td></tr>
-<tr><td><code>mlir-translate</code></td><td>Convert between MLIR and other formats, e.g. <code>--mlir-to-llvmir</code> (llvm dialect Ã¢â€ â€™ LLVM IR), <code>--import-llvm</code>.</td></tr>
+<tr><td><code>mlir-translate</code></td><td>Convert between MLIR and other formats, e.g. <code>--mlir-to-llvmir</code> (llvm dialect → LLVM IR), <code>--import-llvm</code>.</td></tr>
 <tr><td><code>mlir-runner</code></td><td>JIT-execute a module in the llvm dialect (formerly <code>mlir-cpu-runner</code>).</td></tr>
 <tr><td><code>mlir-tblgen</code></td><td>ODS / DRR / pass TableGen backends (<code>-gen-op-decls</code>, <code>-gen-op-defs</code>, <code>-gen-rewriters</code>, ...).</td></tr>
 <tr><td><code>mlir-reduce</code></td><td>Shrink a failing test case automatically.</td></tr>
@@ -1457,7 +1457,7 @@ func.func @add_zero(%x: i32) -&gt; i32 {
 <li>Leftover <code>unrealized_conversion_cast</code> or <code>failed to legalize</code> means a missing conversion pattern.</li>
 </ul><nav class="pager" aria-label="Page navigation"><a class="prev" href="#ml-compilers"><span>Previous</span><b>10 ML Compilers Built on MLIR: IREE, torch-mlir, Triton, StableHLO, and NPU Stacks</b></a><a class="next" href="#interview-qa"><span>Next</span><b>12 MLIR Interview Questions and Model Answers</b></a></nav></section>
 <section class="page" id="page-interview-qa" data-id="interview-qa" data-num="12" hidden><h1>MLIR Interview Questions and Model Answers</h1>
-<details class="relsrc"><summary>Relevant source files</summary><p></p><ul><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/mlir/include/mlir/IR/Operation.h#L83-L86" target="_blank" rel="noopener">mlir/include/mlir/IR/Operation.h</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/mlir/include/mlir/IR/PatternMatch.h#L312-L314" target="_blank" rel="noopener">mlir/include/mlir/IR/PatternMatch.h</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/mlir/include/mlir/Transforms/DialectConversion.h#L1078-L1080" target="_blank" rel="noopener">mlir/include/mlir/Transforms/DialectConversion.h</a></li><li>Related: >AMD interview prep: Tools, behavioral and Q&amp;A</a>, <a href="operating-systems.html#interview-qa">OS interview wiki: Interview Q&amp;A</a></li></ul></details>
+<details class="relsrc"><summary>Relevant source files</summary><p></p><ul><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/mlir/include/mlir/IR/Operation.h#L83-L86" target="_blank" rel="noopener">mlir/include/mlir/IR/Operation.h</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/mlir/include/mlir/IR/PatternMatch.h#L312-L314" target="_blank" rel="noopener">mlir/include/mlir/IR/PatternMatch.h</a></li><li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/mlir/include/mlir/Transforms/DialectConversion.h#L1078-L1080" target="_blank" rel="noopener">mlir/include/mlir/Transforms/DialectConversion.h</a></li><li>Related: <a >AMD interview prep: Tools, behavioral and Q&amp;A</a>, <a href="operating-systems.html#interview-qa">OS interview wiki: Interview Q&amp;A</a></li></ul></details>
 <p>These are the questions that come up most often in ML-compiler and MLIR interviews, grouped from basic to advanced, each with a short model answer you can say out loud in under a minute. Each group links to the page with the detail.</p>
 <h2>Purpose and Scope</h2>
 <p>40 questions across fundamentals, IR, ODS, passes and patterns, conversion, bufferization, codegen, ecosystem and design scenarios, plus a short "how to answer" guide.</p>
@@ -1466,12 +1466,12 @@ func.func @add_zero(%x: i32) -&gt; i32 {
 <li><strong>Start with the level of abstraction.</strong> Almost every answer begins "at the <code>linalg</code>/tensor level..." or "after bufferization...".</li>
 <li><strong>Name the mechanism.</strong> Interface, trait, pattern, conversion target, pass.</li>
 <li><strong>Say what information is kept or lost.</strong> That is the core idea of progressive lowering.</li>
-<li><strong>Connect to hardware.</strong> Tiling Ã¢â€ â€ memory hierarchy, vectorization Ã¢â€ â€ SIMD, bufferization Ã¢â€ â€ memory footprint.</li>
+<li><strong>Connect to hardware.</strong> Tiling ↔ memory hierarchy, vectorization ↔ SIMD, bufferization ↔ memory footprint.</li>
 </ol>
 <h2>Fundamentals (<a href="#overview">Overview</a>)</h2>
 <p><strong>1. What is MLIR?</strong> A compiler infrastructure in LLVM for building IRs at many abstraction levels. It provides shared pieces (SSA ops, regions, pass manager, pattern rewriting, parser/printer/verifier) and lets each project define dialects. Programs are progressively lowered through dialects, usually ending in LLVM IR.</p>
 <p><strong>2. Why not just use LLVM IR for ML?</strong> LLVM IR is too low level. It has no tensors, no structured loops, and no notion of a convolution, so high-level facts like "this is a matmul with a parallel/reduction iteration space" are lost. Tiling, fusion and layout decisions are far easier before that information is lost.</p>
-<p><strong>3. What does "progressive lowering" mean and why does it matter?</strong> Lowering one abstraction at a time: graph Ã¢â€ â€™ <code>linalg</code> on tensors Ã¢â€ â€™ bufferized <code>memref</code> Ã¢â€ â€™ loops and vectors Ã¢â€ â€™ <code>llvm</code>. Each optimization runs at the level where it is easiest and legal, and you never lower before you have used the information.</p>
+<p><strong>3. What does "progressive lowering" mean and why does it matter?</strong> Lowering one abstraction at a time: graph → <code>linalg</code> on tensors → bufferized <code>memref</code> → loops and vectors → <code>llvm</code>. Each optimization runs at the level where it is easiest and legal, and you never lower before you have used the information.</p>
 <p><strong>4. Does MLIR replace LLVM?</strong> No. MLIR usually ends at the <code>llvm</code> dialect and <code>mlir-translate</code> produces LLVM IR, which the normal LLVM backend compiles. MLIR handles the levels above LLVM IR.</p>
 <p><strong>5. What is a dialect?</strong> A namespace of ops, types, attributes and interfaces at one level of abstraction, for example <code>arith</code>, <code>scf</code>, <code>linalg</code>, <code>gpu</code>, <code>llvm</code>. Dialects can be mixed in one module.</p>
 <h2>IR structure (<a href="#ir-structure">IR structure</a>)</h2>
@@ -1496,12 +1496,12 @@ func.func @add_zero(%x: i32) -&gt; i32 {
 <p><strong>21. Partial vs full conversion?</strong> Partial leaves ops it does not know about untouched and fails only if illegal ops remain. Full requires every op to be legal at the end. Both roll back on failure.</p>
 <p><strong>22. What is <code>OpAdaptor</code>?</strong> It gives a conversion pattern the operands <em>after</em> type conversion. Use <code>adaptor.getX()</code>, not <code>op.getX()</code>.</p>
 <p><strong>23. What is <code>unrealized_conversion_cast</code> and what does a leftover one mean?</strong> A temporary cast the framework inserts to bridge converted and unconverted values. <code>reconcile-unrealized-casts</code> removes pairs that cancel. A leftover one means some producer or user was never converted, so a pattern or pass is missing.</p>
-<p><strong>24. What does a memref lower to in LLVM?</strong> A descriptor struct containing the allocated pointer, aligned pointer, offset, sizes[] and strides[]. An element address is aligned + offset + ÃŽÂ£ indexÃ¡ÂµÂ¢Ã‚Â·strideÃ¡ÂµÂ¢.</p>
+<p><strong>24. What does a memref lower to in LLVM?</strong> A descriptor struct containing the allocated pointer, aligned pointer, offset, sizes[] and strides[]. An element address is aligned + offset + Σ indexᵢ·strideᵢ.</p>
 <h2>Lowering and bufferization (<a href="#lowering-pipeline">Lowering pipeline</a>, <a href="#bufferization">Bufferization</a>)</h2>
 <p><strong>25. Walk a matmul from tensors to machine code.</strong> <code>linalg.matmul</code> on tensors, then tile/fuse/vectorize. Then <code>one-shot-bufferize</code> produces <code>linalg</code> on memrefs, <code>convert-linalg-to-loops</code> (or vectorization) produces <code>scf</code> loops, <code>convert-scf-to-cf</code> produces a CFG, <code>convert-to-llvm</code> and <code>reconcile-unrealized-casts</code> produce the <code>llvm</code> dialect, <code>mlir-translate --mlir-to-llvmir</code> produces LLVM IR, and <code>llc</code> produces machine code.</p>
 <p><strong>26. What is bufferization?</strong> Converting tensor values into memref buffers, deciding which updates can reuse a buffer in place and which need an allocation and a copy.</p>
 <p><strong>27. How does One-Shot Bufferize decide in-place vs copy?</strong> It analyses each writable operand for a read-after-write conflict, meaning the original value is still read after the would-be in-place write. If there is no conflict, it bufferizes in place. If there is one, it allocates and copies.</p>
-<p><strong>28. What is destination-passing style and why does it help?</strong> Ops take an <code>outs</code> destination operand and return a result tied to it. The tie tells the bufferizer the result may reuse the destination's buffer, so chains like <code>empty Ã¢â€ â€™ fill Ã¢â€ â€™ matmul</code> end up in one allocation.</p>
+<p><strong>28. What is destination-passing style and why does it help?</strong> Ops take an <code>outs</code> destination operand and return a result tied to it. The tie tells the bufferizer the result may reuse the destination's buffer, so chains like <code>empty → fill → matmul</code> end up in one allocation.</p>
 <p><strong>29. Why bufferize late?</strong> On tensors there is no aliasing, so fusion, tiling, CSE and reordering are easy and obviously legal. On memrefs every transformation needs alias and memory-effect reasoning.</p>
 <h2>Codegen (<a href="#codegen-transforms">Codegen transforms</a>)</h2>
 <p><strong>30. Why tile?</strong> To fit working sets in caches or on-chip memory and reuse each loaded element many times, which raises arithmetic intensity. Tiling also exposes parallel tiles that can be spread across cores or threads.</p>
@@ -1509,9 +1509,9 @@ func.func @add_zero(%x: i32) -&gt; i32 {
 <p><strong>32. What is tile-and-fuse?</strong> Tile the final consumer, then compute the needed producer slices inside the same tile loop, so intermediate tensors stay in fast memory and never reach DRAM.</p>
 <p><strong>33. <code>scf.for</code> vs <code>scf.forall</code>?</strong> <code>scf.forall</code> is parallel with disjoint per-iteration writes, and maps to threads, blocks or cores. <code>scf.for</code> is sequential with loop-carried <code>iter_args</code>, which suits reductions.</p>
 <p><strong>34. How does vectorization work in MLIR?</strong> <code>linalg</code> ops are rewritten to <code>vector.transfer_read</code> + vector arithmetic or <code>vector.contract</code> + <code>vector.transfer_write</code>. Vector lowering then unrolls to native widths, maps contractions to FMAs or intrinsics, and <code>convert-vector-to-llvm</code> emits LLVM vectors.</p>
-<p><strong>35. What is the transform dialect?</strong> IR that scripts transformations on handles to payload ops, for example match a matmul, tile it 32Ãƒâ€”32 with <code>forall</code>, fuse the fill into it, vectorize. It separates the schedule from the algorithm, as in Halide/TVM, and runs with <code>--transform-interpreter</code>.</p>
+<p><strong>35. What is the transform dialect?</strong> IR that scripts transformations on handles to payload ops, for example match a matmul, tile it 32×32 with <code>forall</code>, fuse the fill into it, vectorize. It separates the schedule from the algorithm, as in Halide/TVM, and runs with <code>--transform-interpreter</code>.</p>
 <h2>Ecosystem (<a href="#ml-compilers">ML compilers</a>)</h2>
-<p><strong>36. Name MLIR-based ML compilers and what they do.</strong> torch-mlir (PyTorch Ã¢â€ â€™ <code>torch</code> dialect Ã¢â€ â€™ <code>linalg</code>/<code>tosa</code>), StableHLO (portable JAX/TF op set), TOSA (small, precisely specified NPU-friendly op set), IREE (end-to-end compiler: dispatch regions + per-target codegen + HAL runtime), Triton (tile-level GPU kernel DSL, generated by TorchInductor), onnx-mlir, and vendor NPU stacks such as MLIR-AIE.</p>
+<p><strong>36. Name MLIR-based ML compilers and what they do.</strong> torch-mlir (PyTorch → <code>torch</code> dialect → <code>linalg</code>/<code>tosa</code>), StableHLO (portable JAX/TF op set), TOSA (small, precisely specified NPU-friendly op set), IREE (end-to-end compiler: dispatch regions + per-target codegen + HAL runtime), Triton (tile-level GPU kernel DSL, generated by TorchInductor), onnx-mlir, and vendor NPU stacks such as MLIR-AIE.</p>
 <p><strong>37. Why do vendors like TOSA or StableHLO as input?</strong> They are small, versioned and precisely specified, so a vendor supports a few dozen ops instead of thousands of changing framework ops.</p>
 <h2>Design scenarios</h2>
 <p><strong>38. You are adding an NPU backend on MLIR. Outline it.</strong> Import TOSA/StableHLO/torch and lower to <code>linalg</code>. Partition supported regions onto the NPU and leave the rest on the CPU. Fold quantize/dequantize into integer ops. Tile for on-chip memory, pad to matrix-unit multiples, promote tiles with DMA and double buffering, and map parallel tiles to cores. Define an NPU dialect for DMA, sync and matrix ops, with conversion patterns into it. Plan memory statically. Emit kernels through LLVM or vendor intrinsics, and a runtime command stream. Test with lit/FileCheck at every stage.</p>
