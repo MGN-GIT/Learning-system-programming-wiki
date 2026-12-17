@@ -1,0 +1,2854 @@
+From 76dc111106489c415dff92cf4454bd3f77e15275 Mon Sep 17 00:00:00 2001
+From: MUGUNDAN S <mselvana@qti.qualcomm.com>
+Date: Thu, 17 Dec 2026 20:45:38 +0530
+Subject: [PATCH 1/2] [Toy] Add tutorial Toy backend (assembly output only)
+
+Adds an explicit-data-layout constructor to CodeGenTargetMachineImpl for targets without a Triple::ArchType.
+---
+ .../llvm/CodeGen/CodeGenTargetMachineImpl.h   |   9 +
+ llvm/lib/CodeGen/CodeGenTargetMachineImpl.cpp |  11 +-
+ llvm/lib/Target/Toy/CMakeLists.txt            |  49 +++
+ .../Target/Toy/MCTargetDesc/CMakeLists.txt    |  16 +
+ .../Toy/MCTargetDesc/ToyInstPrinter.cpp       |  71 ++++
+ .../Target/Toy/MCTargetDesc/ToyInstPrinter.h  |  50 +++
+ .../Target/Toy/MCTargetDesc/ToyMCAsmInfo.cpp  |  28 ++
+ .../Target/Toy/MCTargetDesc/ToyMCAsmInfo.h    |  30 ++
+ .../Toy/MCTargetDesc/ToyMCTargetDesc.cpp      |  80 ++++
+ .../Target/Toy/MCTargetDesc/ToyMCTargetDesc.h |  30 ++
+ llvm/lib/Target/Toy/TargetInfo/CMakeLists.txt |  11 +
+ .../Target/Toy/TargetInfo/ToyTargetInfo.cpp   |  41 ++
+ .../lib/Target/Toy/TargetInfo/ToyTargetInfo.h |  25 ++
+ llvm/lib/Target/Toy/Toy.h                     |  32 ++
+ llvm/lib/Target/Toy/Toy.td                    |  47 +++
+ llvm/lib/Target/Toy/ToyAsmPrinter.cpp         |  61 +++
+ llvm/lib/Target/Toy/ToyCallingConv.td         |  38 ++
+ llvm/lib/Target/Toy/ToyFrameLowering.cpp      |  97 +++++
+ llvm/lib/Target/Toy/ToyFrameLowering.h        |  67 ++++
+ llvm/lib/Target/Toy/ToyISelDAGToDAG.cpp       | 110 ++++++
+ llvm/lib/Target/Toy/ToyISelLowering.cpp       | 362 ++++++++++++++++++
+ llvm/lib/Target/Toy/ToyISelLowering.h         |  71 ++++
+ llvm/lib/Target/Toy/ToyInstrInfo.cpp          | 239 ++++++++++++
+ llvm/lib/Target/Toy/ToyInstrInfo.h            |  84 ++++
+ llvm/lib/Target/Toy/ToyInstrInfo.td           | 252 ++++++++++++
+ llvm/lib/Target/Toy/ToyMCInstLower.cpp        |  67 ++++
+ llvm/lib/Target/Toy/ToyMCInstLower.h          |  44 +++
+ llvm/lib/Target/Toy/ToyRegisterInfo.cpp       |  91 +++++
+ llvm/lib/Target/Toy/ToyRegisterInfo.h         |  48 +++
+ llvm/lib/Target/Toy/ToyRegisterInfo.td        |  39 ++
+ llvm/lib/Target/Toy/ToySchedule.td            |  23 ++
+ llvm/lib/Target/Toy/ToySelectionDAGInfo.cpp   |  17 +
+ llvm/lib/Target/Toy/ToySelectionDAGInfo.h     |  33 ++
+ llvm/lib/Target/Toy/ToySubtarget.cpp          |  26 ++
+ llvm/lib/Target/Toy/ToySubtarget.h            |  63 +++
+ llvm/lib/Target/Toy/ToyTargetMachine.cpp      |  90 +++++
+ llvm/lib/Target/Toy/ToyTargetMachine.h        |  52 +++
+ 37 files changed, 2502 insertions(+), 2 deletions(-)
+ create mode 100644 llvm/lib/Target/Toy/CMakeLists.txt
+ create mode 100644 llvm/lib/Target/Toy/MCTargetDesc/CMakeLists.txt
+ create mode 100644 llvm/lib/Target/Toy/MCTargetDesc/ToyInstPrinter.cpp
+ create mode 100644 llvm/lib/Target/Toy/MCTargetDesc/ToyInstPrinter.h
+ create mode 100644 llvm/lib/Target/Toy/MCTargetDesc/ToyMCAsmInfo.cpp
+ create mode 100644 llvm/lib/Target/Toy/MCTargetDesc/ToyMCAsmInfo.h
+ create mode 100644 llvm/lib/Target/Toy/MCTargetDesc/ToyMCTargetDesc.cpp
+ create mode 100644 llvm/lib/Target/Toy/MCTargetDesc/ToyMCTargetDesc.h
+ create mode 100644 llvm/lib/Target/Toy/TargetInfo/CMakeLists.txt
+ create mode 100644 llvm/lib/Target/Toy/TargetInfo/ToyTargetInfo.cpp
+ create mode 100644 llvm/lib/Target/Toy/TargetInfo/ToyTargetInfo.h
+ create mode 100644 llvm/lib/Target/Toy/Toy.h
+ create mode 100644 llvm/lib/Target/Toy/Toy.td
+ create mode 100644 llvm/lib/Target/Toy/ToyAsmPrinter.cpp
+ create mode 100644 llvm/lib/Target/Toy/ToyCallingConv.td
+ create mode 100644 llvm/lib/Target/Toy/ToyFrameLowering.cpp
+ create mode 100644 llvm/lib/Target/Toy/ToyFrameLowering.h
+ create mode 100644 llvm/lib/Target/Toy/ToyISelDAGToDAG.cpp
+ create mode 100644 llvm/lib/Target/Toy/ToyISelLowering.cpp
+ create mode 100644 llvm/lib/Target/Toy/ToyISelLowering.h
+ create mode 100644 llvm/lib/Target/Toy/ToyInstrInfo.cpp
+ create mode 100644 llvm/lib/Target/Toy/ToyInstrInfo.h
+ create mode 100644 llvm/lib/Target/Toy/ToyInstrInfo.td
+ create mode 100644 llvm/lib/Target/Toy/ToyMCInstLower.cpp
+ create mode 100644 llvm/lib/Target/Toy/ToyMCInstLower.h
+ create mode 100644 llvm/lib/Target/Toy/ToyRegisterInfo.cpp
+ create mode 100644 llvm/lib/Target/Toy/ToyRegisterInfo.h
+ create mode 100644 llvm/lib/Target/Toy/ToyRegisterInfo.td
+ create mode 100644 llvm/lib/Target/Toy/ToySchedule.td
+ create mode 100644 llvm/lib/Target/Toy/ToySelectionDAGInfo.cpp
+ create mode 100644 llvm/lib/Target/Toy/ToySelectionDAGInfo.h
+ create mode 100644 llvm/lib/Target/Toy/ToySubtarget.cpp
+ create mode 100644 llvm/lib/Target/Toy/ToySubtarget.h
+ create mode 100644 llvm/lib/Target/Toy/ToyTargetMachine.cpp
+ create mode 100644 llvm/lib/Target/Toy/ToyTargetMachine.h
+
+diff --git a/llvm/include/llvm/CodeGen/CodeGenTargetMachineImpl.h b/llvm/include/llvm/CodeGen/CodeGenTargetMachineImpl.h
+index 8d26fa3aeeef..e4c9dfcdaf72 100644
+--- a/llvm/include/llvm/CodeGen/CodeGenTargetMachineImpl.h
++++ b/llvm/include/llvm/CodeGen/CodeGenTargetMachineImpl.h
+@@ -28,6 +28,15 @@ protected: // Can only create subclasses.
+                            Reloc::Model RM, CodeModel::Model CM,
+                            CodeGenOptLevel OL);
+ 
++  /// Same as above, but with an explicit data layout string instead of one
++  /// computed from the triple. For out-of-tree or experimental targets that
++  /// have no Triple::ArchType of their own (Triple::computeDataLayout returns
++  /// "" for UnknownArch, which would mean 64-bit pointers).
++  CodeGenTargetMachineImpl(const Target &T, StringRef DataLayoutString,
++                           const Triple &TT, StringRef CPU, StringRef FS,
++                           const TargetOptions &Options, Reloc::Model RM,
++                           CodeModel::Model CM, CodeGenOptLevel OL);
++
+   void initAsmInfo();
+ 
+   /// Reset internal state.
+diff --git a/llvm/lib/CodeGen/CodeGenTargetMachineImpl.cpp b/llvm/lib/CodeGen/CodeGenTargetMachineImpl.cpp
+index 64aaea2d7b6e..7bc284fb9d1b 100644
+--- a/llvm/lib/CodeGen/CodeGenTargetMachineImpl.cpp
++++ b/llvm/lib/CodeGen/CodeGenTargetMachineImpl.cpp
+@@ -87,8 +87,15 @@ CodeGenTargetMachineImpl::CodeGenTargetMachineImpl(
+     const Target &T, const Triple &TT, StringRef CPU, StringRef FS,
+     const TargetOptions &Options, Reloc::Model RM, CodeModel::Model CM,
+     CodeGenOptLevel OL)
+-    : TargetMachine(T, TT.computeDataLayout(Options.MCOptions.getABIName()), TT,
+-                    CPU, FS, Options) {
++    : CodeGenTargetMachineImpl(
++          T, TT.computeDataLayout(Options.MCOptions.getABIName()), TT, CPU, FS,
++          Options, RM, CM, OL) {}
++
++CodeGenTargetMachineImpl::CodeGenTargetMachineImpl(
++    const Target &T, StringRef DataLayoutString, const Triple &TT,
++    StringRef CPU, StringRef FS, const TargetOptions &Options, Reloc::Model RM,
++    CodeModel::Model CM, CodeGenOptLevel OL)
++    : TargetMachine(T, DataLayoutString, TT, CPU, FS, Options) {
+   this->RM = RM;
+   this->CMModel = CM;
+   this->OptLevel = OL;
+diff --git a/llvm/lib/Target/Toy/CMakeLists.txt b/llvm/lib/Target/Toy/CMakeLists.txt
+new file mode 100644
+index 000000000000..9b0b9f990ee7
+--- /dev/null
++++ b/llvm/lib/Target/Toy/CMakeLists.txt
+@@ -0,0 +1,49 @@
++# Toy: a tutorial 32-bit RISC backend (assembly output only).
++# Build with:  -DLLVM_EXPERIMENTAL_TARGETS_TO_BUILD=Toy
++add_llvm_component_group(Toy)
++
++# STEP 2: TableGen. Each line generates one ToyGen*.inc file from Toy.td.
++set(LLVM_TARGET_DEFINITIONS Toy.td)
++
++llvm_tablegen(ToyGenRegisterInfo.inc -gen-register-info)
++llvm_tablegen(ToyGenInstrInfo.inc -gen-instr-info)
++llvm_tablegen(ToyGenAsmWriter.inc -gen-asm-writer)
++llvm_tablegen(ToyGenDAGISel.inc -gen-dag-isel)
++llvm_tablegen(ToyGenCallingConv.inc -gen-callingconv)
++llvm_tablegen(ToyGenSubtargetInfo.inc -gen-subtarget)
++llvm_tablegen(ToyGenSDNodeInfo.inc -gen-sd-node-info)
++
++add_public_tablegen_target(ToyCommonTableGen)
++
++# STEPS 4-9: the CodeGen library.
++add_llvm_target(ToyCodeGen
++  ToyAsmPrinter.cpp
++  ToyFrameLowering.cpp
++  ToyInstrInfo.cpp
++  ToyISelDAGToDAG.cpp
++  ToyISelLowering.cpp
++  ToyMCInstLower.cpp
++  ToyRegisterInfo.cpp
++  ToySelectionDAGInfo.cpp
++  ToySubtarget.cpp
++  ToyTargetMachine.cpp
++
++  LINK_COMPONENTS
++  AsmPrinter
++  CodeGen
++  CodeGenTypes
++  Core
++  MC
++  SelectionDAG
++  Support
++  Target
++  TargetParser
++  ToyDesc
++  ToyInfo
++
++  ADD_TO_COMPONENT
++  Toy
++  )
++
++add_subdirectory(MCTargetDesc)
++add_subdirectory(TargetInfo)
+\ No newline at end of file
+diff --git a/llvm/lib/Target/Toy/MCTargetDesc/CMakeLists.txt b/llvm/lib/Target/Toy/MCTargetDesc/CMakeLists.txt
+new file mode 100644
+index 000000000000..be52f7a43df8
+--- /dev/null
++++ b/llvm/lib/Target/Toy/MCTargetDesc/CMakeLists.txt
+@@ -0,0 +1,16 @@
++# STEP 3: the MC library (assembly syntax, instruction printer, MC factories).
++# No code emitter / asm backend: Toy emits assembly text only.
++add_llvm_component_library(LLVMToyDesc
++  ToyInstPrinter.cpp
++  ToyMCAsmInfo.cpp
++  ToyMCTargetDesc.cpp
++
++  LINK_COMPONENTS
++  MC
++  Support
++  TargetParser
++  ToyInfo
++
++  ADD_TO_COMPONENT
++  Toy
++  )
+\ No newline at end of file
+diff --git a/llvm/lib/Target/Toy/MCTargetDesc/ToyInstPrinter.cpp b/llvm/lib/Target/Toy/MCTargetDesc/ToyInstPrinter.cpp
+new file mode 100644
+index 000000000000..18915efc9754
+--- /dev/null
++++ b/llvm/lib/Target/Toy/MCTargetDesc/ToyInstPrinter.cpp
+@@ -0,0 +1,71 @@
++//===-- ToyInstPrinter.cpp - Print Toy MCInsts as assembly ----------------===//
++//
++// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
++// See https://llvm.org/LICENSE.txt for license information.
++// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++//
++//===----------------------------------------------------------------------===//
++//
++// STEP 3 (MC layer): the hand-written half of the instruction printer.
++//
++// The generated printInstruction() walks the AsmString of the instruction
++// ("add\t$rd, $rs1, $rs2") and calls printOperand for each $operand, or the
++// operand's PrintMethod (printMemOperand for `memop`).
++//
++//===----------------------------------------------------------------------===//
++
++#include "ToyInstPrinter.h"
++#include "llvm/MC/MCAsmInfo.h"
++#include "llvm/MC/MCExpr.h"
++#include "llvm/MC/MCInst.h"
++#include "llvm/MC/MCRegister.h"
++#include "llvm/Support/ErrorHandling.h"
++#include "llvm/Support/raw_ostream.h"
++
++using namespace llvm;
++
++#define DEBUG_TYPE "asm-printer"
++
++// Pull in the TableGen-generated printInstruction(), getRegisterName(),
++// getMnemonic() and printAliasInstr().
++#define PRINT_ALIAS_INSTR
++#include "ToyGenAsmWriter.inc"
++
++void ToyInstPrinter::printInst(const MCInst *MI, uint64_t Address,
++                               StringRef Annot, const MCSubtargetInfo &STI,
++                               raw_ostream &O) {
++  if (!printAliasInstr(MI, Address, O))
++    printInstruction(MI, Address, O);
++  printAnnotation(O, Annot);
++}
++
++void ToyInstPrinter::printRegName(raw_ostream &O, MCRegister Reg) {
++  O << getRegisterName(Reg);
++}
++
++// Registers print by name (r0, sp, lr), immediates as decimal numbers, and
++// symbolic operands (globals, functions, basic-block labels) as expressions.
++void ToyInstPrinter::printOperand(const MCInst *MI, unsigned OpNo,
++                                  raw_ostream &O) {
++  const MCOperand &Op = MI->getOperand(OpNo);
++  if (Op.isReg()) {
++    printRegName(O, Op.getReg());
++    return;
++  }
++  if (Op.isImm()) {
++    O << Op.getImm();
++    return;
++  }
++  assert(Op.isExpr() && "unknown operand kind in printOperand");
++  MAI.printExpr(O, *Op.getExpr());
++}
++
++// A memop is two MCOperands: base register, then offset. Printed "off(base)",
++// e.g. "lw r0, 8(sp)".
++void ToyInstPrinter::printMemOperand(const MCInst *MI, unsigned OpNo,
++                                     raw_ostream &O) {
++  printOperand(MI, OpNo + 1, O); // offset
++  O << '(';
++  printOperand(MI, OpNo, O);     // base register
++  O << ')';
++}
+\ No newline at end of file
+diff --git a/llvm/lib/Target/Toy/MCTargetDesc/ToyInstPrinter.h b/llvm/lib/Target/Toy/MCTargetDesc/ToyInstPrinter.h
+new file mode 100644
+index 000000000000..7f4ddd3311fa
+--- /dev/null
++++ b/llvm/lib/Target/Toy/MCTargetDesc/ToyInstPrinter.h
+@@ -0,0 +1,50 @@
++//===-- ToyInstPrinter.h - Print Toy MCInsts as assembly --------*- C++ -*-===//
++//
++// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
++// See https://llvm.org/LICENSE.txt for license information.
++// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++//
++//===----------------------------------------------------------------------===//
++//
++// STEP 3 (MC layer): turns an MCInst into text, e.g. "add r0, r0, r1".
++//
++// Most of the work is generated by -gen-asm-writer from the AsmString of each
++// instruction in ToyInstrInfo.td (printInstruction, getRegisterName,
++// getMnemonic). This class only supplies the operand printers those strings
++// refer to: printOperand (registers, immediates, symbols) and printMemOperand
++// (the "off(base)" form named by `PrintMethod` on `memop`).
++//
++//===----------------------------------------------------------------------===//
++
++#ifndef LLVM_LIB_TARGET_TOY_MCTARGETDESC_TOYINSTPRINTER_H
++#define LLVM_LIB_TARGET_TOY_MCTARGETDESC_TOYINSTPRINTER_H
++
++#include "llvm/MC/MCInstPrinter.h"
++
++namespace llvm {
++
++class ToyInstPrinter : public MCInstPrinter {
++public:
++  ToyInstPrinter(const MCAsmInfo &MAI, const MCInstrInfo &MII,
++                 const MCRegisterInfo &MRI)
++      : MCInstPrinter(MAI, MII, MRI) {}
++
++  void printInst(const MCInst *MI, uint64_t Address, StringRef Annot,
++                 const MCSubtargetInfo &STI, raw_ostream &O) override;
++  void printRegName(raw_ostream &O, MCRegister Reg) override;
++
++  // Operand printers referenced from the generated printInstruction().
++  void printOperand(const MCInst *MI, unsigned OpNo, raw_ostream &O);
++  void printMemOperand(const MCInst *MI, unsigned OpNo, raw_ostream &O);
++
++  // Generated by TableGen (ToyGenAsmWriter.inc).
++  std::pair<const char *, uint64_t>
++  getMnemonic(const MCInst &MI) const override;
++  void printInstruction(const MCInst *MI, uint64_t Address, raw_ostream &O);
++  bool printAliasInstr(const MCInst *MI, uint64_t Address, raw_ostream &OS);
++  static const char *getRegisterName(MCRegister Reg);
++};
++
++} // namespace llvm
++
++#endif // LLVM_LIB_TARGET_TOY_MCTARGETDESC_TOYINSTPRINTER_H
+\ No newline at end of file
+diff --git a/llvm/lib/Target/Toy/MCTargetDesc/ToyMCAsmInfo.cpp b/llvm/lib/Target/Toy/MCTargetDesc/ToyMCAsmInfo.cpp
+new file mode 100644
+index 000000000000..f08ee5d3691b
+--- /dev/null
++++ b/llvm/lib/Target/Toy/MCTargetDesc/ToyMCAsmInfo.cpp
+@@ -0,0 +1,28 @@
++//===-- ToyMCAsmInfo.cpp - Toy assembly syntax ----------------------------===//
++//
++// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
++// See https://llvm.org/LICENSE.txt for license information.
++// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++//
++//===----------------------------------------------------------------------===//
++//
++// STEP 3: assembly syntax for Toy. The output looks like ordinary GNU-style
++// ELF assembly ("#" comments, ".L" local labels), with Toy mnemonics.
++//
++//===----------------------------------------------------------------------===//
++
++#include "ToyMCAsmInfo.h"
++#include "llvm/TargetParser/Triple.h"
++
++using namespace llvm;
++
++ToyMCAsmInfo::ToyMCAsmInfo(const Triple &TT, const MCTargetOptions &Options)
++    : MCAsmInfoELF(TT, Options) {
++  IsLittleEndian = true;          // matches the "e" in the data layout
++  CodePointerSize = 4;            // 32-bit machine
++  CalleeSaveStackSlotSize = 4;
++  CommentString = "#";
++  InternalSymbolPrefix = ".L";    // local labels: .LBB0_1
++  MinInstAlignment = 4;
++  SupportsDebugInformation = false;
++}
+diff --git a/llvm/lib/Target/Toy/MCTargetDesc/ToyMCAsmInfo.h b/llvm/lib/Target/Toy/MCTargetDesc/ToyMCAsmInfo.h
+new file mode 100644
+index 000000000000..582824d36898
+--- /dev/null
++++ b/llvm/lib/Target/Toy/MCTargetDesc/ToyMCAsmInfo.h
+@@ -0,0 +1,30 @@
++//===-- ToyMCAsmInfo.h - Toy assembly syntax --------------------*- C++ -*-===//
++//
++// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
++// See https://llvm.org/LICENSE.txt for license information.
++// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++//
++//===----------------------------------------------------------------------===//
++//
++// STEP 3 (MC layer): MCAsmInfo describes the *syntax* of the assembly file:
++// comment character, label prefixes, directives. It knows nothing about
++// instructions. See mc-wiki, "MCAsmInfo and the InstPrinter".
++//
++//===----------------------------------------------------------------------===//
++
++#ifndef LLVM_LIB_TARGET_TOY_MCTARGETDESC_TOYMCASMINFO_H
++#define LLVM_LIB_TARGET_TOY_MCTARGETDESC_TOYMCASMINFO_H
++
++#include "llvm/MC/MCAsmInfoELF.h"
++
++namespace llvm {
++class Triple;
++
++class ToyMCAsmInfo : public MCAsmInfoELF {
++public:
++  explicit ToyMCAsmInfo(const Triple &TT, const MCTargetOptions &Options);
++};
++
++} // namespace llvm
++
++#endif // LLVM_LIB_TARGET_TOY_MCTARGETDESC_TOYMCASMINFO_H
+\ No newline at end of file
+diff --git a/llvm/lib/Target/Toy/MCTargetDesc/ToyMCTargetDesc.cpp b/llvm/lib/Target/Toy/MCTargetDesc/ToyMCTargetDesc.cpp
+new file mode 100644
+index 000000000000..503a0ed1f783
+--- /dev/null
++++ b/llvm/lib/Target/Toy/MCTargetDesc/ToyMCTargetDesc.cpp
+@@ -0,0 +1,80 @@
++//===-- ToyMCTargetDesc.cpp - Toy target descriptions ---------------------===//
++//
++// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
++// See https://llvm.org/LICENSE.txt for license information.
++// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++//
++//===----------------------------------------------------------------------===//
++//
++// STEP 3 (MC layer): registers the MC factories with the Toy Target.
++//
++// CodeGenTargetMachineImpl::initAsmInfo() calls these factories to build the
++// MCRegisterInfo, MCInstrInfo, MCSubtargetInfo and MCAsmInfo for Toy. When
++// llc prints assembly, the MCInstPrinter factory is used to print each MCInst.
++//
++// Toy registers no code emitter or asm backend, so it supports only
++// -filetype=asm (the default). See mc-wiki, "MC checklist", for what object
++// file output would need.
++//
++//===----------------------------------------------------------------------===//
++
++#include "ToyMCTargetDesc.h"
++#include "ToyInstPrinter.h"
++#include "ToyMCAsmInfo.h"
++#include "TargetInfo/ToyTargetInfo.h"
++#include "llvm/MC/MCInstrInfo.h"
++#include "llvm/MC/MCRegisterInfo.h"
++#include "llvm/MC/MCSubtargetInfo.h"
++#include "llvm/MC/TargetRegistry.h"
++#include "llvm/Support/Compiler.h"
++#include "llvm/TargetParser/Triple.h"
++
++#define GET_INSTRINFO_MC_DESC
++#include "ToyGenInstrInfo.inc"
++
++#define GET_SUBTARGETINFO_MC_DESC
++#include "ToyGenSubtargetInfo.inc"
++
++#define GET_REGINFO_MC_DESC
++#include "ToyGenRegisterInfo.inc"
++
++using namespace llvm;
++
++static MCInstrInfo *createToyMCInstrInfo() {
++  MCInstrInfo *X = new MCInstrInfo();
++  InitToyMCInstrInfo(X);
++  return X;
++}
++
++static MCRegisterInfo *createToyMCRegisterInfo(const Triple & /*TT*/) {
++  MCRegisterInfo *X = new MCRegisterInfo();
++  // LR holds the return address.
++  InitToyMCRegisterInfo(X, Toy::LR);
++  return X;
++}
++
++static MCSubtargetInfo *createToyMCSubtargetInfo(const Triple &TT,
++                                                 StringRef CPU, StringRef FS) {
++  if (CPU.empty())
++    CPU = "generic";
++  return createToyMCSubtargetInfoImpl(TT, CPU, /*TuneCPU=*/CPU, FS);
++}
++
++static MCInstPrinter *createToyMCInstPrinter(const Triple & /*T*/,
++                                             unsigned SyntaxVariant,
++                                             const MCAsmInfo &MAI,
++                                             const MCInstrInfo &MII,
++                                             const MCRegisterInfo &MRI) {
++  if (SyntaxVariant != 0)
++    return nullptr;
++  return new ToyInstPrinter(MAI, MII, MRI);
++}
++
++extern "C" LLVM_ABI LLVM_EXTERNAL_VISIBILITY void LLVMInitializeToyTargetMC() {
++  Target &T = getTheToyTarget();
++  RegisterMCAsmInfo<ToyMCAsmInfo> X(T);
++  TargetRegistry::RegisterMCInstrInfo(T, createToyMCInstrInfo);
++  TargetRegistry::RegisterMCRegInfo(T, createToyMCRegisterInfo);
++  TargetRegistry::RegisterMCSubtargetInfo(T, createToyMCSubtargetInfo);
++  TargetRegistry::RegisterMCInstPrinter(T, createToyMCInstPrinter);
++}
+\ No newline at end of file
+diff --git a/llvm/lib/Target/Toy/MCTargetDesc/ToyMCTargetDesc.h b/llvm/lib/Target/Toy/MCTargetDesc/ToyMCTargetDesc.h
+new file mode 100644
+index 000000000000..705bb725624b
+--- /dev/null
++++ b/llvm/lib/Target/Toy/MCTargetDesc/ToyMCTargetDesc.h
+@@ -0,0 +1,30 @@
++//===-- ToyMCTargetDesc.h - Toy target descriptions -------------*- C++ -*-===//
++//
++// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
++// See https://llvm.org/LICENSE.txt for license information.
++// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++//
++//===----------------------------------------------------------------------===//
++//
++// STEP 3 (MC layer): makes the TableGen-generated enums visible to the rest of
++// the backend:
++//   Toy::R0 ... Toy::LR        (ToyGenRegisterInfo.inc,  GET_REGINFO_ENUM)
++//   Toy::ADD, Toy::LW, ...     (ToyGenInstrInfo.inc,     GET_INSTRINFO_ENUM)
++//   subtarget feature bits     (ToyGenSubtargetInfo.inc, GET_SUBTARGETINFO_ENUM)
++//
++//===----------------------------------------------------------------------===//
++
++#ifndef LLVM_LIB_TARGET_TOY_MCTARGETDESC_TOYMCTARGETDESC_H
++#define LLVM_LIB_TARGET_TOY_MCTARGETDESC_TOYMCTARGETDESC_H
++
++#define GET_REGINFO_ENUM
++#include "ToyGenRegisterInfo.inc"
++
++#define GET_INSTRINFO_ENUM
++#define GET_INSTRINFO_MC_HELPER_DECLS
++#include "ToyGenInstrInfo.inc"
++
++#define GET_SUBTARGETINFO_ENUM
++#include "ToyGenSubtargetInfo.inc"
++
++#endif // LLVM_LIB_TARGET_TOY_MCTARGETDESC_TOYMCTARGETDESC_H
+\ No newline at end of file
+diff --git a/llvm/lib/Target/Toy/TargetInfo/CMakeLists.txt b/llvm/lib/Target/Toy/TargetInfo/CMakeLists.txt
+new file mode 100644
+index 000000000000..71fbcb52430b
+--- /dev/null
++++ b/llvm/lib/Target/Toy/TargetInfo/CMakeLists.txt
+@@ -0,0 +1,11 @@
++# STEP 1: the TargetInfo library only registers the name "toy".
++add_llvm_component_library(LLVMToyInfo
++  ToyTargetInfo.cpp
++
++  LINK_COMPONENTS
++  MC
++  Support
++
++  ADD_TO_COMPONENT
++  Toy
++  )
+\ No newline at end of file
+diff --git a/llvm/lib/Target/Toy/TargetInfo/ToyTargetInfo.cpp b/llvm/lib/Target/Toy/TargetInfo/ToyTargetInfo.cpp
+new file mode 100644
+index 000000000000..b68dbdf81efb
+--- /dev/null
++++ b/llvm/lib/Target/Toy/TargetInfo/ToyTargetInfo.cpp
+@@ -0,0 +1,41 @@
++//===-- ToyTargetInfo.cpp - Toy target registration ----------------------===//
++//
++// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
++// See https://llvm.org/LICENSE.txt for license information.
++// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++//
++//===----------------------------------------------------------------------===//
++//
++// STEP 1 of the Toy bring-up (bringup-wiki, "A Minimal Toy Target").
++//
++// This is the smallest piece of a backend: it gives the target a name in the
++// TargetRegistry. Every other library (MC, CodeGen) attaches its factories to
++// the Target object returned by getTheToyTarget().
++//
++// Toy has no Triple::ArchType of its own (that would mean editing Triple.h,
++// which almost every LLVM file includes). Instead the target is found by name:
++//   llc -march=toy   ->  TargetRegistry::lookupTarget("toy", ...)
++// The arch-match callback therefore always returns false, so Toy never claims
++// a triple and cannot change how other triples are resolved.
++//
++//===----------------------------------------------------------------------===//
++
++#include "TargetInfo/ToyTargetInfo.h"
++#include "llvm/MC/TargetRegistry.h"
++#include "llvm/Support/Compiler.h"
++
++using namespace llvm;
++
++Target &llvm::getTheToyTarget() {
++  static Target TheToyTarget;
++  return TheToyTarget;
++}
++
++extern "C" LLVM_ABI LLVM_EXTERNAL_VISIBILITY void LLVMInitializeToyTargetInfo() {
++  TargetRegistry::RegisterTarget(
++      getTheToyTarget(), /*Name=*/"toy",
++      /*ShortDesc=*/"Toy 32-bit RISC (tutorial backend)",
++      /*BackendName=*/"Toy",
++      /*ArchMatchFn=*/[](Triple::ArchType) { return false; },
++      /*HasJIT=*/false);
++}
+\ No newline at end of file
+diff --git a/llvm/lib/Target/Toy/TargetInfo/ToyTargetInfo.h b/llvm/lib/Target/Toy/TargetInfo/ToyTargetInfo.h
+new file mode 100644
+index 000000000000..71baf9e7444a
+--- /dev/null
++++ b/llvm/lib/Target/Toy/TargetInfo/ToyTargetInfo.h
+@@ -0,0 +1,25 @@
++//===-- ToyTargetInfo.h - Toy target registration ---------------*- C++ -*-===//
++//
++// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
++// See https://llvm.org/LICENSE.txt for license information.
++// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++//
++//===----------------------------------------------------------------------===//
++//
++// Declares the single Target object for Toy. ToyMCTargetDesc.cpp attaches the
++// MC factories to it and ToyTargetMachine.cpp attaches the TargetMachine.
++//
++//===----------------------------------------------------------------------===//
++
++#ifndef LLVM_LIB_TARGET_TOY_TARGETINFO_TOYTARGETINFO_H
++#define LLVM_LIB_TARGET_TOY_TARGETINFO_TOYTARGETINFO_H
++
++namespace llvm {
++
++class Target;
++
++Target &getTheToyTarget();
++
++} // namespace llvm
++
++#endif // LLVM_LIB_TARGET_TOY_TARGETINFO_TOYTARGETINFO_H
+\ No newline at end of file
+diff --git a/llvm/lib/Target/Toy/Toy.h b/llvm/lib/Target/Toy/Toy.h
+new file mode 100644
+index 000000000000..1504614a4e1b
+--- /dev/null
++++ b/llvm/lib/Target/Toy/Toy.h
+@@ -0,0 +1,32 @@
++//===-- Toy.h - Top-level interface for the Toy backend --------*- C++ -*-===//
++//
++// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
++// See https://llvm.org/LICENSE.txt for license information.
++// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++//
++//===----------------------------------------------------------------------===//
++//
++// Entry points shared between the Toy CodeGen files: the instruction
++// selector pass (ToyISelDAGToDAG.cpp) and the asm printer pass
++// (ToyAsmPrinter.cpp), plus their legacy-pass-manager initializers, which
++// ToyTargetMachine.cpp calls from LLVMInitializeToyTarget().
++//
++//===----------------------------------------------------------------------===//
++
++#ifndef LLVM_LIB_TARGET_TOY_TOY_H
++#define LLVM_LIB_TARGET_TOY_TOY_H
++
++#include "MCTargetDesc/ToyMCTargetDesc.h"
++
++namespace llvm {
++class FunctionPass;
++class PassRegistry;
++class ToyTargetMachine;
++
++FunctionPass *createToyISelDag(ToyTargetMachine &TM);
++
++void initializeToyDAGToDAGISelLegacyPass(PassRegistry &);
++void initializeToyAsmPrinterPass(PassRegistry &);
++} // namespace llvm
++
++#endif // LLVM_LIB_TARGET_TOY_TOY_H
+\ No newline at end of file
+diff --git a/llvm/lib/Target/Toy/Toy.td b/llvm/lib/Target/Toy/Toy.td
+new file mode 100644
+index 000000000000..ce1267c35775
+--- /dev/null
++++ b/llvm/lib/Target/Toy/Toy.td
+@@ -0,0 +1,47 @@
++//===-- Toy.td - Describe the Toy target machine -----------*- tablegen -*-===//
++//
++// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
++// See https://llvm.org/LICENSE.txt for license information.
++// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++//
++//===----------------------------------------------------------------------===//
++//
++// STEP 2 of the Toy bring-up: the top-level TableGen file.
++//
++// llvm-tblgen reads this file (and everything it includes) and generates the
++// ToyGen*.inc files listed in CMakeLists.txt:
++//   ToyGenRegisterInfo.inc   <- ToyRegisterInfo.td   (-gen-register-info)
++//   ToyGenInstrInfo.inc      <- ToyInstrInfo.td      (-gen-instr-info)
++//   ToyGenAsmWriter.inc      <- asm strings          (-gen-asm-writer)
++//   ToyGenDAGISel.inc        <- Pat<> / patterns     (-gen-dag-isel)
++//   ToyGenCallingConv.inc    <- ToyCallingConv.td    (-gen-callingconv)
++//   ToyGenSubtargetInfo.inc  <- processors below     (-gen-subtarget)
++//   ToyGenSDNodeInfo.inc     <- ToyISD SDNodes       (-gen-sd-node-info)
++//
++//===----------------------------------------------------------------------===//
++
++include "llvm/Target/Target.td"
++
++include "ToyRegisterInfo.td"
++include "ToyCallingConv.td"
++include "ToySchedule.td"
++include "ToyInstrInfo.td"
++
++// Pointer-typed operands of generic pseudo instructions (e.g. the ones used by
++// target-independent code) use the GPR class on Toy.
++defm : RemapAllTargetPseudoPointerOperands<GPR>;
++
++def ToyInstrInfo : InstrInfo;
++
++// One processor, "generic", with a trivial scheduling model.
++def : ProcessorModel<"generic", ToySchedModel, []>;
++
++def ToyAsmWriter : AsmWriter {
++  string AsmWriterClassName = "InstPrinter";
++  bit isMCAsmWriter = 1;
++}
++
++def Toy : Target {
++  let InstructionSet = ToyInstrInfo;
++  let AssemblyWriters = [ToyAsmWriter];
++}
+\ No newline at end of file
+diff --git a/llvm/lib/Target/Toy/ToyAsmPrinter.cpp b/llvm/lib/Target/Toy/ToyAsmPrinter.cpp
+new file mode 100644
+index 000000000000..fbdd7b6790fb
+--- /dev/null
++++ b/llvm/lib/Target/Toy/ToyAsmPrinter.cpp
+@@ -0,0 +1,61 @@
++//===-- ToyAsmPrinter.cpp - Toy assembly printer --------------------------===//
++//
++// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
++// See https://llvm.org/LICENSE.txt for license information.
++// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++//
++//===----------------------------------------------------------------------===//
++//
++// STEP 7 (AsmPrinter). The last CodeGen pass. The generic AsmPrinter emits
++// sections, labels, globals and function headers; Toy only has to say how a
++// single MachineInstr becomes an MCInst (ToyMCInstLower) and hand it to the
++// MCStreamer, which prints it with ToyInstPrinter.
++//
++//   MachineInstr --ToyMCInstLower--> MCInst --MCAsmStreamer--> ToyInstPrinter
++//
++//===----------------------------------------------------------------------===//
++
++#include "MCTargetDesc/ToyMCTargetDesc.h"
++#include "TargetInfo/ToyTargetInfo.h"
++#include "Toy.h"
++#include "ToyMCInstLower.h"
++#include "llvm/CodeGen/AsmPrinter.h"
++#include "llvm/CodeGen/MachineInstr.h"
++#include "llvm/MC/MCInst.h"
++#include "llvm/MC/MCStreamer.h"
++#include "llvm/MC/TargetRegistry.h"
++#include "llvm/Support/Compiler.h"
++
++using namespace llvm;
++
++#define DEBUG_TYPE "asm-printer"
++
++namespace {
++class ToyAsmPrinter : public AsmPrinter {
++public:
++  static char ID;
++
++  explicit ToyAsmPrinter(TargetMachine &TM,
++                         std::unique_ptr<MCStreamer> Streamer)
++      : AsmPrinter(TM, std::move(Streamer), ID) {}
++
++  StringRef getPassName() const override { return "Toy Assembly Printer"; }
++
++  void emitInstruction(const MachineInstr *MI) override {
++    ToyMCInstLower Lower(OutContext, *this);
++    MCInst Inst;
++    Lower.lower(MI, Inst);
++    EmitToStreamer(*OutStreamer, Inst);
++  }
++};
++} // namespace
++
++char ToyAsmPrinter::ID = 0;
++
++INITIALIZE_PASS(ToyAsmPrinter, "toy-asm-printer", "Toy Assembly Printer",
++                false, false)
++
++extern "C" LLVM_ABI LLVM_EXTERNAL_VISIBILITY void
++LLVMInitializeToyAsmPrinter() {
++  RegisterAsmPrinter<ToyAsmPrinter> X(getTheToyTarget());
++}
+\ No newline at end of file
+diff --git a/llvm/lib/Target/Toy/ToyCallingConv.td b/llvm/lib/Target/Toy/ToyCallingConv.td
+new file mode 100644
+index 000000000000..896e3e6ab846
+--- /dev/null
++++ b/llvm/lib/Target/Toy/ToyCallingConv.td
+@@ -0,0 +1,38 @@
++//===-- ToyCallingConv.td - Toy calling convention ---------*- tablegen -*-===//
++//
++// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
++// See https://llvm.org/LICENSE.txt for license information.
++// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++//
++//===----------------------------------------------------------------------===//
++//
++// STEP 5 (calling convention), from the bring-up wiki's Toy machine:
++//
++//   arguments : r0-r3, then 4-byte stack slots
++//   return    : r0 (and r1 for the high half of an i64)
++//   preserved : r8-r11 and lr (callee-saved)
++//
++// -gen-callingconv emits CC_Toy and RetCC_Toy as C++ functions that
++// ToyISelLowering.cpp passes to CCState::AnalyzeFormalArguments,
++// AnalyzeCallOperands, AnalyzeReturn and AnalyzeCallResult. CSR_Toy becomes
++// CSR_Toy_SaveList / CSR_Toy_RegMask in ToyGenRegisterInfo.inc.
++//
++//===----------------------------------------------------------------------===//
++
++def CC_Toy : CallingConv<[
++  // i1/i8/i16 arguments are promoted to i32 first.
++  CCIfType<[i1, i8, i16], CCPromoteToType<i32>>,
++
++  // The first four i32 values go in registers.
++  CCIfType<[i32], CCAssignToReg<[R0, R1, R2, R3]>>,
++
++  // The rest go on the stack in 4-byte, 4-aligned slots.
++  CCIfType<[i32], CCAssignToStack<4, 4>>
++]>;
++
++def RetCC_Toy : CallingConv<[
++  CCIfType<[i1, i8, i16], CCPromoteToType<i32>>,
++  CCIfType<[i32], CCAssignToReg<[R0, R1]>>
++]>;
++
++def CSR_Toy : CalleeSavedRegs<(add LR, R8, R9, R10, R11)>;
+\ No newline at end of file
+diff --git a/llvm/lib/Target/Toy/ToyFrameLowering.cpp b/llvm/lib/Target/Toy/ToyFrameLowering.cpp
+new file mode 100644
+index 000000000000..8ea0ca643769
+--- /dev/null
++++ b/llvm/lib/Target/Toy/ToyFrameLowering.cpp
+@@ -0,0 +1,97 @@
++//===-- ToyFrameLowering.cpp - Toy stack frame layout ---------------------===//
++//
++// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
++// See https://llvm.org/LICENSE.txt for license information.
++// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++//
++//===----------------------------------------------------------------------===//
++//
++// STEP 7: prologue / epilogue for Toy.
++//
++// Order inside PrologEpilogInserter:
++//   1. determineCalleeSaves        (which of lr, r8-r11 to save)
++//   2. spill/restore CSRs          (SW/LW via storeRegToStackSlot)
++//   3. calculateFrameObjectOffsets (StackSize = locals + CSRs + call frame)
++//   4. emitPrologue / emitEpilogue (this file)
++//   5. eliminateFrameIndex         (ToyRegisterInfo.cpp)
++//
++//===----------------------------------------------------------------------===//
++
++#include "ToyFrameLowering.h"
++#include "MCTargetDesc/ToyMCTargetDesc.h"
++#include "ToyInstrInfo.h"
++#include "ToySubtarget.h"
++#include "llvm/ADT/BitVector.h"
++#include "llvm/CodeGen/MachineFrameInfo.h"
++#include "llvm/CodeGen/MachineFunction.h"
++#include "llvm/CodeGen/MachineInstrBuilder.h"
++#include "llvm/Support/MathExtras.h"
++
++using namespace llvm;
++
++// Emit "sp = sp + Amount" before MBBI. Small amounts fit ADDI's 16-bit
++// immediate; larger ones go through r12 (caller-saved, never an argument or
++// return register, so it is free at function entry and exit).
++static void adjustSP(MachineBasicBlock &MBB, MachineBasicBlock::iterator MBBI,
++                     const DebugLoc &DL, const TargetInstrInfo &TII,
++                     int64_t Amount, MachineInstr::MIFlag Flag) {
++  if (Amount == 0)
++    return;
++  if (isInt<16>(Amount)) {
++    BuildMI(MBB, MBBI, DL, TII.get(Toy::ADDI), Toy::SP)
++        .addReg(Toy::SP)
++        .addImm(Amount)
++        .setMIFlag(Flag);
++    return;
++  }
++  BuildMI(MBB, MBBI, DL, TII.get(Toy::LI), Toy::R12)
++      .addImm(Amount)
++      .setMIFlag(Flag);
++  BuildMI(MBB, MBBI, DL, TII.get(Toy::ADD), Toy::SP)
++      .addReg(Toy::SP)
++      .addReg(Toy::R12, RegState::Kill)
++      .setMIFlag(Flag);
++}
++
++void ToyFrameLowering::emitPrologue(MachineFunction &MF,
++                                    MachineBasicBlock &MBB) const {
++  MachineFrameInfo &MFI = MF.getFrameInfo();
++  const TargetInstrInfo &TII = *STI.getInstrInfo();
++
++  // Keep SP 8-byte aligned, even in leaf functions.
++  uint64_t StackSize = alignTo(MFI.getStackSize(), getStackAlign());
++  MFI.setStackSize(StackSize);
++
++  MachineBasicBlock::iterator MBBI = MBB.begin();
++  DebugLoc DL = MBBI != MBB.end() ? MBBI->getDebugLoc() : DebugLoc();
++  adjustSP(MBB, MBBI, DL, TII, -(int64_t)StackSize, MachineInstr::FrameSetup);
++}
++
++void ToyFrameLowering::emitEpilogue(MachineFunction &MF,
++                                    MachineBasicBlock &MBB) const {
++  const MachineFrameInfo &MFI = MF.getFrameInfo();
++  const TargetInstrInfo &TII = *STI.getInstrInfo();
++
++  // Insert just before the RET (after the callee-saved register reloads).
++  MachineBasicBlock::iterator MBBI = MBB.getFirstTerminator();
++  DebugLoc DL = MBBI != MBB.end() ? MBBI->getDebugLoc() : DebugLoc();
++  adjustSP(MBB, MBBI, DL, TII, (int64_t)MFI.getStackSize(),
++           MachineInstr::FrameDestroy);
++}
++
++// With a reserved call frame the call-frame pseudos do nothing: delete them.
++MachineBasicBlock::iterator ToyFrameLowering::eliminateCallFramePseudoInstr(
++    MachineFunction &MF, MachineBasicBlock &MBB,
++    MachineBasicBlock::iterator I) const {
++  return MBB.erase(I);
++}
++
++void ToyFrameLowering::determineCalleeSaves(MachineFunction &MF,
++                                            BitVector &SavedRegs,
++                                            RegScavenger *RS) const {
++  // Default: save every callee-saved register the function writes.
++  TargetFrameLowering::determineCalleeSaves(MF, SavedRegs, RS);
++  // CALL overwrites LR, and RET needs the original value back.
++  if (MF.getFrameInfo().hasCalls())
++    SavedRegs.set(Toy::LR);
++}
+\ No newline at end of file
+diff --git a/llvm/lib/Target/Toy/ToyFrameLowering.h b/llvm/lib/Target/Toy/ToyFrameLowering.h
+new file mode 100644
+index 000000000000..d26017b11b4c
+--- /dev/null
++++ b/llvm/lib/Target/Toy/ToyFrameLowering.h
+@@ -0,0 +1,67 @@
++//===-- ToyFrameLowering.h - Toy stack frame layout -------------*- C++ -*-===//
++//
++// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
++// See https://llvm.org/LICENSE.txt for license information.
++// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++//
++//===----------------------------------------------------------------------===//
++//
++// STEP 7 (frame lowering). Called by PrologEpilogInserter (PEI) after register
++// allocation. See frame-wiki, "TargetFrameLowering hooks" and "The PEI pass".
++//
++// Toy's frame (stack grows down, 8-byte aligned, no frame pointer):
++//
++//      incoming SP -> +---------------------------+
++//                     | incoming stack args (>4)  |  fixed objects, offset >= 0
++//                     +---------------------------+
++//                     | callee-saved regs (lr...) |
++//                     | locals and spill slots    |
++//                     | outgoing call args        |  reserved call frame
++//    SP after prologue+---------------------------+
++//
++// The prologue is a single "addi sp, sp, -N", the epilogue "addi sp, sp, N".
++//
++//===----------------------------------------------------------------------===//
++
++#ifndef LLVM_LIB_TARGET_TOY_TOYFRAMELOWERING_H
++#define LLVM_LIB_TARGET_TOY_TOYFRAMELOWERING_H
++
++#include "llvm/CodeGen/TargetFrameLowering.h"
++
++namespace llvm {
++
++class ToySubtarget;
++
++class ToyFrameLowering : public TargetFrameLowering {
++  const ToySubtarget &STI;
++
++public:
++  explicit ToyFrameLowering(const ToySubtarget &STI)
++      : TargetFrameLowering(StackGrowsDown, /*StackAlignment=*/Align(8),
++                            /*LocalAreaOffset=*/0),
++        STI(STI) {}
++
++  void emitPrologue(MachineFunction &MF, MachineBasicBlock &MBB) const override;
++  void emitEpilogue(MachineFunction &MF, MachineBasicBlock &MBB) const override;
++
++  // The outgoing argument area is part of the fixed frame, so SP does not move
++  // around calls and ADJCALLSTACKDOWN/UP can simply be deleted.
++  bool hasReservedCallFrame(const MachineFunction &) const override {
++    return true;
++  }
++  MachineBasicBlock::iterator
++  eliminateCallFramePseudoInstr(MachineFunction &MF, MachineBasicBlock &MBB,
++                                MachineBasicBlock::iterator I) const override;
++
++  // Make sure LR is saved in any function that makes a call.
++  void determineCalleeSaves(MachineFunction &MF, BitVector &SavedRegs,
++                            RegScavenger *RS = nullptr) const override;
++
++protected:
++  // No frame pointer: everything is addressed relative to SP.
++  bool hasFPImpl(const MachineFunction &) const override { return false; }
++};
++
++} // namespace llvm
++
++#endif // LLVM_LIB_TARGET_TOY_TOYFRAMELOWERING_H
+\ No newline at end of file
+diff --git a/llvm/lib/Target/Toy/ToyISelDAGToDAG.cpp b/llvm/lib/Target/Toy/ToyISelDAGToDAG.cpp
+new file mode 100644
+index 000000000000..01920deefda8
+--- /dev/null
++++ b/llvm/lib/Target/Toy/ToyISelDAGToDAG.cpp
+@@ -0,0 +1,110 @@
++//===-- ToyISelDAGToDAG.cpp - Toy instruction selector --------------------===//
++//
++// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
++// See https://llvm.org/LICENSE.txt for license information.
++// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++//
++//===----------------------------------------------------------------------===//
++//
++// STEP 6 (instruction selection). Turns the legalized SelectionDAG into Toy
++// MachineSDNodes.
++//
++// Almost everything is done by the generated matcher table
++// (ToyGenDAGISel.inc, from the patterns in ToyInstrInfo.td). Hand-written
++// code is only needed for:
++//   - ISD::FrameIndex used as a value ("address of a local")  -> ADDI fi, 0
++//   - the ADDR ComplexPattern (selectAddr) that splits an address into
++//     base register / frame index + 16-bit offset for LW/SW/LB/...
++// See selectiondag-wiki, "Instruction Selection" and "Matcher Interpreter".
++//
++//===----------------------------------------------------------------------===//
++
++#include "MCTargetDesc/ToyMCTargetDesc.h"
++#include "Toy.h"
++#include "ToyTargetMachine.h"
++#include "llvm/CodeGen/SelectionDAGISel.h"
++#include "llvm/Support/MathExtras.h"
++
++using namespace llvm;
++
++#define DEBUG_TYPE "toy-isel"
++#define PASS_NAME "Toy DAG->DAG Pattern Instruction Selection"
++
++namespace {
++
++class ToyDAGToDAGISel : public SelectionDAGISel {
++public:
++  explicit ToyDAGToDAGISel(ToyTargetMachine &TM) : SelectionDAGISel(TM) {}
++
++  void Select(SDNode *N) override;
++
++  // ComplexPattern "ADDR" (ToyInstrInfo.td): Base is a register or a
++  // TargetFrameIndex, Offset a 16-bit TargetConstant.
++  bool selectAddr(SDValue Addr, SDValue &Base, SDValue &Offset);
++
++// The generated matcher: SelectCode(), CheckComplexPattern(), ...
++#include "ToyGenDAGISel.inc"
++};
++
++class ToyDAGToDAGISelLegacy : public SelectionDAGISelLegacy {
++public:
++  static char ID;
++  explicit ToyDAGToDAGISelLegacy(ToyTargetMachine &TM)
++      : SelectionDAGISelLegacy(ID, std::make_unique<ToyDAGToDAGISel>(TM)) {}
++};
++
++} // namespace
++
++char ToyDAGToDAGISelLegacy::ID = 0;
++
++INITIALIZE_PASS(ToyDAGToDAGISelLegacy, DEBUG_TYPE, PASS_NAME, false, false)
++
++FunctionPass *llvm::createToyISelDag(ToyTargetMachine &TM) {
++  return new ToyDAGToDAGISelLegacy(TM);
++}
++
++void ToyDAGToDAGISel::Select(SDNode *N) {
++  if (N->isMachineOpcode()) {
++    N->setNodeId(-1);
++    return; // already selected
++  }
++
++  SDLoc DL(N);
++  if (N->getOpcode() == ISD::FrameIndex) {
++    // %p = alloca i32  used as a value  ->  addi rd, <fi>, 0
++    // eliminateFrameIndex later turns <fi> into sp and fixes the offset.
++    int FI = cast<FrameIndexSDNode>(N)->getIndex();
++    SDValue TFI = CurDAG->getTargetFrameIndex(FI, MVT::i32);
++    SDValue Zero = CurDAG->getTargetConstant(0, DL, MVT::i32);
++    CurDAG->SelectNodeTo(N, Toy::ADDI, MVT::i32, TFI, Zero);
++    return;
++  }
++
++  SelectCode(N);
++}
++
++bool ToyDAGToDAGISel::selectAddr(SDValue Addr, SDValue &Base,
++                                 SDValue &Offset) {
++  SDLoc DL(Addr);
++
++  auto baseOf = [&](SDValue V) {
++    if (auto *FIN = dyn_cast<FrameIndexSDNode>(V))
++      return CurDAG->getTargetFrameIndex(FIN->getIndex(), MVT::i32);
++    return V;
++  };
++
++  // base + constant that fits in 16 bits  ->  off(base)
++  if (CurDAG->isBaseWithConstantOffset(Addr)) {
++    int64_t C = cast<ConstantSDNode>(Addr.getOperand(1))->getSExtValue();
++    if (isInt<16>(C)) {
++      Base = baseOf(Addr.getOperand(0));
++      Offset = CurDAG->getTargetConstant(C, DL, MVT::i32);
++      return true;
++    }
++  }
++
++  // anything else  ->  0(base)
++  Base = baseOf(Addr);
++  Offset = CurDAG->getTargetConstant(0, DL, MVT::i32);
++  return true;
++}
+\ No newline at end of file
+diff --git a/llvm/lib/Target/Toy/ToyISelLowering.cpp b/llvm/lib/Target/Toy/ToyISelLowering.cpp
+new file mode 100644
+index 000000000000..bd843fd1500f
+--- /dev/null
++++ b/llvm/lib/Target/Toy/ToyISelLowering.cpp
+@@ -0,0 +1,362 @@
++//===-- ToyISelLowering.cpp - Toy DAG lowering ----------------------------===//
++//
++// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
++// See https://llvm.org/LICENSE.txt for license information.
++// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++//
++//===----------------------------------------------------------------------===//
++//
++// STEP 5 (TargetLowering) and STEP 8 (calls).
++//
++// SelectionDAGBuilder turns LLVM IR into a target-independent DAG, but it asks
++// this class for everything that depends on the ABI:
++//
++//   define i32 @f(i32 %a, i32 %b)   -> LowerFormalArguments: CopyFromReg r0/r1
++//   call i32 @g(i32 %x)             -> LowerCall:  CALLSEQ_START, CopyToReg r0,
++//                                      ToyISD::CALL, CALLSEQ_END, CopyFromReg r0
++//   ret i32 %v                      -> LowerReturn: CopyToReg r0, ToyISD::RET_GLUE
++//   @global                         -> LowerOperation: ToyISD::WRAPPER (-> LA)
++//
++// The constructor tells the legalizer which operations Toy cannot do, so it
++// rewrites them (Expand) into ones that it can.
++//
++//===----------------------------------------------------------------------===//
++
++#include "ToyISelLowering.h"
++#include "MCTargetDesc/ToyMCTargetDesc.h"
++#include "ToySubtarget.h"
++#include "llvm/CodeGen/CallingConvLower.h"
++#include "llvm/CodeGen/MachineFrameInfo.h"
++#include "llvm/CodeGen/MachineFunction.h"
++#include "llvm/CodeGen/MachineRegisterInfo.h"
++#include "llvm/CodeGen/SelectionDAGNodes.h"
++#include "llvm/IR/Function.h"
++#include "llvm/Support/ErrorHandling.h"
++
++using namespace llvm;
++
++#define DEBUG_TYPE "toy-lower"
++
++// CC_Toy and RetCC_Toy, generated from ToyCallingConv.td.
++#include "ToyGenCallingConv.inc"
++
++ToyTargetLowering::ToyTargetLowering(const TargetMachine &TM,
++                                     const ToySubtarget &STI)
++    : TargetLowering(TM, STI), STI(STI) {
++  // i32 is the only legal type; it lives in GPR. Everything narrower is
++  // promoted to i32, everything wider is split into i32 halves.
++  addRegisterClass(MVT::i32, &Toy::GPRRegClass);
++  computeRegisterProperties(STI.getRegisterInfo());
++
++  setStackPointerRegisterToSaveRestore(Toy::SP);
++
++  // SEQ/SLT/... produce exactly 0 or 1.
++  setBooleanContents(ZeroOrOneBooleanContent);
++
++  // Addresses of globals need a Toy node (WRAPPER -> LA).
++  setOperationAction(ISD::GlobalAddress, MVT::i32, Custom);
++  setOperationAction(ISD::ExternalSymbol, MVT::i32, Custom);
++
++  // Branches: Toy only has "branch if register is (non)zero", so a fused
++  // compare-and-branch (BR_CC) becomes setcc + brcond.
++  setOperationAction(ISD::BR_CC, MVT::i32, Expand);
++  setOperationAction(ISD::BR_JT, MVT::Other, Expand);
++  setOperationAction(ISD::BRIND, MVT::Other, Expand);
++  setOperationAction(ISD::SELECT_CC, MVT::i32, Expand);
++  setMinimumJumpTableEntries(UINT_MAX); // never build jump tables
++
++  // No instructions for these; the legalizer open-codes them.
++  for (unsigned Op :
++       {ISD::SDIVREM, ISD::UDIVREM, ISD::SMUL_LOHI, ISD::UMUL_LOHI,
++        ISD::MULHS, ISD::MULHU, ISD::ROTL, ISD::ROTR, ISD::BSWAP, ISD::CTPOP,
++        ISD::CTLZ, ISD::CTTZ, ISD::SHL_PARTS, ISD::SRA_PARTS, ISD::SRL_PARTS,
++        ISD::UADDO, ISD::USUBO, ISD::SADDO, ISD::SSUBO, ISD::UADDO_CARRY,
++        ISD::USUBO_CARRY, ISD::DYNAMIC_STACKALLOC, ISD::STACKSAVE,
++        ISD::STACKRESTORE})
++    setOperationAction(Op, MVT::i32, Expand);
++
++  // sext_inreg (e.g. "trunc to i8 then sext") becomes shl + sra.
++  for (MVT VT : {MVT::i1, MVT::i8, MVT::i16})
++    setOperationAction(ISD::SIGN_EXTEND_INREG, VT, Expand);
++
++  // There is no 1-bit load: load a byte instead.
++  for (unsigned Ext : {ISD::EXTLOAD, ISD::ZEXTLOAD, ISD::SEXTLOAD})
++    setLoadExtAction(Ext, MVT::i32, MVT::i1, Promote);
++
++  setMinFunctionAlignment(Align(4));
++}
++
++//===----------------------------------------------------------------------===//
++// Custom lowering
++//===----------------------------------------------------------------------===//
++
++SDValue ToyTargetLowering::LowerOperation(SDValue Op, SelectionDAG &DAG) const {
++  switch (Op.getOpcode()) {
++  case ISD::GlobalAddress:
++    return lowerGlobalAddress(Op, DAG);
++  case ISD::ExternalSymbol:
++    return lowerExternalSymbol(Op, DAG);
++  default:
++    llvm_unreachable("Toy: unexpected operation marked Custom");
++  }
++}
++
++// (GlobalAddress @g+off)  ->  (ToyISD::WRAPPER (TargetGlobalAddress @g+off))
++// which ToyInstrInfo.td selects as "la rd, g+off".
++SDValue ToyTargetLowering::lowerGlobalAddress(SDValue Op,
++                                              SelectionDAG &DAG) const {
++  SDLoc DL(Op);
++  const auto *GA = cast<GlobalAddressSDNode>(Op);
++  SDValue Target = DAG.getTargetGlobalAddress(GA->getGlobal(), DL, MVT::i32,
++                                              GA->getOffset());
++  return DAG.getNode(ToyISD::WRAPPER, DL, MVT::i32, Target);
++}
++
++SDValue ToyTargetLowering::lowerExternalSymbol(SDValue Op,
++                                               SelectionDAG &DAG) const {
++  SDLoc DL(Op);
++  const auto *ES = cast<ExternalSymbolSDNode>(Op);
++  SDValue Target = DAG.getTargetExternalSymbol(ES->getSymbol(), MVT::i32);
++  return DAG.getNode(ToyISD::WRAPPER, DL, MVT::i32, Target);
++}
++
++//===----------------------------------------------------------------------===//
++// Calling convention helpers
++//===----------------------------------------------------------------------===//
++
++// A small value (i8, i16, i1) assigned to a 32-bit location must be widened
++// the way the calling convention says.
++static SDValue extendToLoc(SDValue Val, const CCValAssign &VA,
++                           SelectionDAG &DAG, const SDLoc &DL) {
++  switch (VA.getLocInfo()) {
++  case CCValAssign::Full:
++    return Val;
++  case CCValAssign::SExt:
++    return DAG.getNode(ISD::SIGN_EXTEND, DL, VA.getLocVT(), Val);
++  case CCValAssign::ZExt:
++    return DAG.getNode(ISD::ZERO_EXTEND, DL, VA.getLocVT(), Val);
++  case CCValAssign::AExt:
++    return DAG.getNode(ISD::ANY_EXTEND, DL, VA.getLocVT(), Val);
++  default:
++    llvm_unreachable("Toy: unexpected CCValAssign::LocInfo");
++  }
++}
++
++// The reverse: a 32-bit location that holds a narrower value.
++static SDValue truncateFromLoc(SDValue Val, const CCValAssign &VA,
++                               SelectionDAG &DAG, const SDLoc &DL) {
++  switch (VA.getLocInfo()) {
++  case CCValAssign::Full:
++    return Val;
++  case CCValAssign::SExt:
++    Val = DAG.getNode(ISD::AssertSext, DL, VA.getLocVT(), Val,
++                      DAG.getValueType(VA.getValVT()));
++    break;
++  case CCValAssign::ZExt:
++    Val = DAG.getNode(ISD::AssertZext, DL, VA.getLocVT(), Val,
++                      DAG.getValueType(VA.getValVT()));
++    break;
++  case CCValAssign::AExt:
++    break;
++  default:
++    llvm_unreachable("Toy: unexpected CCValAssign::LocInfo");
++  }
++  return DAG.getNode(ISD::TRUNCATE, DL, VA.getValVT(), Val);
++}
++
++//===----------------------------------------------------------------------===//
++// Incoming arguments
++//===----------------------------------------------------------------------===//
++
++SDValue ToyTargetLowering::LowerFormalArguments(
++    SDValue Chain, CallingConv::ID CallConv, bool IsVarArg,
++    const SmallVectorImpl<ISD::InputArg> &Ins, const SDLoc &DL,
++    SelectionDAG &DAG, SmallVectorImpl<SDValue> &InVals) const {
++  if (IsVarArg)
++    report_fatal_error("Toy: variadic functions are not supported");
++
++  MachineFunction &MF = DAG.getMachineFunction();
++  MachineFrameInfo &MFI = MF.getFrameInfo();
++  MachineRegisterInfo &MRI = MF.getRegInfo();
++
++  // Ask CC_Toy where each argument lives.
++  SmallVector<CCValAssign, 16> ArgLocs;
++  CCState CCInfo(CallConv, IsVarArg, MF, ArgLocs, *DAG.getContext());
++  CCInfo.AnalyzeFormalArguments(Ins, CC_Toy);
++
++  for (const CCValAssign &VA : ArgLocs) {
++    SDValue ArgValue;
++    if (VA.isRegLoc()) {
++      // r0-r3: the physical register is live into the function; copy it into
++      // a virtual register so the allocator is free to move it.
++      Register VReg = MRI.createVirtualRegister(&Toy::GPRRegClass);
++      MRI.addLiveIn(VA.getLocReg(), VReg);
++      ArgValue = DAG.getCopyFromReg(Chain, DL, VReg, VA.getLocVT());
++    } else {
++      // Stack argument: a fixed object at a non-negative offset from the
++      // incoming SP (the caller's outgoing-argument area).
++      assert(VA.isMemLoc());
++      int FI = MFI.CreateFixedObject(4, VA.getLocMemOffset(),
++                                     /*IsImmutable=*/true);
++      SDValue FIN = DAG.getFrameIndex(FI, MVT::i32);
++      ArgValue = DAG.getLoad(VA.getLocVT(), DL, Chain, FIN,
++                             MachinePointerInfo::getFixedStack(MF, FI));
++    }
++    InVals.push_back(truncateFromLoc(ArgValue, VA, DAG, DL));
++  }
++  return Chain;
++}
++
++//===----------------------------------------------------------------------===//
++// Calls
++//===----------------------------------------------------------------------===//
++
++SDValue ToyTargetLowering::LowerCall(TargetLowering::CallLoweringInfo &CLI,
++                                     SmallVectorImpl<SDValue> &InVals) const {
++  SelectionDAG &DAG = CLI.DAG;
++  SDLoc &DL = CLI.DL;
++  SmallVectorImpl<ISD::OutputArg> &Outs = CLI.Outs;
++  SmallVectorImpl<SDValue> &OutVals = CLI.OutVals;
++  SmallVectorImpl<ISD::InputArg> &Ins = CLI.Ins;
++  SDValue Chain = CLI.Chain;
++  SDValue Callee = CLI.Callee;
++  CallingConv::ID CallConv = CLI.CallConv;
++  bool IsVarArg = CLI.IsVarArg;
++
++  CLI.IsTailCall = false; // Toy does not implement tail calls
++  if (IsVarArg)
++    report_fatal_error("Toy: calls to variadic functions are not supported");
++
++  MachineFunction &MF = DAG.getMachineFunction();
++
++  // 1. Where does each outgoing argument go?
++  SmallVector<CCValAssign, 16> ArgLocs;
++  CCState CCInfo(CallConv, IsVarArg, MF, ArgLocs, *DAG.getContext());
++  CCInfo.AnalyzeCallOperands(Outs, CC_Toy);
++  unsigned NumBytes = CCInfo.getStackSize();
++
++  // 2. Open the call sequence (ADJCALLSTACKDOWN).
++  Chain = DAG.getCALLSEQ_START(Chain, NumBytes, 0, DL);
++
++  // 3. Registers and stack stores for the arguments.
++  SmallVector<std::pair<Register, SDValue>, 4> RegsToPass;
++  SmallVector<SDValue, 8> MemOpChains;
++  SDValue StackPtr;
++  for (unsigned I = 0, E = ArgLocs.size(); I != E; ++I) {
++    const CCValAssign &VA = ArgLocs[I];
++    SDValue Arg = extendToLoc(OutVals[I], VA, DAG, DL);
++    if (VA.isRegLoc()) {
++      RegsToPass.push_back({VA.getLocReg(), Arg});
++      continue;
++    }
++    // Stack arguments go at SP + offset (the reserved outgoing area).
++    if (!StackPtr)
++      StackPtr = DAG.getCopyFromReg(Chain, DL, Toy::SP, MVT::i32);
++    SDValue Addr = DAG.getNode(ISD::ADD, DL, MVT::i32, StackPtr,
++                               DAG.getIntPtrConstant(VA.getLocMemOffset(), DL));
++    MemOpChains.push_back(DAG.getStore(Chain, DL, Arg, Addr,
++                                       MachinePointerInfo()));
++  }
++  if (!MemOpChains.empty())
++    Chain = DAG.getNode(ISD::TokenFactor, DL, MVT::Other, MemOpChains);
++
++  // Copies into r0-r3 are glued together and to the call so nothing can be
++  // scheduled between them and clobber an argument register.
++  SDValue Glue;
++  for (auto &[Reg, Val] : RegsToPass) {
++    Chain = DAG.getCopyToReg(Chain, DL, Reg, Val, Glue);
++    Glue = Chain.getValue(1);
++  }
++
++  // 4. The callee: a direct call uses a target symbol (selected as CALL);
++  //    anything else stays in a register (selected as CALLR).
++  if (auto *G = dyn_cast<GlobalAddressSDNode>(Callee))
++    Callee = DAG.getTargetGlobalAddress(G->getGlobal(), DL, MVT::i32,
++                                        G->getOffset());
++  else if (auto *ES = dyn_cast<ExternalSymbolSDNode>(Callee))
++    Callee = DAG.getTargetExternalSymbol(ES->getSymbol(), MVT::i32);
++
++  // 5. The CALL node: callee, argument registers (so they stay live), the
++  //    register mask (which registers survive the call), and the glue.
++  SmallVector<SDValue, 8> Ops;
++  Ops.push_back(Chain);
++  Ops.push_back(Callee);
++  for (auto &[Reg, Val] : RegsToPass)
++    Ops.push_back(DAG.getRegister(Reg, Val.getValueType()));
++  const TargetRegisterInfo *TRI = STI.getRegisterInfo();
++  Ops.push_back(DAG.getRegisterMask(TRI->getCallPreservedMask(MF, CallConv)));
++  if (Glue.getNode())
++    Ops.push_back(Glue);
++
++  Chain = DAG.getNode(ToyISD::CALL, DL, DAG.getVTList(MVT::Other, MVT::Glue),
++                      Ops);
++  Glue = Chain.getValue(1);
++
++  // 6. Close the call sequence (ADJCALLSTACKUP) and read the results.
++  Chain = DAG.getCALLSEQ_END(Chain, NumBytes, 0, Glue, DL);
++  Glue = Chain.getValue(1);
++
++  return lowerCallResult(Chain, Glue, CallConv, IsVarArg, Ins, DL, DAG, InVals);
++}
++
++SDValue ToyTargetLowering::lowerCallResult(
++    SDValue Chain, SDValue InGlue, CallingConv::ID CallConv, bool IsVarArg,
++    const SmallVectorImpl<ISD::InputArg> &Ins, const SDLoc &DL,
++    SelectionDAG &DAG, SmallVectorImpl<SDValue> &InVals) const {
++  SmallVector<CCValAssign, 4> RVLocs;
++  CCState CCInfo(CallConv, IsVarArg, DAG.getMachineFunction(), RVLocs,
++                 *DAG.getContext());
++  CCInfo.AnalyzeCallResult(Ins, RetCC_Toy);
++
++  for (const CCValAssign &VA : RVLocs) {
++    SDValue Val =
++        DAG.getCopyFromReg(Chain, DL, VA.getLocReg(), VA.getLocVT(), InGlue);
++    Chain = Val.getValue(1);
++    InGlue = Val.getValue(2);
++    InVals.push_back(truncateFromLoc(Val, VA, DAG, DL));
++  }
++  return Chain;
++}
++
++//===----------------------------------------------------------------------===//
++// Return
++//===----------------------------------------------------------------------===//
++
++// Values that do not fit in r0/r1 (e.g. i128) are returned through memory
++// instead (sret demotion, done by the generic code when this returns false).
++bool ToyTargetLowering::CanLowerReturn(
++    CallingConv::ID CallConv, MachineFunction &MF, bool IsVarArg,
++    const SmallVectorImpl<ISD::OutputArg> &Outs, LLVMContext &Context,
++    const Type * /*RetTy*/) const {
++  SmallVector<CCValAssign, 4> RVLocs;
++  CCState CCInfo(CallConv, IsVarArg, MF, RVLocs, Context);
++  return CCInfo.CheckReturn(Outs, RetCC_Toy);
++}
++
++SDValue
++ToyTargetLowering::LowerReturn(SDValue Chain, CallingConv::ID CallConv,
++                               bool IsVarArg,
++                               const SmallVectorImpl<ISD::OutputArg> &Outs,
++                               const SmallVectorImpl<SDValue> &OutVals,
++                               const SDLoc &DL, SelectionDAG &DAG) const {
++  SmallVector<CCValAssign, 4> RVLocs;
++  CCState CCInfo(CallConv, IsVarArg, DAG.getMachineFunction(), RVLocs,
++                 *DAG.getContext());
++  CCInfo.AnalyzeReturn(Outs, RetCC_Toy);
++
++  SDValue Glue;
++  SmallVector<SDValue, 4> RetOps(1, Chain);
++  for (unsigned I = 0, E = RVLocs.size(); I != E; ++I) {
++    const CCValAssign &VA = RVLocs[I];
++    SDValue Val = extendToLoc(OutVals[I], VA, DAG, DL);
++    Chain = DAG.getCopyToReg(Chain, DL, VA.getLocReg(), Val, Glue);
++    Glue = Chain.getValue(1);
++    // Listing the register keeps the copy alive until the RET.
++    RetOps.push_back(DAG.getRegister(VA.getLocReg(), VA.getLocVT()));
++  }
++  RetOps[0] = Chain;
++  if (Glue.getNode())
++    RetOps.push_back(Glue);
++
++  return DAG.getNode(ToyISD::RET_GLUE, DL, MVT::Other, RetOps);
++}
+\ No newline at end of file
+diff --git a/llvm/lib/Target/Toy/ToyISelLowering.h b/llvm/lib/Target/Toy/ToyISelLowering.h
+new file mode 100644
+index 000000000000..b4d68d143796
+--- /dev/null
++++ b/llvm/lib/Target/Toy/ToyISelLowering.h
+@@ -0,0 +1,71 @@
++//===-- ToyISelLowering.h - Toy DAG lowering --------------------*- C++ -*-===//
++//
++// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
++// See https://llvm.org/LICENSE.txt for license information.
++// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++//
++//===----------------------------------------------------------------------===//
++//
++// STEP 5 (TargetLowering). Two jobs:
++//
++//  1. Tell the legalizer what Toy can do (constructor): i32 lives in GPR,
++//     which operations are Legal / Expand / Custom. See selectiondag-wiki,
++//     "Legalization".
++//  2. Build the target-specific DAG for things that have no generic form:
++//     incoming arguments, calls, returns, global addresses.
++//     See callconv-wiki, "LowerFormalArguments", "LowerCall", "LowerReturn".
++//
++//===----------------------------------------------------------------------===//
++
++#ifndef LLVM_LIB_TARGET_TOY_TOYISELLOWERING_H
++#define LLVM_LIB_TARGET_TOY_TOYISELLOWERING_H
++
++#include "ToySelectionDAGInfo.h"
++#include "llvm/CodeGen/SelectionDAG.h"
++#include "llvm/CodeGen/TargetLowering.h"
++
++namespace llvm {
++
++class ToySubtarget;
++
++class ToyTargetLowering : public TargetLowering {
++public:
++  ToyTargetLowering(const TargetMachine &TM, const ToySubtarget &STI);
++
++  SDValue LowerOperation(SDValue Op, SelectionDAG &DAG) const override;
++
++  SDValue LowerFormalArguments(SDValue Chain, CallingConv::ID CallConv,
++                               bool IsVarArg,
++                               const SmallVectorImpl<ISD::InputArg> &Ins,
++                               const SDLoc &DL, SelectionDAG &DAG,
++                               SmallVectorImpl<SDValue> &InVals) const override;
++
++  SDValue LowerCall(TargetLowering::CallLoweringInfo &CLI,
++                    SmallVectorImpl<SDValue> &InVals) const override;
++
++  bool CanLowerReturn(CallingConv::ID CallConv, MachineFunction &MF,
++                      bool IsVarArg,
++                      const SmallVectorImpl<ISD::OutputArg> &Outs,
++                      LLVMContext &Context, const Type *RetTy) const override;
++
++  SDValue LowerReturn(SDValue Chain, CallingConv::ID CallConv, bool IsVarArg,
++                      const SmallVectorImpl<ISD::OutputArg> &Outs,
++                      const SmallVectorImpl<SDValue> &OutVals, const SDLoc &DL,
++                      SelectionDAG &DAG) const override;
++
++private:
++  const ToySubtarget &STI;
++
++  SDValue lowerGlobalAddress(SDValue Op, SelectionDAG &DAG) const;
++  SDValue lowerExternalSymbol(SDValue Op, SelectionDAG &DAG) const;
++
++  SDValue lowerCallResult(SDValue Chain, SDValue InGlue,
++                          CallingConv::ID CallConv, bool IsVarArg,
++                          const SmallVectorImpl<ISD::InputArg> &Ins,
++                          const SDLoc &DL, SelectionDAG &DAG,
++                          SmallVectorImpl<SDValue> &InVals) const;
++};
++
++} // namespace llvm
++
++#endif // LLVM_LIB_TARGET_TOY_TOYISELLOWERING_H
+\ No newline at end of file
+diff --git a/llvm/lib/Target/Toy/ToyInstrInfo.cpp b/llvm/lib/Target/Toy/ToyInstrInfo.cpp
+new file mode 100644
+index 000000000000..9f495f298df9
+--- /dev/null
++++ b/llvm/lib/Target/Toy/ToyInstrInfo.cpp
+@@ -0,0 +1,239 @@
++//===-- ToyInstrInfo.cpp - Toy instruction information --------------------===//
++//
++// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
++// See https://llvm.org/LICENSE.txt for license information.
++// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++//
++//===----------------------------------------------------------------------===//
++//
++// STEP 7/9: TargetInstrInfo hooks for Toy.
++//
++//===----------------------------------------------------------------------===//
++
++#include "ToyInstrInfo.h"
++#include "ToySubtarget.h"
++#include "llvm/CodeGen/MachineFrameInfo.h"
++#include "llvm/CodeGen/MachineInstrBuilder.h"
++#include "llvm/CodeGen/MachineMemOperand.h"
++#include "llvm/Support/ErrorHandling.h"
++
++#define GET_INSTRINFO_CTOR_DTOR
++#include "ToyGenInstrInfo.inc"
++
++using namespace llvm;
++
++// ADJCALLSTACKDOWN/UP are the call-frame setup/destroy pseudos: PEI calls
++// eliminateCallFramePseudoInstr on them.
++ToyInstrInfo::ToyInstrInfo(const ToySubtarget &STI)
++    : ToyGenInstrInfo(STI, RI, Toy::ADJCALLSTACKDOWN, Toy::ADJCALLSTACKUP),
++      RI() {}
++
++// COPY between two GPRs  ->  mv rd, rs
++void ToyInstrInfo::copyPhysReg(MachineBasicBlock &MBB,
++                               MachineBasicBlock::iterator MI,
++                               const DebugLoc &DL, Register DestReg,
++                               Register SrcReg, bool KillSrc,
++                               bool /*RenamableDest*/,
++                               bool /*RenamableSrc*/) const {
++  if (!Toy::GPRRegClass.contains(DestReg, SrcReg))
++    llvm_unreachable("Toy: cannot copy between these registers");
++  BuildMI(MBB, MI, DL, get(Toy::MV), DestReg)
++      .addReg(SrcReg, getKillRegState(KillSrc));
++}
++
++// Spill: sw rs, 0(<frame index>). eliminateFrameIndex later rewrites the frame
++// index into an SP-relative offset.
++void ToyInstrInfo::storeRegToStackSlot(MachineBasicBlock &MBB,
++                                       MachineBasicBlock::iterator MI,
++                                       Register SrcReg, bool IsKill, int FI,
++                                       const TargetRegisterClass * /*RC*/,
++                                       Register /*VReg*/,
++                                       MachineInstr::MIFlag Flags) const {
++  DebugLoc DL = MI != MBB.end() ? MI->getDebugLoc() : DebugLoc();
++  MachineFunction &MF = *MBB.getParent();
++  MachineFrameInfo &MFI = MF.getFrameInfo();
++  MachineMemOperand *MMO = MF.getMachineMemOperand(
++      MachinePointerInfo::getFixedStack(MF, FI), MachineMemOperand::MOStore,
++      MFI.getObjectSize(FI), MFI.getObjectAlign(FI));
++  BuildMI(MBB, MI, DL, get(Toy::SW))
++      .addReg(SrcReg, getKillRegState(IsKill))
++      .addFrameIndex(FI)
++      .addImm(0)
++      .addMemOperand(MMO)
++      .setMIFlag(Flags);
++}
++
++// Reload: lw rd, 0(<frame index>)
++void ToyInstrInfo::loadRegFromStackSlot(MachineBasicBlock &MBB,
++                                        MachineBasicBlock::iterator MI,
++                                        Register DestReg, int FI,
++                                        const TargetRegisterClass * /*RC*/,
++                                        Register /*VReg*/, unsigned /*SubReg*/,
++                                        MachineInstr::MIFlag Flags) const {
++  DebugLoc DL = MI != MBB.end() ? MI->getDebugLoc() : DebugLoc();
++  MachineFunction &MF = *MBB.getParent();
++  MachineFrameInfo &MFI = MF.getFrameInfo();
++  MachineMemOperand *MMO = MF.getMachineMemOperand(
++      MachinePointerInfo::getFixedStack(MF, FI), MachineMemOperand::MOLoad,
++      MFI.getObjectSize(FI), MFI.getObjectAlign(FI));
++  BuildMI(MBB, MI, DL, get(Toy::LW), DestReg)
++      .addFrameIndex(FI)
++      .addImm(0)
++      .addMemOperand(MMO)
++      .setMIFlag(Flags);
++}
++
++// "lw rd, 0(%stack.N)" -> returns rd and sets FrameIndex = N.
++Register ToyInstrInfo::isLoadFromStackSlot(const MachineInstr &MI,
++                                           int &FrameIndex) const {
++  if (MI.getOpcode() == Toy::LW && MI.getOperand(1).isFI() &&
++      MI.getOperand(2).isImm() && MI.getOperand(2).getImm() == 0) {
++    FrameIndex = MI.getOperand(1).getIndex();
++    return MI.getOperand(0).getReg();
++  }
++  return Register();
++}
++
++Register ToyInstrInfo::isStoreToStackSlot(const MachineInstr &MI,
++                                          int &FrameIndex) const {
++  if (MI.getOpcode() == Toy::SW && MI.getOperand(1).isFI() &&
++      MI.getOperand(2).isImm() && MI.getOperand(2).getImm() == 0) {
++    FrameIndex = MI.getOperand(1).getIndex();
++    return MI.getOperand(0).getReg();
++  }
++  return Register();
++}
++
++//===----------------------------------------------------------------------===//
++// Branch analysis
++//===----------------------------------------------------------------------===//
++
++static bool isCondBranch(unsigned Opc) {
++  return Opc == Toy::BNEZ || Opc == Toy::BEQZ;
++}
++
++// Describe the terminators of MBB (see TargetInstrInfo.h for the contract):
++//   fallthrough only           -> TBB = FBB = null, Cond empty
++//   j L                        -> TBB = L, Cond empty
++//   bnez r, L                  -> TBB = L, Cond = {BNEZ, r}
++//   bnez r, L1 ; j L2          -> TBB = L1, FBB = L2, Cond = {BNEZ, r}
++// Returns true if the block cannot be analysed.
++bool ToyInstrInfo::analyzeBranch(MachineBasicBlock &MBB,
++                                 MachineBasicBlock *&TBB,
++                                 MachineBasicBlock *&FBB,
++                                 SmallVectorImpl<MachineOperand> &Cond,
++                                 bool AllowModify) const {
++  TBB = FBB = nullptr;
++  Cond.clear();
++
++  MachineBasicBlock::iterator I = MBB.getLastNonDebugInstr();
++  if (I == MBB.end() || !isUnpredicatedTerminator(*I))
++    return false; // falls through
++
++  // Collect up to two terminators.
++  MachineInstr *Last = &*I;
++  MachineInstr *SecondLast = nullptr;
++  if (I != MBB.begin()) {
++    MachineBasicBlock::iterator J = std::prev(I);
++    while (J != MBB.begin() && J->isDebugInstr())
++      --J;
++    if (!J->isDebugInstr() && isUnpredicatedTerminator(*J))
++      SecondLast = &*J;
++  }
++
++  // Anything other than branches (e.g. RET) or more than two terminators:
++  // leave it alone.
++  unsigned LastOpc = Last->getOpcode();
++  if (LastOpc != Toy::J && !isCondBranch(LastOpc))
++    return true;
++
++  if (!SecondLast) {
++    if (LastOpc == Toy::J) {
++      TBB = Last->getOperand(0).getMBB();
++      return false;
++    }
++    TBB = Last->getOperand(1).getMBB();
++    Cond.push_back(MachineOperand::CreateImm(LastOpc));
++    Cond.push_back(Last->getOperand(0));
++    return false;
++  }
++
++  // Make sure there are no more than two terminators.
++  if (SecondLast != &*MBB.getFirstTerminator())
++    return true;
++
++  unsigned SecondOpc = SecondLast->getOpcode();
++  if (isCondBranch(SecondOpc) && LastOpc == Toy::J) {
++    TBB = SecondLast->getOperand(1).getMBB();
++    Cond.push_back(MachineOperand::CreateImm(SecondOpc));
++    Cond.push_back(SecondLast->getOperand(0));
++    FBB = Last->getOperand(0).getMBB();
++    return false;
++  }
++
++  // Two unconditional jumps: the second is dead.
++  if (SecondOpc == Toy::J && LastOpc == Toy::J) {
++    TBB = SecondLast->getOperand(0).getMBB();
++    if (AllowModify)
++      Last->eraseFromParent();
++    return false;
++  }
++
++  return true;
++}
++
++unsigned ToyInstrInfo::removeBranch(MachineBasicBlock &MBB,
++                                    int *BytesRemoved) const {
++  unsigned Count = 0;
++  MachineBasicBlock::iterator I = MBB.end();
++  while (I != MBB.begin()) {
++    --I;
++    if (I->isDebugInstr())
++      continue;
++    unsigned Opc = I->getOpcode();
++    if (Opc != Toy::J && !isCondBranch(Opc))
++      break;
++    I->eraseFromParent();
++    I = MBB.end();
++    ++Count;
++  }
++  if (BytesRemoved)
++    *BytesRemoved = Count * 4;
++  return Count;
++}
++
++unsigned ToyInstrInfo::insertBranch(MachineBasicBlock &MBB,
++                                    MachineBasicBlock *TBB,
++                                    MachineBasicBlock *FBB,
++                                    ArrayRef<MachineOperand> Cond,
++                                    const DebugLoc &DL,
++                                    int *BytesAdded) const {
++  assert(TBB && "insertBranch must not be told to insert a fallthrough");
++  assert((Cond.size() == 2 || Cond.empty()) && "Toy condition is 2 operands");
++
++  unsigned Count = 0;
++  if (Cond.empty()) {
++    BuildMI(&MBB, DL, get(Toy::J)).addMBB(TBB);
++    Count = 1;
++  } else {
++    BuildMI(&MBB, DL, get(Cond[0].getImm()))
++        .add(Cond[1])
++        .addMBB(TBB);
++    Count = 1;
++    if (FBB) {
++      BuildMI(&MBB, DL, get(Toy::J)).addMBB(FBB);
++      ++Count;
++    }
++  }
++  if (BytesAdded)
++    *BytesAdded = Count * 4;
++  return Count;
++}
++
++// bnez <-> beqz
++bool ToyInstrInfo::reverseBranchCondition(
++    SmallVectorImpl<MachineOperand> &Cond) const {
++  assert(Cond.size() == 2 && "invalid Toy branch condition");
++  Cond[0].setImm(Cond[0].getImm() == Toy::BNEZ ? Toy::BEQZ : Toy::BNEZ);
++  return false;
++}
+\ No newline at end of file
+diff --git a/llvm/lib/Target/Toy/ToyInstrInfo.h b/llvm/lib/Target/Toy/ToyInstrInfo.h
+new file mode 100644
+index 000000000000..c9653f5b31f2
+--- /dev/null
++++ b/llvm/lib/Target/Toy/ToyInstrInfo.h
+@@ -0,0 +1,84 @@
++//===-- ToyInstrInfo.h - Toy instruction information ------------*- C++ -*-===//
++//
++// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
++// See https://llvm.org/LICENSE.txt for license information.
++// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++//
++//===----------------------------------------------------------------------===//
++//
++// STEP 7/9 (TargetInstrInfo hooks). The generated ToyGenInstrInfo knows every
++// opcode's operands and flags; these hooks teach target-independent passes
++// how to *create* Toy instructions:
++//   copyPhysReg            - register-to-register copy (COPY -> MV)
++//   storeRegToStackSlot    - spill     (register allocator, PEI)
++//   loadRegFromStackSlot   - reload
++//   analyzeBranch & co.    - let BranchFolding / block placement rewrite
++//                            branches at -O2
++// See regalloc-wiki, "TargetInstrInfo hooks".
++//
++//===----------------------------------------------------------------------===//
++
++#ifndef LLVM_LIB_TARGET_TOY_TOYINSTRINFO_H
++#define LLVM_LIB_TARGET_TOY_TOYINSTRINFO_H
++
++#include "MCTargetDesc/ToyMCTargetDesc.h"
++#include "ToyRegisterInfo.h"
++#include "llvm/CodeGen/TargetInstrInfo.h"
++
++#define GET_INSTRINFO_HEADER
++#include "ToyGenInstrInfo.inc"
++
++namespace llvm {
++
++class ToySubtarget;
++
++class ToyInstrInfo : public ToyGenInstrInfo {
++  const ToyRegisterInfo RI;
++
++public:
++  explicit ToyInstrInfo(const ToySubtarget &STI);
++
++  const ToyRegisterInfo &getRegisterInfo() const { return RI; }
++
++  void copyPhysReg(MachineBasicBlock &MBB, MachineBasicBlock::iterator MI,
++                   const DebugLoc &DL, Register DestReg, Register SrcReg,
++                   bool KillSrc, bool RenamableDest = false,
++                   bool RenamableSrc = false) const override;
++
++  void storeRegToStackSlot(
++      MachineBasicBlock &MBB, MachineBasicBlock::iterator MI, Register SrcReg,
++      bool IsKill, int FrameIndex, const TargetRegisterClass *RC,
++      Register VReg,
++      MachineInstr::MIFlag Flags = MachineInstr::NoFlags) const override;
++
++  void loadRegFromStackSlot(
++      MachineBasicBlock &MBB, MachineBasicBlock::iterator MI, Register DestReg,
++      int FrameIndex, const TargetRegisterClass *RC, Register VReg,
++      unsigned SubReg = 0,
++      MachineInstr::MIFlag Flags = MachineInstr::NoFlags) const override;
++
++  Register isLoadFromStackSlot(const MachineInstr &MI,
++                               int &FrameIndex) const override;
++  Register isStoreToStackSlot(const MachineInstr &MI,
++                              int &FrameIndex) const override;
++
++  // Branch analysis. A condition is encoded as two operands:
++  //   Cond[0] = immediate holding the branch opcode (Toy::BNEZ / Toy::BEQZ)
++  //   Cond[1] = the register being tested
++  bool analyzeBranch(MachineBasicBlock &MBB, MachineBasicBlock *&TBB,
++                     MachineBasicBlock *&FBB,
++                     SmallVectorImpl<MachineOperand> &Cond,
++                     bool AllowModify) const override;
++  unsigned removeBranch(MachineBasicBlock &MBB,
++                        int *BytesRemoved = nullptr) const override;
++  unsigned insertBranch(MachineBasicBlock &MBB, MachineBasicBlock *TBB,
++                        MachineBasicBlock *FBB, ArrayRef<MachineOperand> Cond,
++                        const DebugLoc &DL,
++                        int *BytesAdded = nullptr) const override;
++  bool
++  reverseBranchCondition(SmallVectorImpl<MachineOperand> &Cond) const override;
++};
++
++} // namespace llvm
++
++#endif // LLVM_LIB_TARGET_TOY_TOYINSTRINFO_H
+\ No newline at end of file
+diff --git a/llvm/lib/Target/Toy/ToyInstrInfo.td b/llvm/lib/Target/Toy/ToyInstrInfo.td
+new file mode 100644
+index 000000000000..d9d5dfdbc801
+--- /dev/null
++++ b/llvm/lib/Target/Toy/ToyInstrInfo.td
+@@ -0,0 +1,252 @@
++//===-- ToyInstrInfo.td - Toy instructions -----------------*- tablegen -*-===//
++//
++// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
++// See https://llvm.org/LICENSE.txt for license information.
++// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++//
++//===----------------------------------------------------------------------===//
++//
++// STEP 6 (instructions and selection patterns).
++//
++// Every `def` below becomes a Toy::<NAME> opcode (-gen-instr-info), an entry
++// in the asm writer (-gen-asm-writer) and, if it has a pattern, a rule in the
++// DAG matcher table (-gen-dag-isel). See selectiondag-wiki, "Pattern Language".
++//
++// Toy has no instruction encodings: it prints assembly only (no .o output),
++// so no Inst{} bit fields are needed.
++//
++//===----------------------------------------------------------------------===//
++
++//===----------------------------------------------------------------------===//
++// Toy-specific SelectionDAG nodes (ToyISD::*), created in ToyISelLowering.cpp.
++// -gen-sd-node-info turns these into the ToyISD enum and the node table.
++//===----------------------------------------------------------------------===//
++
++def SDT_ToyCall      : SDTypeProfile<0, -1, [SDTCisVT<0, i32>]>;
++def SDT_ToyWrapper   : SDTypeProfile<1, 1, [SDTCisSameAs<0, 1>,
++                                            SDTCisPtrTy<0>]>;
++def SDT_ToyCallSeqStart : SDCallSeqStart<[SDTCisVT<0, i32>,
++                                          SDTCisVT<1, i32>]>;
++def SDT_ToyCallSeqEnd   : SDCallSeqEnd<[SDTCisVT<0, i32>,
++                                        SDTCisVT<1, i32>]>;
++
++// Function call: operand 0 is the callee, then argument registers and the
++// register mask (variadic).
++def ToyCall : SDNode<"ToyISD::CALL", SDT_ToyCall,
++                     [SDNPHasChain, SDNPOptInGlue, SDNPOutGlue,
++                      SDNPVariadic]>;
++
++// Return: the variadic operands are the registers holding the return value.
++def ToyRet : SDNode<"ToyISD::RET_GLUE", SDTNone,
++                    [SDNPHasChain, SDNPOptInGlue, SDNPVariadic]>;
++
++// Wraps a TargetGlobalAddress / TargetExternalSymbol so it can be selected
++// into LA (load address).
++def ToyWrapper : SDNode<"ToyISD::WRAPPER", SDT_ToyWrapper>;
++
++def ToyCallSeqStart : SDNode<"ISD::CALLSEQ_START", SDT_ToyCallSeqStart,
++                             [SDNPHasChain, SDNPOutGlue]>;
++def ToyCallSeqEnd   : SDNode<"ISD::CALLSEQ_END", SDT_ToyCallSeqEnd,
++                             [SDNPHasChain, SDNPOptInGlue, SDNPOutGlue]>;
++
++//===----------------------------------------------------------------------===//
++// Operands
++//===----------------------------------------------------------------------===//
++
++// 16-bit signed immediate (ADDI, ANDI, ORI, XORI, load/store offsets).
++def simm16 : Operand<i32>, ImmLeaf<i32, [{ return isInt<16>(Imm); }]>;
++
++// 5-bit shift amount.
++def uimm5 : Operand<i32>, ImmLeaf<i32, [{ return isUInt<5>(Imm); }]>;
++
++// Memory operand "offset(base)". Two MachineOperands: base register (or a
++// frame index before PEI) and a 16-bit offset. Printed by printMemOperand.
++def memop : Operand<i32> {
++  let PrintMethod = "printMemOperand";
++  let MIOperandInfo = (ops GPR, i32imm);
++}
++
++// Address selection: ToyDAGToDAGISel::selectAddr splits an address into
++// base + offset (handles frame indices and reg+const).
++def ADDR : ComplexPattern<i32, 2, "selectAddr", [frameindex], []>;
++
++def toybrtarget   : Operand<OtherVT>;  // basic block label
++def toycalltarget : Operand<i32>;      // function symbol
++def toysym        : Operand<i32>;      // any global symbol (for LA)
++
++//===----------------------------------------------------------------------===//
++// Instruction classes
++//===----------------------------------------------------------------------===//
++
++class ToyInst<dag outs, dag ins, string asmstr, list<dag> pattern>
++    : Instruction {
++  let Namespace = "Toy";
++  let OutOperandList = outs;
++  let InOperandList = ins;
++  let AsmString = asmstr;
++  let Pattern = pattern;
++  let Size = 4;
++}
++
++// Instructions that exist only inside the compiler.
++class ToyPseudo<dag outs, dag ins, string asmstr, list<dag> pattern>
++    : ToyInst<outs, ins, asmstr, pattern> {
++  let isPseudo = 1;
++  let isCodeGenOnly = 1;
++}
++
++// rd = rs1 op rs2
++class ALU_rr<string opstr, SDNode OpNode, bit comm = 0>
++    : ToyInst<(outs GPR:$rd), (ins GPR:$rs1, GPR:$rs2),
++              !strconcat(opstr, "\t$rd, $rs1, $rs2"),
++              [(set GPR:$rd, (OpNode GPR:$rs1, GPR:$rs2))]> {
++  let isCommutable = comm;
++}
++
++// rd = rs1 op imm
++class ALU_ri<string opstr, SDNode OpNode, Operand immop>
++    : ToyInst<(outs GPR:$rd), (ins GPR:$rs1, immop:$imm),
++              !strconcat(opstr, "\t$rd, $rs1, $imm"),
++              [(set GPR:$rd, (OpNode GPR:$rs1, immop:$imm))]>;
++
++// rd = (rs1 cc rs2) ? 1 : 0
++class SetCC_rr<string opstr, CondCode cc>
++    : ToyInst<(outs GPR:$rd), (ins GPR:$rs1, GPR:$rs2),
++              !strconcat(opstr, "\t$rd, $rs1, $rs2"),
++              [(set GPR:$rd, (setcc GPR:$rs1, GPR:$rs2, cc))]>;
++
++//===----------------------------------------------------------------------===//
++// Arithmetic and logic
++//===----------------------------------------------------------------------===//
++
++def ADD  : ALU_rr<"add",  add, 1>;
++def SUB  : ALU_rr<"sub",  sub>;
++def MUL  : ALU_rr<"mul",  mul, 1>;
++def DIV  : ALU_rr<"div",  sdiv>;
++def DIVU : ALU_rr<"divu", udiv>;
++def REM  : ALU_rr<"rem",  srem>;
++def REMU : ALU_rr<"remu", urem>;
++def AND  : ALU_rr<"and",  and, 1>;
++def OR   : ALU_rr<"or",   or,  1>;
++def XOR  : ALU_rr<"xor",  xor, 1>;
++def SLL  : ALU_rr<"sll",  shl>;
++def SRL  : ALU_rr<"srl",  srl>;
++def SRA  : ALU_rr<"sra",  sra>;
++
++def ADDI : ALU_ri<"addi", add, simm16>;
++def ANDI : ALU_ri<"andi", and, simm16>;
++def ORI  : ALU_ri<"ori",  or,  simm16>;
++def XORI : ALU_ri<"xori", xor, simm16>;
++def SLLI : ALU_ri<"slli", shl, uimm5>;
++def SRLI : ALU_ri<"srli", srl, uimm5>;
++def SRAI : ALU_ri<"srai", sra, uimm5>;
++
++// Register copy, used by ToyInstrInfo::copyPhysReg.
++let isMoveReg = 1, hasSideEffects = 0, mayLoad = 0, mayStore = 0 in
++def MV : ToyInst<(outs GPR:$rd), (ins GPR:$rs), "mv\t$rd, $rs", []>;
++
++// Load a full 32-bit immediate (Toy is a teaching machine, so it has one).
++let isReMaterializable = 1, isAsCheapAsAMove = 1 in
++def LI : ToyInst<(outs GPR:$rd), (ins i32imm:$imm), "li\t$rd, $imm",
++                 [(set GPR:$rd, imm:$imm)]>;
++
++// Load the address of a global symbol.
++let isReMaterializable = 1 in
++def LA : ToyInst<(outs GPR:$rd), (ins toysym:$sym), "la\t$rd, $sym", []>;
++def : Pat<(ToyWrapper tglobaladdr:$g),   (LA tglobaladdr:$g)>;
++def : Pat<(ToyWrapper texternalsym:$s),  (LA texternalsym:$s)>;
++
++//===----------------------------------------------------------------------===//
++// Comparisons (result is 0 or 1; see setBooleanContents in ISelLowering)
++//===----------------------------------------------------------------------===//
++
++def SEQ  : SetCC_rr<"seq",  SETEQ>;
++def SNE  : SetCC_rr<"sne",  SETNE>;
++def SLT  : SetCC_rr<"slt",  SETLT>;
++def SLE  : SetCC_rr<"sle",  SETLE>;
++def SLTU : SetCC_rr<"sltu", SETULT>;
++def SLEU : SetCC_rr<"sleu", SETULE>;
++
++// a > b  is  b < a, and so on: swap the operands.
++def : Pat<(setcc GPR:$a, GPR:$b, SETGT),  (SLT  GPR:$b, GPR:$a)>;
++def : Pat<(setcc GPR:$a, GPR:$b, SETGE),  (SLE  GPR:$b, GPR:$a)>;
++def : Pat<(setcc GPR:$a, GPR:$b, SETUGT), (SLTU GPR:$b, GPR:$a)>;
++def : Pat<(setcc GPR:$a, GPR:$b, SETUGE), (SLEU GPR:$b, GPR:$a)>;
++
++// select c, a, b  (c is 0 or 1)  ==>  b ^ ((a ^ b) & -c)
++// Toy has no conditional move, so select is open-coded with four ALU ops.
++def : Pat<(select GPR:$c, GPR:$a, GPR:$b),
++          (XOR GPR:$b, (AND (XOR GPR:$a, GPR:$b), (SUB (LI 0), GPR:$c)))>;
++
++//===----------------------------------------------------------------------===//
++// Loads and stores:  lw rd, off(base)   sw rs, off(base)
++//===----------------------------------------------------------------------===//
++
++let mayLoad = 1, hasSideEffects = 0 in {
++  def LW  : ToyInst<(outs GPR:$rd), (ins memop:$addr), "lw\t$rd, $addr",
++                    [(set GPR:$rd, (load ADDR:$addr))]>;
++  def LH  : ToyInst<(outs GPR:$rd), (ins memop:$addr), "lh\t$rd, $addr",
++                    [(set GPR:$rd, (sextloadi16 ADDR:$addr))]>;
++  def LHU : ToyInst<(outs GPR:$rd), (ins memop:$addr), "lhu\t$rd, $addr",
++                    [(set GPR:$rd, (zextloadi16 ADDR:$addr))]>;
++  def LB  : ToyInst<(outs GPR:$rd), (ins memop:$addr), "lb\t$rd, $addr",
++                    [(set GPR:$rd, (sextloadi8 ADDR:$addr))]>;
++  def LBU : ToyInst<(outs GPR:$rd), (ins memop:$addr), "lbu\t$rd, $addr",
++                    [(set GPR:$rd, (zextloadi8 ADDR:$addr))]>;
++}
++def : Pat<(extloadi16 ADDR:$addr), (LHU ADDR:$addr)>;
++def : Pat<(extloadi8  ADDR:$addr), (LBU ADDR:$addr)>;
++
++let mayStore = 1, hasSideEffects = 0 in {
++  def SW : ToyInst<(outs), (ins GPR:$rs, memop:$addr), "sw\t$rs, $addr",
++                   [(store GPR:$rs, ADDR:$addr)]>;
++  def SH : ToyInst<(outs), (ins GPR:$rs, memop:$addr), "sh\t$rs, $addr",
++                   [(truncstorei16 GPR:$rs, ADDR:$addr)]>;
++  def SB : ToyInst<(outs), (ins GPR:$rs, memop:$addr), "sb\t$rs, $addr",
++                   [(truncstorei8 GPR:$rs, ADDR:$addr)]>;
++}
++
++//===----------------------------------------------------------------------===//
++// Branches
++//===----------------------------------------------------------------------===//
++
++let isBranch = 1, isTerminator = 1, hasSideEffects = 0 in {
++  def BNEZ : ToyInst<(outs), (ins GPR:$rs, toybrtarget:$dst),
++                     "bnez\t$rs, $dst", [(brcond GPR:$rs, bb:$dst)]>;
++  def BEQZ : ToyInst<(outs), (ins GPR:$rs, toybrtarget:$dst),
++                     "beqz\t$rs, $dst", []>;
++  let isBarrier = 1 in
++  def J : ToyInst<(outs), (ins toybrtarget:$dst), "j\t$dst", [(br bb:$dst)]>;
++}
++
++// Fold an explicit compare-with-zero into the branch.
++def : Pat<(brcond (i32 (setne GPR:$rs, 0)), bb:$dst), (BNEZ GPR:$rs, bb:$dst)>;
++def : Pat<(brcond (i32 (seteq GPR:$rs, 0)), bb:$dst), (BEQZ GPR:$rs, bb:$dst)>;
++
++//===----------------------------------------------------------------------===//
++// Calls and return
++//===----------------------------------------------------------------------===//
++
++// CALL writes the return address to LR. Which other registers are clobbered
++// is described by the register-mask operand that LowerCall adds.
++let isCall = 1, Defs = [LR], Uses = [SP] in {
++  def CALL  : ToyInst<(outs), (ins toycalltarget:$func), "call\t$func", []>;
++  def CALLR : ToyInst<(outs), (ins GPR:$rs), "callr\t$rs", [(ToyCall GPR:$rs)]>;
++}
++def : Pat<(ToyCall tglobaladdr:$f),  (CALL tglobaladdr:$f)>;
++def : Pat<(ToyCall texternalsym:$f), (CALL texternalsym:$f)>;
++
++let isReturn = 1, isTerminator = 1, isBarrier = 1, Uses = [LR],
++    hasSideEffects = 0 in
++def RET : ToyInst<(outs), (ins), "ret", [(ToyRet)]>;
++
++// Call-frame setup/teardown. They become nothing: Toy reserves the outgoing
++// argument area in the prologue (see ToyFrameLowering).
++let Defs = [SP], Uses = [SP] in {
++  def ADJCALLSTACKDOWN : ToyPseudo<(outs), (ins i32imm:$amt1, i32imm:$amt2),
++                                   "#ADJCALLSTACKDOWN $amt1 $amt2",
++                                   [(ToyCallSeqStart timm:$amt1, timm:$amt2)]>;
++  def ADJCALLSTACKUP   : ToyPseudo<(outs), (ins i32imm:$amt1, i32imm:$amt2),
++                                   "#ADJCALLSTACKUP $amt1 $amt2",
++                                   [(ToyCallSeqEnd timm:$amt1, timm:$amt2)]>;
++}
+\ No newline at end of file
+diff --git a/llvm/lib/Target/Toy/ToyMCInstLower.cpp b/llvm/lib/Target/Toy/ToyMCInstLower.cpp
+new file mode 100644
+index 000000000000..4a66fec356c0
+--- /dev/null
++++ b/llvm/lib/Target/Toy/ToyMCInstLower.cpp
+@@ -0,0 +1,67 @@
++//===-- ToyMCInstLower.cpp - MachineInstr -> MCInst -----------------------===//
++//
++// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
++// See https://llvm.org/LICENSE.txt for license information.
++// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++//
++//===----------------------------------------------------------------------===//
++
++#include "ToyMCInstLower.h"
++#include "llvm/CodeGen/AsmPrinter.h"
++#include "llvm/CodeGen/MachineBasicBlock.h"
++#include "llvm/CodeGen/MachineInstr.h"
++#include "llvm/MC/MCContext.h"
++#include "llvm/MC/MCExpr.h"
++#include "llvm/MC/MCInst.h"
++#include "llvm/Support/ErrorHandling.h"
++#include "llvm/Support/raw_ostream.h"
++
++using namespace llvm;
++
++// symbol (+ offset)  ->  MCExpr
++MCOperand ToyMCInstLower::lowerSymbolOperand(const MachineOperand &MO,
++                                             MCSymbol *Sym) const {
++  const MCExpr *Expr = MCSymbolRefExpr::create(Sym, Ctx);
++  if (MO.getOffset())
++    Expr = MCBinaryExpr::createAdd(
++        Expr, MCConstantExpr::create(MO.getOffset(), Ctx), Ctx);
++  return MCOperand::createExpr(Expr);
++}
++
++void ToyMCInstLower::lower(const MachineInstr *MI, MCInst &OutMI) const {
++  OutMI.setOpcode(MI->getOpcode());
++
++  for (const MachineOperand &MO : MI->operands()) {
++    MCOperand MCOp;
++    switch (MO.getType()) {
++    case MachineOperand::MO_Register:
++      // Implicit operands (e.g. LR on CALL, r0 on RET) are bookkeeping for
++      // CodeGen; they are not printed.
++      if (MO.isImplicit())
++        continue;
++      MCOp = MCOperand::createReg(MO.getReg());
++      break;
++    case MachineOperand::MO_Immediate:
++      MCOp = MCOperand::createImm(MO.getImm());
++      break;
++    case MachineOperand::MO_MachineBasicBlock:
++      MCOp = MCOperand::createExpr(
++          MCSymbolRefExpr::create(MO.getMBB()->getSymbol(), Ctx));
++      break;
++    case MachineOperand::MO_GlobalAddress:
++      MCOp = lowerSymbolOperand(MO, Printer.getSymbol(MO.getGlobal()));
++      break;
++    case MachineOperand::MO_ExternalSymbol:
++      MCOp = lowerSymbolOperand(
++          MO, Printer.GetExternalSymbolSymbol(MO.getSymbolName()));
++      break;
++    case MachineOperand::MO_RegisterMask:
++      // Call clobber information; nothing to print.
++      continue;
++    default:
++      MI->print(errs());
++      llvm_unreachable("Toy: unknown operand type in MCInstLower");
++    }
++    OutMI.addOperand(MCOp);
++  }
++}
+\ No newline at end of file
+diff --git a/llvm/lib/Target/Toy/ToyMCInstLower.h b/llvm/lib/Target/Toy/ToyMCInstLower.h
+new file mode 100644
+index 000000000000..473ee5f47d03
+--- /dev/null
++++ b/llvm/lib/Target/Toy/ToyMCInstLower.h
+@@ -0,0 +1,44 @@
++//===-- ToyMCInstLower.h - MachineInstr -> MCInst ---------------*- C++ -*-===//
++//
++// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
++// See https://llvm.org/LICENSE.txt for license information.
++// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++//
++//===----------------------------------------------------------------------===//
++//
++// STEP 7 (AsmPrinter side): the bridge from CodeGen (MachineInstr) to MC
++// (MCInst). Registers and immediates copy straight across; symbolic operands
++// (functions, globals, basic blocks) become MCSymbolRefExprs.
++// See mc-wiki, "Data structures" and bringup-wiki, "AsmPrinter and MC".
++//
++//===----------------------------------------------------------------------===//
++
++#ifndef LLVM_LIB_TARGET_TOY_TOYMCINSTLOWER_H
++#define LLVM_LIB_TARGET_TOY_TOYMCINSTLOWER_H
++
++namespace llvm {
++class AsmPrinter;
++class MCContext;
++class MCInst;
++class MCOperand;
++class MCSymbol;
++class MachineInstr;
++class MachineOperand;
++
++class ToyMCInstLower {
++  MCContext &Ctx;
++  AsmPrinter &Printer;
++
++public:
++  ToyMCInstLower(MCContext &Ctx, AsmPrinter &Printer)
++      : Ctx(Ctx), Printer(Printer) {}
++
++  void lower(const MachineInstr *MI, MCInst &OutMI) const;
++
++private:
++  MCOperand lowerSymbolOperand(const MachineOperand &MO, MCSymbol *Sym) const;
++};
++
++} // namespace llvm
++
++#endif // LLVM_LIB_TARGET_TOY_TOYMCINSTLOWER_H
+\ No newline at end of file
+diff --git a/llvm/lib/Target/Toy/ToyRegisterInfo.cpp b/llvm/lib/Target/Toy/ToyRegisterInfo.cpp
+new file mode 100644
+index 000000000000..7d3fecbcbe00
+--- /dev/null
++++ b/llvm/lib/Target/Toy/ToyRegisterInfo.cpp
+@@ -0,0 +1,91 @@
++//===-- ToyRegisterInfo.cpp - Toy register information --------------------===//
++//
++// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
++// See https://llvm.org/LICENSE.txt for license information.
++// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++//
++//===----------------------------------------------------------------------===//
++//
++// STEP 7: register policy and frame-index elimination.
++//
++// Toy keeps the frame simple: there is no frame pointer, every stack object is
++// addressed relative to SP, and the outgoing-argument area is reserved in the
++// prologue (hasReservedCallFrame), so SP never moves inside the function body.
++//
++//===----------------------------------------------------------------------===//
++
++#include "ToyRegisterInfo.h"
++#include "MCTargetDesc/ToyMCTargetDesc.h"
++#include "ToyFrameLowering.h"
++#include "ToySubtarget.h"
++#include "llvm/ADT/BitVector.h"
++#include "llvm/CodeGen/MachineFrameInfo.h"
++#include "llvm/CodeGen/MachineFunction.h"
++#include "llvm/CodeGen/MachineInstrBuilder.h"
++#include "llvm/Support/ErrorHandling.h"
++#include "llvm/Support/MathExtras.h"
++
++#define GET_REGINFO_TARGET_DESC
++#include "ToyGenRegisterInfo.inc"
++
++using namespace llvm;
++
++// LR is the return-address register.
++ToyRegisterInfo::ToyRegisterInfo() : ToyGenRegisterInfo(Toy::LR) {}
++
++// CSR_Toy in ToyCallingConv.td: lr, r8-r11. PEI saves the ones a function
++// actually writes.
++const MCPhysReg *
++ToyRegisterInfo::getCalleeSavedRegs(const MachineFunction * /*MF*/) const {
++  return CSR_Toy_SaveList;
++}
++
++// Attached to every CALL as a register-mask operand: registers *not* in the
++// mask are clobbered by the call (r0-r7, r12-r15).
++const uint32_t *
++ToyRegisterInfo::getCallPreservedMask(const MachineFunction & /*MF*/,
++                                      CallingConv::ID /*CC*/) const {
++  return CSR_Toy_RegMask;
++}
++
++// SP is the stack pointer. LR is handled by hand: CALL writes it and RET
++// reads it, so it must never be handed out by the register allocator.
++BitVector ToyRegisterInfo::getReservedRegs(const MachineFunction &MF) const {
++  BitVector Reserved(getNumRegs());
++  Reserved.set(Toy::SP);
++  Reserved.set(Toy::LR);
++  return Reserved;
++}
++
++// Replace a frame index with SP + offset.
++//
++// Before PEI, loads/stores look like   LW %r, %stack.0, 4
++//                       or ADDI      ADDI %r, %stack.0, 0   (address of a local)
++// i.e. the frame index is operand FIOperandNum and the immediate after it is
++// an extra offset. After this function:  LW %r, $sp, <obj offset + 4>.
++bool ToyRegisterInfo::eliminateFrameIndex(MachineBasicBlock::iterator II,
++                                          int SPAdj, unsigned FIOperandNum,
++                                          RegScavenger * /*RS*/) const {
++  MachineInstr &MI = *II;
++  MachineFunction &MF = *MI.getParent()->getParent();
++  const MachineFrameInfo &MFI = MF.getFrameInfo();
++
++  int FI = MI.getOperand(FIOperandNum).getIndex();
++
++  // Object offsets are relative to the incoming SP (stack grows down, so they
++  // are negative). After the prologue SP is StackSize lower.
++  int64_t Offset = MFI.getObjectOffset(FI) + MFI.getStackSize() + SPAdj +
++                   MI.getOperand(FIOperandNum + 1).getImm();
++
++  if (!isInt<16>(Offset))
++    report_fatal_error("Toy: stack frame too large (offset does not fit in "
++                       "16 bits)");
++
++  MI.getOperand(FIOperandNum).ChangeToRegister(Toy::SP, /*isDef=*/false);
++  MI.getOperand(FIOperandNum + 1).ChangeToImmediate(Offset);
++  return false; // the instruction was not deleted
++}
++
++Register ToyRegisterInfo::getFrameRegister(const MachineFunction &) const {
++  return Toy::SP;
++}
+\ No newline at end of file
+diff --git a/llvm/lib/Target/Toy/ToyRegisterInfo.h b/llvm/lib/Target/Toy/ToyRegisterInfo.h
+new file mode 100644
+index 000000000000..5d80ab4502a7
+--- /dev/null
++++ b/llvm/lib/Target/Toy/ToyRegisterInfo.h
+@@ -0,0 +1,48 @@
++//===-- ToyRegisterInfo.h - Toy register information ------------*- C++ -*-===//
++//
++// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
++// See https://llvm.org/LICENSE.txt for license information.
++// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++//
++//===----------------------------------------------------------------------===//
++//
++// STEP 7 (registers in CodeGen): the hand-written half of TargetRegisterInfo.
++// The generated ToyGenRegisterInfo (from ToyRegisterInfo.td) supplies register
++// classes, names and pressure sets; this class adds the policy:
++//   - which registers the allocator may never touch (getReservedRegs)
++//   - which registers a function must preserve (getCalleeSavedRegs)
++//   - which registers survive a call (getCallPreservedMask)
++//   - how to turn an abstract frame index into "offset(sp)"
++//     (eliminateFrameIndex), after PEI has laid out the frame.
++// See regalloc-wiki, "TargetRegisterInfo hooks".
++//
++//===----------------------------------------------------------------------===//
++
++#ifndef LLVM_LIB_TARGET_TOY_TOYREGISTERINFO_H
++#define LLVM_LIB_TARGET_TOY_TOYREGISTERINFO_H
++
++#include "llvm/CodeGen/TargetRegisterInfo.h"
++
++#define GET_REGINFO_HEADER
++#include "ToyGenRegisterInfo.inc"
++
++namespace llvm {
++
++struct ToyRegisterInfo : public ToyGenRegisterInfo {
++  ToyRegisterInfo();
++
++  const MCPhysReg *getCalleeSavedRegs(const MachineFunction *MF) const override;
++  const uint32_t *getCallPreservedMask(const MachineFunction &MF,
++                                       CallingConv::ID CC) const override;
++  BitVector getReservedRegs(const MachineFunction &MF) const override;
++
++  bool eliminateFrameIndex(MachineBasicBlock::iterator II, int SPAdj,
++                           unsigned FIOperandNum,
++                           RegScavenger *RS = nullptr) const override;
++
++  Register getFrameRegister(const MachineFunction &MF) const override;
++};
++
++} // namespace llvm
++
++#endif // LLVM_LIB_TARGET_TOY_TOYREGISTERINFO_H
+\ No newline at end of file
+diff --git a/llvm/lib/Target/Toy/ToyRegisterInfo.td b/llvm/lib/Target/Toy/ToyRegisterInfo.td
+new file mode 100644
+index 000000000000..8364c24a40b5
+--- /dev/null
++++ b/llvm/lib/Target/Toy/ToyRegisterInfo.td
+@@ -0,0 +1,39 @@
++//===-- ToyRegisterInfo.td - Toy register file -------------*- tablegen -*-===//
++//
++// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
++// See https://llvm.org/LICENSE.txt for license information.
++// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++//
++//===----------------------------------------------------------------------===//
++//
++// STEP 2 (registers): the Toy machine from the bring-up wiki.
++//
++//   r0-r15  32-bit general purpose registers
++//   sp      stack pointer            (reserved)
++//   lr      link register (return address, written by CALL)
++//   r11     frame pointer when the function needs one (reserved then)
++//
++// -gen-register-info turns this into Toy::R0 ... Toy::LR enum values, the
++// GPR register class (Toy::GPRRegClass) and the MCRegisterInfo tables.
++//
++//===----------------------------------------------------------------------===//
++
++class ToyReg<bits<16> Enc, string n> : Register<n> {
++  let HWEncoding = Enc;
++  let Namespace = "Toy";
++}
++
++foreach I = 0-15 in
++  def R#I : ToyReg<I, "r"#I>, DwarfRegNum<[I]>;
++
++def SP : ToyReg<16, "sp">, DwarfRegNum<[16]>;
++def LR : ToyReg<17, "lr">, DwarfRegNum<[17]>;
++
++// Allocation order: caller-saved first (r0-r7, r12-r15), then callee-saved
++// (r8-r11) and lr. SP is in the class so it can be used as a base register in
++// loads and stores, but it is reserved in ToyRegisterInfo::getReservedRegs.
++def GPR : RegisterClass<"Toy", [i32], 32,
++                        (add (sequence "R%u", 0, 7),
++                             (sequence "R%u", 12, 15),
++                             (sequence "R%u", 8, 11),
++                             LR, SP)>;
+\ No newline at end of file
+diff --git a/llvm/lib/Target/Toy/ToySchedule.td b/llvm/lib/Target/Toy/ToySchedule.td
+new file mode 100644
+index 000000000000..b27cdc31b208
+--- /dev/null
++++ b/llvm/lib/Target/Toy/ToySchedule.td
+@@ -0,0 +1,23 @@
++//===-- ToySchedule.td - Toy scheduling model --------------*- tablegen -*-===//
++//
++// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
++// See https://llvm.org/LICENSE.txt for license information.
++// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++//
++//===----------------------------------------------------------------------===//
++//
++// A deliberately trivial machine model (see sched-wiki, "SchedModel").
++//
++// Toy is an in-order, single-issue machine. No per-instruction latencies are
++// given (CompleteModel = 0), so the schedulers fall back to default latencies.
++// A real target would add ProcResources and SchedWriteRes records here.
++//
++//===----------------------------------------------------------------------===//
++
++def ToySchedModel : SchedMachineModel {
++  let IssueWidth = 1;          // one instruction per cycle
++  let MicroOpBufferSize = 0;   // in-order
++  let LoadLatency = 2;         // loads take two cycles
++  let MispredictPenalty = 3;
++  let CompleteModel = 0;       // not every instruction has scheduling info
++}
+\ No newline at end of file
+diff --git a/llvm/lib/Target/Toy/ToySelectionDAGInfo.cpp b/llvm/lib/Target/Toy/ToySelectionDAGInfo.cpp
+new file mode 100644
+index 000000000000..f8a99fea486b
+--- /dev/null
++++ b/llvm/lib/Target/Toy/ToySelectionDAGInfo.cpp
+@@ -0,0 +1,17 @@
++//===-- ToySelectionDAGInfo.cpp - Toy SelectionDAG info -------------------===//
++//
++// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
++// See https://llvm.org/LICENSE.txt for license information.
++// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++//
++//===----------------------------------------------------------------------===//
++
++#include "ToySelectionDAGInfo.h"
++
++#define GET_SDNODE_DESC
++#include "ToyGenSDNodeInfo.inc"
++
++using namespace llvm;
++
++ToySelectionDAGInfo::ToySelectionDAGInfo()
++    : SelectionDAGGenTargetInfo(ToyGenSDNodeInfo) {}
+\ No newline at end of file
+diff --git a/llvm/lib/Target/Toy/ToySelectionDAGInfo.h b/llvm/lib/Target/Toy/ToySelectionDAGInfo.h
+new file mode 100644
+index 000000000000..5974779938c2
+--- /dev/null
++++ b/llvm/lib/Target/Toy/ToySelectionDAGInfo.h
+@@ -0,0 +1,33 @@
++//===-- ToySelectionDAGInfo.h - Toy SelectionDAG info -----------*- C++ -*-===//
++//
++// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
++// See https://llvm.org/LICENSE.txt for license information.
++// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++//
++//===----------------------------------------------------------------------===//
++//
++// STEP 5: the ToyISD opcodes (CALL, RET_GLUE, WRAPPER) are declared as SDNode
++// records in ToyInstrInfo.td; -gen-sd-node-info turns them into the ToyISD
++// enum (GET_SDNODE_ENUM) and a description table (GET_SDNODE_DESC) that gives
++// SelectionDAG their names (for -debug / -view-isel-dags) and type profiles.
++//
++//===----------------------------------------------------------------------===//
++
++#ifndef LLVM_LIB_TARGET_TOY_TOYSELECTIONDAGINFO_H
++#define LLVM_LIB_TARGET_TOY_TOYSELECTIONDAGINFO_H
++
++#include "llvm/CodeGen/SelectionDAGTargetInfo.h"
++
++#define GET_SDNODE_ENUM
++#include "ToyGenSDNodeInfo.inc"
++
++namespace llvm {
++
++class ToySelectionDAGInfo : public SelectionDAGGenTargetInfo {
++public:
++  ToySelectionDAGInfo();
++};
++
++} // namespace llvm
++
++#endif // LLVM_LIB_TARGET_TOY_TOYSELECTIONDAGINFO_H
+\ No newline at end of file
+diff --git a/llvm/lib/Target/Toy/ToySubtarget.cpp b/llvm/lib/Target/Toy/ToySubtarget.cpp
+new file mode 100644
+index 000000000000..e0d538abf672
+--- /dev/null
++++ b/llvm/lib/Target/Toy/ToySubtarget.cpp
+@@ -0,0 +1,26 @@
++//===-- ToySubtarget.cpp - Toy subtarget ----------------------------------===//
++//
++// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
++// See https://llvm.org/LICENSE.txt for license information.
++// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++//
++//===----------------------------------------------------------------------===//
++
++#include "ToySubtarget.h"
++#include "llvm/Target/TargetMachine.h"
++
++using namespace llvm;
++
++#define DEBUG_TYPE "toy-subtarget"
++
++#define GET_SUBTARGETINFO_TARGET_DESC
++#define GET_SUBTARGETINFO_CTOR
++#include "ToyGenSubtargetInfo.inc"
++
++// Member order matters: InstrInfo (which owns RegisterInfo) is constructed
++// before TLInfo, whose constructor calls getRegisterInfo().
++ToySubtarget::ToySubtarget(const Triple &TT, StringRef CPU, StringRef FS,
++                           const TargetMachine &TM)
++    : ToyGenSubtargetInfo(TT, CPU.empty() ? "generic" : CPU,
++                          /*TuneCPU=*/CPU.empty() ? "generic" : CPU, FS),
++      InstrInfo(*this), FrameLowering(*this), TLInfo(TM, *this) {}
+\ No newline at end of file
+diff --git a/llvm/lib/Target/Toy/ToySubtarget.h b/llvm/lib/Target/Toy/ToySubtarget.h
+new file mode 100644
+index 000000000000..1b9d403f4840
+--- /dev/null
++++ b/llvm/lib/Target/Toy/ToySubtarget.h
+@@ -0,0 +1,63 @@
++//===-- ToySubtarget.h - Toy subtarget --------------------------*- C++ -*-===//
++//
++// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
++// See https://llvm.org/LICENSE.txt for license information.
++// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++//
++//===----------------------------------------------------------------------===//
++//
++// STEP 4 (Subtarget). The subtarget is the object every CodeGen pass asks for
++// target information: MF.getSubtarget().getInstrInfo(), getRegisterInfo(),
++// getFrameLowering(), getTargetLowering(), getSelectionDAGInfo().
++// It owns one instance of each. See bringup-wiki, "TargetMachine and
++// Subtarget".
++//
++//===----------------------------------------------------------------------===//
++
++#ifndef LLVM_LIB_TARGET_TOY_TOYSUBTARGET_H
++#define LLVM_LIB_TARGET_TOY_TOYSUBTARGET_H
++
++#include "ToyFrameLowering.h"
++#include "ToyISelLowering.h"
++#include "ToyInstrInfo.h"
++#include "ToySelectionDAGInfo.h"
++#include "llvm/CodeGen/TargetSubtargetInfo.h"
++
++#define GET_SUBTARGETINFO_HEADER
++#include "ToyGenSubtargetInfo.inc"
++
++namespace llvm {
++
++class TargetMachine;
++
++class ToySubtarget : public ToyGenSubtargetInfo {
++  ToyInstrInfo InstrInfo;
++  ToyFrameLowering FrameLowering;
++  ToyTargetLowering TLInfo;
++  ToySelectionDAGInfo TSInfo;
++
++public:
++  ToySubtarget(const Triple &TT, StringRef CPU, StringRef FS,
++               const TargetMachine &TM);
++
++  // Generated by TableGen (Toy has no subtarget features yet).
++  void ParseSubtargetFeatures(StringRef CPU, StringRef TuneCPU, StringRef FS);
++
++  const ToyInstrInfo *getInstrInfo() const override { return &InstrInfo; }
++  const ToyRegisterInfo *getRegisterInfo() const override {
++    return &InstrInfo.getRegisterInfo();
++  }
++  const ToyFrameLowering *getFrameLowering() const override {
++    return &FrameLowering;
++  }
++  const ToyTargetLowering *getTargetLowering() const override {
++    return &TLInfo;
++  }
++  const ToySelectionDAGInfo *getSelectionDAGInfo() const override {
++    return &TSInfo;
++  }
++};
++
++} // namespace llvm
++
++#endif // LLVM_LIB_TARGET_TOY_TOYSUBTARGET_H
+\ No newline at end of file
+diff --git a/llvm/lib/Target/Toy/ToyTargetMachine.cpp b/llvm/lib/Target/Toy/ToyTargetMachine.cpp
+new file mode 100644
+index 000000000000..9a53dc7497c6
+--- /dev/null
++++ b/llvm/lib/Target/Toy/ToyTargetMachine.cpp
+@@ -0,0 +1,90 @@
++//===-- ToyTargetMachine.cpp - Toy target machine -------------------------===//
++//
++// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
++// See https://llvm.org/LICENSE.txt for license information.
++// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++//
++//===----------------------------------------------------------------------===//
++//
++// STEP 4 (TargetMachine + PassConfig).
++//
++// LLVMInitializeToyTarget() is called by llc (through InitializeAllTargets)
++// and attaches ToyTargetMachine to the "toy" Target registered in
++// TargetInfo/ToyTargetInfo.cpp.
++//
++// The only pass Toy *must* add is its instruction selector; the generic
++// TargetPassConfig supplies everything else (legalization, scheduling,
++// register allocation, PEI, branch folding, ...).
++//
++//===----------------------------------------------------------------------===//
++
++#include "ToyTargetMachine.h"
++#include "TargetInfo/ToyTargetInfo.h"
++#include "Toy.h"
++#include "llvm/CodeGen/Passes.h"
++#include "llvm/CodeGen/TargetLoweringObjectFileImpl.h"
++#include "llvm/CodeGen/TargetPassConfig.h"
++#include "llvm/MC/TargetRegistry.h"
++#include "llvm/PassRegistry.h"
++#include "llvm/Support/Compiler.h"
++
++using namespace llvm;
++
++extern "C" LLVM_ABI LLVM_EXTERNAL_VISIBILITY void LLVMInitializeToyTarget() {
++  RegisterTargetMachine<ToyTargetMachine> X(getTheToyTarget());
++  PassRegistry &PR = *PassRegistry::getPassRegistry();
++  initializeToyDAGToDAGISelLegacyPass(PR);
++  initializeToyAsmPrinterPass(PR);
++}
++
++// The data layout from bringup-wiki's Toy machine:
++//   e        little endian
++//   m:e      ELF name mangling (.L private labels)
++//   p:32:32  32-bit pointers, 32-bit aligned
++//   i64:64   i64 is 8-byte aligned
++//   n32      native integer width is 32 bits
++//   S64      stack is 8-byte aligned
++// Toy has no Triple::ArchType, so Triple::computeDataLayout() would return ""
++// (64-bit pointers). The explicit-layout constructor added to
++// CodeGenTargetMachineImpl for this backend takes the string directly.
++static constexpr const char *ToyDataLayout = "e-m:e-p:32:32-i64:64-n32-S64";
++
++ToyTargetMachine::ToyTargetMachine(const Target &T, const Triple &TT,
++                                   StringRef CPU, StringRef FS,
++                                   const TargetOptions &Options,
++                                   std::optional<Reloc::Model> RM,
++                                   std::optional<CodeModel::Model> CM,
++                                   CodeGenOptLevel OL, bool /*JIT*/)
++    : CodeGenTargetMachineImpl(T, ToyDataLayout, TT, CPU, FS, Options,
++                               RM.value_or(Reloc::Static),
++                               getEffectiveCodeModel(CM, CodeModel::Small), OL),
++      TLOF(std::make_unique<TargetLoweringObjectFileELF>()),
++      Subtarget(TT, CPU, FS, *this) {
++  // Build MCAsmInfo, MCRegisterInfo, ... from the factories registered in
++  // MCTargetDesc/ToyMCTargetDesc.cpp.
++  initAsmInfo();
++}
++
++ToyTargetMachine::~ToyTargetMachine() = default;
++
++namespace {
++class ToyPassConfig : public TargetPassConfig {
++public:
++  ToyPassConfig(ToyTargetMachine &TM, PassManagerBase &PM)
++      : TargetPassConfig(TM, PM) {}
++
++  ToyTargetMachine &getToyTargetMachine() const {
++    return getTM<ToyTargetMachine>();
++  }
++
++  // LLVM IR -> MachineInstr via SelectionDAG (ToyISelDAGToDAG.cpp).
++  bool addInstSelector() override {
++    addPass(createToyISelDag(getToyTargetMachine()));
++    return false;
++  }
++};
++} // namespace
++
++TargetPassConfig *ToyTargetMachine::createPassConfig(PassManagerBase &PM) {
++  return new ToyPassConfig(*this, PM);
++}
+\ No newline at end of file
+diff --git a/llvm/lib/Target/Toy/ToyTargetMachine.h b/llvm/lib/Target/Toy/ToyTargetMachine.h
+new file mode 100644
+index 000000000000..57c79c748fd0
+--- /dev/null
++++ b/llvm/lib/Target/Toy/ToyTargetMachine.h
+@@ -0,0 +1,52 @@
++//===-- ToyTargetMachine.h - Toy target machine -----------------*- C++ -*-===//
++//
++// Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
++// See https://llvm.org/LICENSE.txt for license information.
++// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++//
++//===----------------------------------------------------------------------===//
++//
++// STEP 4 (TargetMachine). The root object llc creates for -march=toy. It
++// fixes the data layout, owns the subtarget and the object-file lowering,
++// and builds the CodeGen pass pipeline (ToyPassConfig in the .cpp).
++// See bringup-wiki, "TargetMachine and Subtarget".
++//
++//===----------------------------------------------------------------------===//
++
++#ifndef LLVM_LIB_TARGET_TOY_TOYTARGETMACHINE_H
++#define LLVM_LIB_TARGET_TOY_TOYTARGETMACHINE_H
++
++#include "ToySubtarget.h"
++#include "llvm/CodeGen/CodeGenTargetMachineImpl.h"
++#include "llvm/Target/TargetLoweringObjectFile.h"
++#include <memory>
++#include <optional>
++
++namespace llvm {
++
++class ToyTargetMachine : public CodeGenTargetMachineImpl {
++  std::unique_ptr<TargetLoweringObjectFile> TLOF;
++  ToySubtarget Subtarget;
++
++public:
++  ToyTargetMachine(const Target &T, const Triple &TT, StringRef CPU,
++                   StringRef FS, const TargetOptions &Options,
++                   std::optional<Reloc::Model> RM,
++                   std::optional<CodeModel::Model> CM, CodeGenOptLevel OL,
++                   bool JIT);
++  ~ToyTargetMachine() override;
++
++  const ToySubtarget *getSubtargetImpl(const Function &) const override {
++    return &Subtarget;
++  }
++
++  TargetPassConfig *createPassConfig(PassManagerBase &PM) override;
++
++  TargetLoweringObjectFile *getObjFileLowering() const override {
++    return TLOF.get();
++  }
++};
++
++} // namespace llvm
++
++#endif // LLVM_LIB_TARGET_TOY_TOYTARGETMACHINE_H
+\ No newline at end of file
+-- 
+2.54.0.windows.1
+

@@ -1,0 +1,6 @@
+# Keep the Toy patches and shell script byte-exact (LF), so `git am` and bash work
+# no matter what core.autocrlf is set to on the cloning machine.
+toy-backend/patches/*.patch  -text
+toy-backend/scripts/*.sh     text eol=lf
+toy-backend/llvm-project/**  -text
+toy-backend/examples/*       -text
