@@ -6,16 +6,6 @@
 name: Toy backend
 
 on:
-  push:
-    branches: [main]
-    tags: ["toy-v*"]
-    paths:
-      - "toy-backend/**"
-      - ".github/workflows/toy-backend.yml"
-  pull_request:
-    paths:
-      - "toy-backend/**"
-      - ".github/workflows/toy-backend.yml"
   workflow_dispatch:
 
 permissions:
