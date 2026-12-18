@@ -41,7 +41,7 @@ The setup script does everything:
 1. Fetches LLVM at the pinned commit (a shallow fetch).
 2. Applies the patches.
 3. Configures LLVM with `X86` plus `Toy`.
-4. Builds `llc`, `FileCheck`, `not` and `count`.
+4. Builds `llc`, `FileCheck`, `not`, `count` and `llvm-config` (lit needs it).
 5. Runs the Toy lit tests.
 
 **Windows (PowerShell):**
@@ -84,7 +84,7 @@ git checkout d4b170a9dd34d1d369a858e4b29dab7b410bd01f
 git am -k /path/to/toy-backend/patches/*.patch
 cmake -S llvm -B build -DCMAKE_BUILD_TYPE=Release \
       -DLLVM_TARGETS_TO_BUILD=X86 -DLLVM_EXPERIMENTAL_TARGETS_TO_BUILD=Toy
-cmake --build build --target llc FileCheck not count
+cmake --build build --target llc FileCheck not count llvm-config
 python3 build/bin/llvm-lit -v llvm/test/CodeGen/Toy
 ```
 

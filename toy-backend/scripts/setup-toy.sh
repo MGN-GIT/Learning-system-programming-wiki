@@ -60,7 +60,8 @@ cmake -S "$SRC/llvm" -B "$BUILD" "${GEN[@]}" \
 
 # 4. Build only what the Toy tests need.
 step "Building llc and test tools"
-cmake --build "$BUILD" --parallel "$JOBS" --target llc FileCheck not count
+# lit's LLVM config runs llvm-config to detect build features, so it must be built too.
+cmake --build "$BUILD" --parallel "$JOBS" --target llc FileCheck not count llvm-config
 
 # 5. Smoke test + lit.
 step "llc -march=toy on add.ll"

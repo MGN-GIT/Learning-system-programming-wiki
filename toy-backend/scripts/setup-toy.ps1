@@ -79,8 +79,9 @@ Run cmake (@("-S", (Join-Path $Src "llvm"), "-B", $Build) + $gen + @(
 
 # 4. Build only what the Toy tests need.
 Step "Building llc and test tools"
+# lit's LLVM config runs llvm-config to detect build features, so it must be built too.
 Run cmake @("--build", $Build, "--config", $Config, "--parallel", "$Jobs",
-            "--target", "llc", "FileCheck", "not", "count")
+            "--target", "llc", "FileCheck", "not", "count", "llvm-config")
 
 # 5. Smoke test + lit.
 $bin = @((Join-Path $Build "$Config\bin"), (Join-Path $Build "bin")) | Where-Object { Test-Path (Join-Path $_ "llc.exe") } | Select-Object -First 1
