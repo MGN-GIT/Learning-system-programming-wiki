@@ -13,6 +13,27 @@ add:
 	ret
 ```
 
+## Prebuilt binaries
+
+CI builds `llc` with the Toy backend on Linux x64, Windows x64 and macOS arm64, using the same setup scripts described below. Every build must pass the Toy lit tests and a smoke test of the packaged binary.
+
+- **Releases:** download a package from the [Releases page](https://github.com/MGN-GIT/Learning-system-programming-wiki/releases). Each one contains `bin/llc`, the examples, the LLVM license, and a `README.txt`. `SHA256SUMS.txt` lists the checksums.
+- **Development builds:** every push to `main` or PR that touches `toy-backend/` uploads the same packages as artifacts on its [Actions run](https://github.com/MGN-GIT/Learning-system-programming-wiki/actions/workflows/toy-backend.yml). They are kept for 30 days.
+
+```
+tar -xzf toy-llc-0.1.0-linux-x64.tar.gz
+toy-llc-0.1.0-linux-x64/bin/llc -march=toy -O2 toy-llc-0.1.0-linux-x64/examples/add.ll -o -
+```
+
+To publish a release, push a tag that starts with `toy-v`:
+
+```
+git tag toy-v0.1.0
+git push origin toy-v0.1.0
+```
+
+The workflow is `.github/workflows/toy-backend.yml`.
+
 ## Quick start
 
 The setup script does everything:
