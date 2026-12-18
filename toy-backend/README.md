@@ -3,6 +3,7 @@
 A minimal 32-bit RISC tutorial backend for LLVM. It turns LLVM IR into Toy assembly with `llc -march=toy`. It is built step by step from the [LLVM Backend guide](https://mgn-git.github.io/Learning-system-programming-wiki/llvm-backend-guide.html), and every source file says which bring-up step it implements.
 
 - **Interactive overview:** [docs/toy-backend.html](https://mgn-git.github.io/Learning-system-programming-wiki/toy-backend.html). It covers the pipeline, the component map, what changed in LLVM, and IR-to-assembly examples.
+- **Step-by-step wiki:** [docs/toy-wiki.html](https://mgn-git.github.io/Learning-system-programming-wiki/toy-wiki.html). It rebuilds the backend one file at a time, shows the full class hierarchy, and traces one function end to end through every stage.
 - **Pinned LLVM commit:** [`d4b170a9dd34d1d369a858e4b29dab7b410bd01f`](https://github.com/llvm/llvm-project/commit/d4b170a9dd34d1d369a858e4b29dab7b410bd01f). The patches were written and tested against this commit.
 
 ```
