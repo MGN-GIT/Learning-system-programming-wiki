@@ -1,0 +1,1901 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>[hidden]{display:none!important} body{margin:0}</style>
+<title>Toy Backend Wiki</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout concept: a wiki reader. Fixed page tree on the left, one article in the middle, an outline of the current page on the right.
+   Palette: cool graphite neutrals with a single blue accent. Type: Inter for reading, JetBrains Mono for code, file paths and node dumps. */
+:root {
+  --bg: #f7f8fa;
+  --surface: #ffffff;
+  --surface-2: #f0f2f6;
+  --line: #e0e4ea;
+  --fg: #19202b;
+  --muted: #566274;
+  --accent: #2563d6;
+  --accent-soft: #e6eefc;
+  --code-bg: #f1f3f7;
+  --warn-bg: #fff6e0;
+  --syn-kw: #7a3fd0;
+  --syn-type: #0b7a75;
+  --syn-str: #b2400f;
+  --syn-com: #6b7686;
+  --syn-num: #1d6fb8;
+  --syn-fn: #1f4fc2;
+  --font-text: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
+  --header-h: 52px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1218; --surface: #141a22; --surface-2: #1a212b; --line: #26303c; --fg: #e5e9f0; --muted: #9aa5b6;
+    --accent: #6fa2ff; --accent-soft: #15233d; --code-bg: #111720; --warn-bg: #2c2410;
+    --syn-kw: #c19bff; --syn-type: #5fd1c8; --syn-str: #f0a37a; --syn-com: #7f8a9b; --syn-num: #7cc0ff; --syn-fn: #8fb4ff;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1218; --surface: #141a22; --surface-2: #1a212b; --line: #26303c; --fg: #e5e9f0; --muted: #9aa5b6;
+  --accent: #6fa2ff; --accent-soft: #15233d; --code-bg: #111720; --warn-bg: #2c2410;
+  --syn-kw: #c19bff; --syn-type: #5fd1c8; --syn-str: #f0a37a; --syn-com: #7f8a9b; --syn-num: #7cc0ff; --syn-fn: #8fb4ff;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-padding-top: calc(var(--header-h) + env(safe-area-inset-top, 0px) + 12px); }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-text); font-size: 15.5px; line-height: 1.65; margin: 0; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--surface); }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; height: var(--header-h); background: var(--surface); border-bottom: 1px solid var(--line);
+  display: flex; align-items: center; gap: 12px; padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px)); }
+.menu-btn { display: none; background: none; border: 1px solid var(--line); color: var(--fg); border-radius: 8px; height: 34px; width: 38px; cursor: pointer; font: inherit; }
+.brand { font-weight: 650; letter-spacing: -0.01em; font-size: 16px; color: var(--fg); }
+.brand:hover { text-decoration: none; }
+.repo { font-family: var(--font-mono); font-size: 12px; color: var(--muted); background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.spacer { flex: 1; }
+
+.shell { display: grid; grid-template-columns: 296px minmax(0, 1fr); max-width: 1560px; margin-inline: auto;
+  padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px)); gap: 0 36px; }
+.side { position: sticky; top: calc(var(--header-h) + env(safe-area-inset-top, 0px)); align-self: start; max-height: calc(100vh - var(--header-h) - env(safe-area-inset-top, 0px));
+  overflow-y: auto; padding: 20px 8px 40px 0; border-right: 1px solid var(--line); min-width: 0; }
+.side h2 { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px 10px; font-weight: 600; }
+.filter { width: 100%; font: inherit; font-size: 13.5px; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; margin: 0 0 12px; }
+.tree { list-style: none; margin: 0; padding: 0; }
+.tree a { display: grid; grid-template-columns: 2.4em 1fr; gap: 4px; padding: 5px 10px; border-radius: 7px; color: var(--fg); font-size: 14px; line-height: 1.4; }
+.tree a:hover { background: var(--surface-2); text-decoration: none; }
+.tree a .n { color: var(--muted); font-variant-numeric: tabular-nums; }
+.tree li.d1 a { padding-left: 24px; font-size: 13.5px; }
+.tree li.top-lvl a { font-weight: 550; }
+.tree a[aria-current="page"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.tree a[aria-current="page"] .n { color: var(--accent); }
+
+.main { display: grid; grid-template-columns: minmax(0, 1fr) 232px; gap: 40px; min-width: 0; }
+.doc { min-width: 0; max-width: 860px; padding: 28px 0 80px; }
+.toc { position: sticky; top: calc(var(--header-h) + env(safe-area-inset-top, 0px) + 24px); align-self: start; font-size: 13px; padding-top: 28px; max-height: calc(100vh - 100px); overflow-y: auto; min-width: 0; }
+.toc h2 { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; font-weight: 600; }
+.toc ul { list-style: none; margin: 0; padding: 0; border-left: 1px solid var(--line); }
+.toc a { display: block; color: var(--muted); padding: 3px 0 3px 12px; margin-left: -1px; border-left: 2px solid transparent; line-height: 1.4; }
+.toc a:hover { color: var(--fg); text-decoration: none; }
+.toc a.on { color: var(--accent); border-left-color: var(--accent); }
+.toc li.l3 a { padding-left: 24px; font-size: 12.5px; }
+
+/* article */
+.page h1 { font-size: 31px; line-height: 1.2; letter-spacing: -0.02em; margin: 0 0 18px; font-weight: 700; text-wrap: balance; }
+.page h2 { font-size: 22px; line-height: 1.3; letter-spacing: -0.012em; margin: 44px 0 14px; padding-bottom: 8px; border-bottom: 1px solid var(--line); font-weight: 650; text-wrap: balance; }
+.page h3 { font-size: 17.5px; line-height: 1.35; margin: 30px 0 10px; font-weight: 650; text-wrap: balance; }
+.page h4 { font-size: 15.5px; margin: 22px 0 8px; font-weight: 650; }
+.page p { margin: 0 0 14px; }
+.page ul, .page ol { margin: 0 0 16px; padding-left: 1.5em; }
+.page li { margin: 4px 0; }
+.page li > ul, .page li > ol { margin: 4px 0 4px; }
+.page strong { font-weight: 650; }
+.page hr { border: 0; border-top: 1px solid var(--line); margin: 28px 0; }
+.page code { font-family: var(--font-mono); font-size: 0.86em; background: var(--code-bg); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; overflow-wrap: anywhere; }
+.page pre { margin: 0 0 18px; }
+.page .hl, .page pre:not(.mermaid) { background: var(--code-bg); border: 1px solid var(--line); border-radius: 9px; overflow-x: auto; }
+.page .hl pre, .page > pre:not(.mermaid) { margin: 0; padding: 14px 16px; font-family: var(--font-mono); font-size: 12.9px; line-height: 1.55; background: transparent; border: 0; }
+.page pre code { background: none; border: 0; padding: 0; font-size: inherit; overflow-wrap: normal; }
+.page pre, .page code { font-variant-ligatures: none; }
+.page blockquote { margin: 0 0 16px; padding: 10px 16px; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 0 8px 8px 0; }
+.page blockquote p:last-child { margin-bottom: 0; }
+.table-wrap { overflow-x: auto; margin: 0 0 20px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); }
+.page table { border-collapse: collapse; width: 100%; font-size: 13.8px; line-height: 1.5; }
+.page th { text-align: left; background: var(--surface-2); font-weight: 600; white-space: nowrap; }
+.page th, .page td { padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.page tr:last-child td { border-bottom: 0; }
+.page td code, .page th code { font-size: 0.84em; }
+pre.mermaid { display: block; text-align: center; overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px 12px; margin: 0 0 20px; font-family: var(--font-text); font-size: 13px; color: var(--fg); white-space: pre; }
+pre.mermaid.mermaid-raw { text-align: left; font-family: var(--font-mono); font-size: 12.5px; background: var(--code-bg); color: var(--fg); }
+pre.mermaid.mermaid-raw::before { content: "Diagram source (the diagram did not render in this viewer)"; display: block; font-family: var(--font-text); font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+a.src { font-family: var(--font-mono); font-size: 12px; word-break: break-all; }
+p.sources { font-size: 13px; color: var(--muted); border-left: 3px solid var(--line); padding: 2px 0 2px 12px; margin: 0 0 22px; }
+p.sources strong { color: var(--muted); font-weight: 600; margin-right: 4px; }
+details.relsrc { margin: 0 0 22px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); }
+details.relsrc summary { cursor: pointer; padding: 9px 14px; font-size: 13.5px; font-weight: 600; color: var(--muted); list-style-position: inside; }
+details.relsrc p { margin: 0; padding: 0 14px 6px; font-size: 13px; color: var(--muted); }
+details.relsrc ul { margin: 0; padding: 0 14px 12px 34px; font-size: 13px; }
+details.relsrc li { margin: 2px 0; }
+.pager { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 56px; padding-top: 22px; border-top: 1px solid var(--line); }
+.pager a { display: block; border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 12px 16px; color: var(--fg); min-width: 0; }
+.pager a:hover { border-color: var(--accent); text-decoration: none; }
+.pager a span { display: block; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.pager a b { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.pager .next { text-align: right; grid-column: 2; }
+.pager .prev { grid-column: 1; }
+.foot { max-width: 1560px; margin-inline: auto; padding: 22px max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px)); color: var(--muted); font-size: 12.5px; border-top: 1px solid var(--line); }
+.foot code { font-family: var(--font-mono); font-size: 12px; }
+
+/* syntax tokens (Pygments class names) */
+.hl .k, .hl .kd, .hl .kn, .hl .kr, .hl .kc, .hl .kp, .hl .ow { color: var(--syn-kw); }
+.hl .kt, .hl .nc, .hl .nn, .hl .no { color: var(--syn-type); }
+.hl .nf, .hl .fm, .hl .nb { color: var(--syn-fn); }
+.hl .s, .hl .s1, .hl .s2, .hl .sc, .hl .sa, .hl .sb, .hl .se, .hl .si { color: var(--syn-str); }
+.hl .c, .hl .c1, .hl .cm, .hl .cp, .hl .cs, .hl .ch, .hl .cpf { color: var(--syn-com); font-style: italic; }
+.hl .m, .hl .mi, .hl .mf, .hl .mh, .hl .mb, .hl .il { color: var(--syn-num); }
+.hl .nl, .hl .nv, .hl .vg, .hl .vi { color: var(--syn-fn); }
+
+@media (max-width: 1239px) {
+  .main { grid-template-columns: minmax(0, 1fr); }
+  .toc { display: none; }
+}
+@media (max-width: 899px) {
+  .shell { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .menu-btn { display: inline-flex; align-items: center; justify-content: center; }
+  .side { position: fixed; z-index: 25; top: calc(var(--header-h) + env(safe-area-inset-top, 0px)); left: 0; bottom: 0; width: min(340px, 88vw); max-height: none; background: var(--surface);
+    padding: 16px 12px 40px max(16px, env(safe-area-inset-left, 0px)); border-right: 1px solid var(--line); transform: translateX(-102%); transition: transform 0.18s ease; }
+  body.nav-open .side { transform: none; }
+  body.nav-open::after { content: ""; position: fixed; inset: 0; z-index: 24; background: rgba(8, 12, 18, 0.45); }
+  .page h1 { font-size: 26px; }
+  .doc { padding-top: 20px; }
+  .pager { grid-template-columns: 1fr; }
+  .pager .next, .pager .prev { grid-column: 1; text-align: left; }
+  .repo { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .side { transition: none; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <button class="menu-btn" id="menu-btn" type="button" aria-label="Open page list" aria-expanded="false">&#9776;</button>
+  <a class="brand" href="#overview">Toy Backend Wiki</a>
+  <span class="repo" title="Built on this commit of llvm/llvm-project">llvm/llvm-project &middot; d4b170a9dd34 &middot; branch toy-backend</span>
+  <span class="spacer"></span>
+  <a href="index.html">All guides</a>
+</header>
+
+<div class="shell">
+  <aside class="side" id="side" aria-label="Pages">
+    <h2>Pages</h2>
+    <input class="filter" id="filter" type="search" placeholder="Filter pages" aria-label="Filter pages" autocomplete="off">
+    <ul class="tree" id="tree"></ul>
+  </aside>
+  <div class="main">
+    <main class="doc" id="doc">
+<section class="page" id="overview" data-id="overview" data-num="1" hidden><h1>Toy Backend: Overview and Big Picture</h1>
+<details class="relsrc"><summary>Relevant source files</summary><ul>
+<li><code>llvm/lib/Target/Toy/</code> (36 files): the backend</li>
+<li><code>llvm/test/CodeGen/Toy/</code>: lit tests</li>
+<li><code>llvm/include/llvm/CodeGen/CodeGenTargetMachineImpl.h</code>, <code>llvm/lib/CodeGen/CodeGenTargetMachineImpl.cpp</code>, <code>llvm/tools/llc/llc.cpp</code>: core changes</li>
+<li>Companion guide: <a class="src" href="https://mgn-git.github.io/Learning-system-programming-wiki/llvm-backend-guide.html" target="_blank" rel="noopener">LLVM Backend guide</a></li>
+</ul></details>
+<p>Toy is a complete, working LLVM backend for an imaginary 32-bit RISC machine. Running <code>llc -march=toy</code> on LLVM IR prints Toy assembly. This wiki rebuilds the backend from an empty directory, one change at a time, and explains for every file <strong>what it is, which LLVM class it extends, who calls it, and why it is needed</strong>. All the code shown is taken from the working backend, and all the assembly is real <code>llc</code> output.</p>
+<h2>Purpose and Scope</h2>
+<p>This page gives the whole picture on one screen. The later pages zoom in:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Page</th>
+<th>Topic</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2</td>
+<td>Libraries, CMake, TableGen and how the target is registered</td>
+</tr>
+<tr>
+<td>3</td>
+<td>The class hierarchy: every Toy class and its LLVM base class</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Steps 1–3: TargetInfo, the <code>.td</code> files, the MC layer</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Steps 4–5: TargetMachine, Subtarget, TargetLowering, calling convention</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Step 6: instructions, patterns and the instruction selector</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Steps 7–9: registers, frame lowering, InstrInfo hooks, AsmPrinter</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Changes to LLVM core, build problems and their fixes, tests</td>
+</tr>
+<tr>
+<td>9</td>
+<td>End-to-end trace of one function through every pass</td>
+</tr>
+</tbody>
+</table></div>
+<h2>The result</h2>
+<div class="hl"><div><pre><span></span><code><span class="k">define</span><span class="w"> </span><span class="kt">i32</span><span class="w"> </span><span class="vg">@add</span><span class="p">(</span><span class="kt">i32</span><span class="w"> </span><span class="nv">%a</span><span class="p">,</span><span class="w"> </span><span class="kt">i32</span><span class="w"> </span><span class="nv">%b</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nv">%s</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="k">add</span><span class="w"> </span><span class="kt">i32</span><span class="w"> </span><span class="nv">%a</span><span class="p">,</span><span class="w"> </span><span class="nv">%b</span>
+<span class="w">  </span><span class="k">ret</span><span class="w"> </span><span class="kt">i32</span><span class="w"> </span><span class="nv">%s</span>
+<span class="p">}</span>
+</code></pre></div>
+<div class="hl"><div><pre><span></span><code><span class="nl">add:</span>
+<span class="w">	</span><span class="nf">add</span><span class="w">	</span><span class="no">r0</span><span class="p">,</span><span class="w"> </span><span class="no">r0</span><span class="p">,</span><span class="w"> </span><span class="no">r1</span>
+<span class="w">	</span><span class="nf">ret</span>
+</code></pre></div>
+<h2>Everything on one diagram</h2>
+<p>The diagram shows every file in the backend and how data flows between them. Files ending in <code>.td</code> are read by <code>llvm-tblgen</code>, which generates <code>ToyGen*.inc</code> files. The C++ files <code>#include</code> those generated files, and the three libraries are linked into <code>llc</code>.</p>
+<pre class="mermaid">flowchart TB
+  subgraph TD["TableGen sources (.td)"]
+    T0["Toy.td"]
+    T1["ToyRegisterInfo.td"]
+    T2["ToyInstrInfo.td"]
+    T3["ToyCallingConv.td"]
+    T4["ToySchedule.td"]
+  end
+  TBLGEN(["llvm-tblgen x7 backends"])
+  subgraph GEN["Generated (build/lib/Target/Toy)"]
+    G1["ToyGenRegisterInfo.inc"]
+    G2["ToyGenInstrInfo.inc"]
+    G3["ToyGenDAGISel.inc"]
+    G4["ToyGenAsmWriter.inc"]
+    G5["ToyGenCallingConv.inc"]
+    G6["ToyGenSubtargetInfo.inc"]
+    G7["ToyGenSDNodeInfo.inc"]
+  end
+  subgraph INFO["LLVMToyInfo"]
+    I1["ToyTargetInfo.cpp"]
+  end
+  subgraph DESC["LLVMToyDesc (MC layer)"]
+    D1["ToyMCTargetDesc.cpp"]
+    D2["ToyMCAsmInfo.cpp"]
+    D3["ToyInstPrinter.cpp"]
+  end
+  subgraph CG["LLVMToyCodeGen"]
+    C1["ToyTargetMachine.cpp"]
+    C2["ToySubtarget.cpp"]
+    C3["ToyISelLowering.cpp"]
+    C4["ToySelectionDAGInfo.cpp"]
+    C5["ToyISelDAGToDAG.cpp"]
+    C6["ToyInstrInfo.cpp"]
+    C7["ToyRegisterInfo.cpp"]
+    C8["ToyFrameLowering.cpp"]
+    C9["ToyMCInstLower.cpp"]
+    C10["ToyAsmPrinter.cpp"]
+  end
+  T0 --&gt; TBLGEN
+  T1 --&gt; TBLGEN
+  T2 --&gt; TBLGEN
+  T3 --&gt; TBLGEN
+  T4 --&gt; TBLGEN
+  TBLGEN --&gt; GEN
+  G1 --&gt; D1
+  G1 --&gt; C7
+  G2 --&gt; D1
+  G2 --&gt; C6
+  G3 --&gt; C5
+  G4 --&gt; D3
+  G5 --&gt; C3
+  G6 --&gt; D1
+  G6 --&gt; C2
+  G7 --&gt; C4
+  INFO --&gt; DESC
+  DESC --&gt; CG
+  CG --&gt; LLC(["llc.exe -march=toy"])</pre>
+<h2>The compile pipeline and where Toy plugs in</h2>
+<pre class="mermaid">flowchart LR
+  IR["LLVM IR"] --&gt; SDB["SelectionDAG build&lt;br/&gt;ToyISelLowering"]
+  SDB --&gt; LEG["Legalize&lt;br/&gt;setOperationAction"]
+  LEG --&gt; ISEL["Instruction selection&lt;br/&gt;ToyISelDAGToDAG + patterns"]
+  ISEL --&gt; MI["MachineInstr&lt;br/&gt;sched + regalloc&lt;br/&gt;ToyInstrInfo / ToyRegisterInfo"]
+  MI --&gt; PEI["Prolog/Epilog&lt;br/&gt;ToyFrameLowering&lt;br/&gt;eliminateFrameIndex"]
+  PEI --&gt; AP["AsmPrinter&lt;br/&gt;ToyMCInstLower"]
+  AP --&gt; MC["MCInst&lt;br/&gt;ToyInstPrinter + ToyMCAsmInfo"]
+  MC --&gt; ASM[".s text"]</pre>
+<p>Generic LLVM code runs every box. At each box it calls a <strong>hook</strong>, a virtual function, on a Toy object. The whole backend is just these hooks plus tables generated by TableGen.</p>
+<h2>The Toy machine</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Property</th>
+<th>Choice</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Word size and endianness</td>
+<td>32-bit, little endian</td>
+</tr>
+<tr>
+<td>Registers</td>
+<td><code>r0</code>–<code>r15</code>, <code>sp</code> (reserved), <code>lr</code> (reserved; written by <code>call</code>)</td>
+</tr>
+<tr>
+<td>Arguments</td>
+<td><code>r0</code>–<code>r3</code>, then 4-byte stack slots</td>
+</tr>
+<tr>
+<td>Return value</td>
+<td><code>r0</code> (<code>r1</code> holds the high half of an <code>i64</code>)</td>
+</tr>
+<tr>
+<td>Callee-saved</td>
+<td><code>lr</code>, <code>r8</code>–<code>r11</code></td>
+</tr>
+<tr>
+<td>Data layout</td>
+<td><code>e-m:e-p:32:32-i64:64-n32-S64</code></td>
+</tr>
+<tr>
+<td>Frame</td>
+<td>Grows down, 8-byte aligned, no frame pointer, call frame reserved in the prologue</td>
+</tr>
+</tbody>
+</table></div>
+<h2>Bring-up order</h2>
+<pre class="mermaid">flowchart TD
+  S1["1. TargetInfo: register the name toy"] --&gt; S2["2. TableGen: registers, instructions, CC, schedule"]
+  S2 --&gt; S3["3. MC layer: MCAsmInfo, InstPrinter, factories"]
+  S3 --&gt; S4["4. TargetMachine + Subtarget + PassConfig"]
+  S4 --&gt; S5["5. TargetLowering + calling convention"]
+  S5 --&gt; S6["6. Patterns + instruction selector"]
+  S6 --&gt; S7["7. RegisterInfo + FrameLowering + AsmPrinter"]
+  S7 --&gt; S8["8. Loads, stores, branches, calls"]
+  S8 --&gt; S9["9. -O2 hooks: copyPhysReg, spills, analyzeBranch"]</pre>
+<p>Each step ends with a check that must pass before going on. The checks are listed on the step pages.</p>
+<h2>How to get it running</h2>
+<div class="hl"><div><pre><span></span><code>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/MGN-GIT/Learning-system-programming-wiki.git
+<span class="nb">cd</span><span class="w"> </span>Learning-system-programming-wiki
+bash<span class="w"> </span>toy-backend/scripts/setup-toy.sh<span class="w"> </span>~/toy-llvm<span class="w">        </span><span class="c1"># or setup-toy.ps1 on Windows</span>
+</code></pre></div>
+<p>The script fetches LLVM at commit <code>d4b170a9dd34</code>, applies the two Toy patches, builds <code>llc</code> and runs the 4 lit tests.</p>
+<p><strong>Sources:</strong> <code>toy-backend/README.md</code>, <code>llvm/lib/Target/Toy/README.md</code></p>
+<h2>Key Points</h2>
+<ul>
+<li>A backend is a set of <strong>hook implementations</strong> plus <strong>TableGen-generated tables</strong>. Generic LLVM drives the pipeline.</li>
+<li>Toy has three libraries:</li>
+<li><code>ToyInfo</code>, which holds the name.</li>
+<li><code>ToyDesc</code>, the MC layer, which covers assembly syntax and printing.</li>
+<li><code>ToyCodeGen</code>, which covers lowering, selection, frames and the AsmPrinter.</li>
+<li>Toy needed only two small changes outside its own directory, both about the data layout (see page 8).</li>
+</ul>
+<nav class="pager" aria-label="Page navigation"><span></span><a class="next" href="#build-registration"><span>Next</span><b>2 Libraries, CMake, TableGen and Registration</b></a></nav></section>
+<section class="page" id="build-registration" data-id="build-registration" data-num="2" hidden><h1>Libraries, CMake, TableGen and Registration</h1>
+<details class="relsrc"><summary>Relevant source files</summary><ul>
+<li><code>llvm/lib/Target/Toy/CMakeLists.txt</code></li>
+<li><code>llvm/lib/Target/Toy/TargetInfo/CMakeLists.txt</code></li>
+<li><code>llvm/lib/Target/Toy/MCTargetDesc/CMakeLists.txt</code></li>
+<li><code>llvm/lib/Target/Toy/TargetInfo/ToyTargetInfo.cpp</code></li>
+<li><code>llvm/lib/MC/TargetRegistry.cpp</code> (<code>lookupTarget</code>)</li>
+</ul></details>
+<p>Before any code generation happens, three things must work. CMake has to build the Toy libraries, TableGen has to generate the tables, and <code>llc</code> has to find the target when you pass <code>-march=toy</code>. This page explains all three.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers how Toy is built and how it becomes visible to <code>llc</code>. The code inside each library is covered on later pages.</p>
+<h2>Three libraries</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Library</th>
+<th>CMake target</th>
+<th>Contents</th>
+<th>Depends on</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Info</td>
+<td><code>LLVMToyInfo</code></td>
+<td><code>ToyTargetInfo.cpp</code>: the <code>Target</code> object and its name</td>
+<td>MC, Support</td>
+</tr>
+<tr>
+<td>Desc (MC layer)</td>
+<td><code>LLVMToyDesc</code></td>
+<td>MCAsmInfo, InstPrinter, MC factories</td>
+<td>ToyInfo, MC</td>
+</tr>
+<tr>
+<td>CodeGen</td>
+<td><code>LLVMToyCodeGen</code></td>
+<td>Everything that runs inside <code>llc</code>'s pass pipeline</td>
+<td>ToyDesc, ToyInfo, CodeGen, SelectionDAG, AsmPrinter</td>
+</tr>
+</tbody>
+</table></div>
+<pre class="mermaid">flowchart LR
+  Info["LLVMToyInfo"] --&gt; Desc["LLVMToyDesc"]
+  Desc --&gt; CG["LLVMToyCodeGen"]
+  Info --&gt; CG
+  CG --&gt; llc["llc"]
+  Desc --&gt; llc
+  Info --&gt; llc
+  Common["ToyCommonTableGen&lt;br/&gt;(generated .inc)"] -.-&gt; Desc
+  Common -.-&gt; CG</pre>
+<p>The split mirrors every in-tree target. The MC layer has no dependency on CodeGen, so tools such as <code>llvm-mc</code> can use it on their own.</p>
+<h2>Top-level CMakeLists.txt</h2>
+<div class="hl"><div><pre><span></span><code><span class="nb">add_llvm_component_group</span><span class="p">(</span><span class="s">Toy</span><span class="p">)</span>
+
+<span class="nb">set</span><span class="p">(</span><span class="s">LLVM_TARGET_DEFINITIONS</span><span class="w"> </span><span class="s">Toy.td</span><span class="p">)</span>
+<span class="nb">llvm_tablegen</span><span class="p">(</span><span class="s">ToyGenRegisterInfo.inc</span><span class="w">  </span><span class="s">-gen-register-info</span><span class="p">)</span>
+<span class="nb">llvm_tablegen</span><span class="p">(</span><span class="s">ToyGenInstrInfo.inc</span><span class="w">     </span><span class="s">-gen-instr-info</span><span class="p">)</span>
+<span class="nb">llvm_tablegen</span><span class="p">(</span><span class="s">ToyGenAsmWriter.inc</span><span class="w">     </span><span class="s">-gen-asm-writer</span><span class="p">)</span>
+<span class="nb">llvm_tablegen</span><span class="p">(</span><span class="s">ToyGenDAGISel.inc</span><span class="w">       </span><span class="s">-gen-dag-isel</span><span class="p">)</span>
+<span class="nb">llvm_tablegen</span><span class="p">(</span><span class="s">ToyGenCallingConv.inc</span><span class="w">   </span><span class="s">-gen-callingconv</span><span class="p">)</span>
+<span class="nb">llvm_tablegen</span><span class="p">(</span><span class="s">ToyGenSubtargetInfo.inc</span><span class="w"> </span><span class="s">-gen-subtarget</span><span class="p">)</span>
+<span class="nb">llvm_tablegen</span><span class="p">(</span><span class="s">ToyGenSDNodeInfo.inc</span><span class="w">    </span><span class="s">-gen-sd-node-info</span><span class="p">)</span>
+<span class="nb">add_public_tablegen_target</span><span class="p">(</span><span class="s">ToyCommonTableGen</span><span class="p">)</span>
+
+<span class="nb">add_llvm_target</span><span class="p">(</span><span class="s">ToyCodeGen</span><span class="w">  </span><span class="s">ToyAsmPrinter.cpp</span><span class="w"> </span><span class="s">ToyFrameLowering.cpp</span><span class="w"> </span><span class="s">...</span>
+<span class="w">  </span><span class="s">LINK_COMPONENTS</span><span class="w"> </span><span class="s">AsmPrinter</span><span class="w"> </span><span class="s">CodeGen</span><span class="w"> </span><span class="s">CodeGenTypes</span><span class="w"> </span><span class="s">Core</span><span class="w"> </span><span class="s">MC</span><span class="w"> </span><span class="s">SelectionDAG</span>
+<span class="w">                  </span><span class="s">Support</span><span class="w"> </span><span class="s">Target</span><span class="w"> </span><span class="s">TargetParser</span><span class="w"> </span><span class="s">ToyDesc</span><span class="w"> </span><span class="s">ToyInfo</span>
+<span class="w">  </span><span class="s">ADD_TO_COMPONENT</span><span class="w"> </span><span class="s">Toy</span><span class="p">)</span>
+
+<span class="nb">add_subdirectory</span><span class="p">(</span><span class="s">MCTargetDesc</span><span class="p">)</span>
+<span class="nb">add_subdirectory</span><span class="p">(</span><span class="s">TargetInfo</span><span class="p">)</span>
+</code></pre></div>
+<ul>
+<li><strong><code>llvm_tablegen</code>:</strong> each call runs one TableGen backend on <code>Toy.td</code> and writes one <code>.inc</code> file into the build directory.</li>
+<li><strong><code>add_public_tablegen_target</code>:</strong> makes every library that includes these files wait until generation has finished.</li>
+<li><strong><code>add_llvm_target</code>:</strong> because of this macro, the generated <code>Targets.def</code>, <code>AsmPrinters.def</code> and similar files list Toy. That is how <code>InitializeAllTargets()</code> ends up calling <code>LLVMInitializeToyTarget()</code>.</li>
+</ul>
+<h2>The TableGen backends</h2>
+<pre class="mermaid">flowchart LR
+  td["Toy.td&lt;br/&gt;includes RegisterInfo, CallingConv,&lt;br/&gt;Schedule, InstrInfo"] --&gt; R["-gen-register-info"] --&gt; r["ToyGenRegisterInfo.inc"]
+  td --&gt; I["-gen-instr-info"] --&gt; i["ToyGenInstrInfo.inc"]
+  td --&gt; A["-gen-asm-writer"] --&gt; a["ToyGenAsmWriter.inc"]
+  td --&gt; D["-gen-dag-isel"] --&gt; d["ToyGenDAGISel.inc"]
+  td --&gt; C["-gen-callingconv"] --&gt; c["ToyGenCallingConv.inc"]
+  td --&gt; S["-gen-subtarget"] --&gt; s["ToyGenSubtargetInfo.inc"]
+  td --&gt; N["-gen-sd-node-info"] --&gt; n["ToyGenSDNodeInfo.inc"]</pre>
+<p>Each <code>.inc</code> file contains several sections, each wrapped in <code>#ifdef GET_xxx</code> macros. A C++ file defines the macro for the section it wants and then includes the file:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Macro</th>
+<th>Gives you</th>
+<th>Included by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET_REGINFO_ENUM</code></td>
+<td><code>Toy::R0</code> … <code>Toy::LR</code></td>
+<td><code>ToyMCTargetDesc.h</code></td>
+</tr>
+<tr>
+<td><code>GET_REGINFO_MC_DESC</code></td>
+<td><code>InitToyMCRegisterInfo()</code></td>
+<td><code>ToyMCTargetDesc.cpp</code></td>
+</tr>
+<tr>
+<td><code>GET_REGINFO_HEADER</code> / <code>_TARGET_DESC</code></td>
+<td>the <code>ToyGenRegisterInfo</code> class, <code>CSR_Toy_SaveList</code>/<code>RegMask</code></td>
+<td><code>ToyRegisterInfo.h/.cpp</code></td>
+</tr>
+<tr>
+<td><code>GET_INSTRINFO_ENUM</code></td>
+<td><code>Toy::ADD</code>, <code>Toy::LW</code>, …</td>
+<td><code>ToyMCTargetDesc.h</code></td>
+</tr>
+<tr>
+<td><code>GET_INSTRINFO_MC_DESC</code></td>
+<td><code>InitToyMCInstrInfo()</code></td>
+<td><code>ToyMCTargetDesc.cpp</code></td>
+</tr>
+<tr>
+<td><code>GET_INSTRINFO_HEADER</code> / <code>_CTOR_DTOR</code></td>
+<td>the <code>ToyGenInstrInfo</code> class</td>
+<td><code>ToyInstrInfo.h/.cpp</code></td>
+</tr>
+<tr>
+<td><code>GET_SUBTARGETINFO_*</code></td>
+<td>the <code>ToyGenSubtargetInfo</code> class and the processor table</td>
+<td><code>ToySubtarget.h/.cpp</code>, <code>ToyMCTargetDesc.cpp</code></td>
+</tr>
+<tr>
+<td><code>GET_CALLING_CONV_IMPL</code></td>
+<td><code>CC_Toy()</code>, <code>RetCC_Toy()</code></td>
+<td><code>ToyISelLowering.cpp</code></td>
+</tr>
+<tr>
+<td><code>GET_SDNODE_ENUM</code> / <code>_DESC</code></td>
+<td>the <code>ToyISD::</code> enum and node table</td>
+<td><code>ToySelectionDAGInfo.h/.cpp</code></td>
+</tr>
+<tr>
+<td>(none)</td>
+<td><code>SelectCode()</code> and the matcher table</td>
+<td><code>ToyISelDAGToDAG.cpp</code>, included inside the class</td>
+</tr>
+<tr>
+<td>(none)</td>
+<td><code>printInstruction()</code>, <code>getRegisterName()</code></td>
+<td><code>ToyInstPrinter.cpp</code></td>
+</tr>
+</tbody>
+</table></div>
+<h2>Enabling Toy in the build</h2>
+<div class="hl"><div><pre><span></span><code>cmake<span class="w"> </span>-S<span class="w"> </span>llvm<span class="w"> </span>-B<span class="w"> </span>build<span class="w"> </span>-DLLVM_TARGETS_TO_BUILD<span class="o">=</span>X86<span class="w"> </span>-DLLVM_EXPERIMENTAL_TARGETS_TO_BUILD<span class="o">=</span>Toy
+</code></pre></div>
+<p>Toy is an experimental target. You don't need to edit <code>llvm/CMakeLists.txt</code>, because the build accepts experimental targets that appear only in the cache variable. When configuring succeeds, CMake prints <code>-- Targeting Toy</code>.</p>
+<h2>How <code>-march=toy</code> finds the target</h2>
+<pre class="mermaid">sequenceDiagram
+  participant llc
+  participant TR as TargetRegistry
+  participant TI as ToyTargetInfo.cpp
+  participant TM as ToyTargetMachine.cpp
+  llc-&gt;&gt;TI: InitializeAllTargetInfos() calls LLVMInitializeToyTargetInfo()
+  TI-&gt;&gt;TR: RegisterTarget(TheToyTarget, "toy", ...)
+  llc-&gt;&gt;TM: InitializeAllTargets() calls LLVMInitializeToyTarget()
+  TM-&gt;&gt;TR: RegisterTargetMachine&lt;ToyTargetMachine&gt;
+  llc-&gt;&gt;TR: lookupTarget("toy", triple)
+  TR--&gt;&gt;llc: Target&amp; matched by name
+  llc-&gt;&gt;TR: createTargetMachine(...)
+  TR--&gt;&gt;llc: new ToyTargetMachine</pre>
+<p><code>TargetRegistry::lookupTarget</code> first looks for a target whose name matches <code>-march</code>. Its comment explains why: <em>"it might be a backend that has no mapping to a target triple"</em>. That is why Toy works without a <code>Triple::toy</code> entry.</p>
+<div class="hl"><div><pre><span></span><code><span class="k">extern</span><span class="w"> </span><span class="s">"C"</span><span class="w"> </span><span class="n">LLVM_ABI</span><span class="w"> </span><span class="n">LLVM_EXTERNAL_VISIBILITY</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="n">LLVMInitializeToyTargetInfo</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="n">TargetRegistry</span><span class="o">::</span><span class="n">RegisterTarget</span><span class="p">(</span>
+<span class="w">      </span><span class="n">getTheToyTarget</span><span class="p">(),</span><span class="w"> </span><span class="cm">/*Name=*/</span><span class="s">"toy"</span><span class="p">,</span>
+<span class="w">      </span><span class="cm">/*ShortDesc=*/</span><span class="s">"Toy 32-bit RISC (tutorial backend)"</span><span class="p">,</span>
+<span class="w">      </span><span class="cm">/*BackendName=*/</span><span class="s">"Toy"</span><span class="p">,</span>
+<span class="w">      </span><span class="cm">/*ArchMatchFn=*/</span><span class="p">[](</span><span class="n">Triple</span><span class="o">::</span><span class="n">ArchType</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span><span class="w"> </span><span class="p">},</span>
+<span class="w">      </span><span class="cm">/*HasJIT=*/</span><span class="nb">false</span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>The match function always returns <code>false</code>. Toy never claims a triple, so it can never be chosen by accident for an x86 or AArch64 module.</p>
+<p><strong>Check:</strong> running <code>llc --version</code> lists <code>toy - Toy 32-bit RISC (tutorial backend)</code>.</p>
+<h2>The four <code>LLVMInitializeToy*</code> entry points</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Function</th>
+<th>File</th>
+<th>Registers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>LLVMInitializeToyTargetInfo</code></td>
+<td><code>ToyTargetInfo.cpp</code></td>
+<td>The name <code>toy</code></td>
+</tr>
+<tr>
+<td><code>LLVMInitializeToyTargetMC</code></td>
+<td><code>ToyMCTargetDesc.cpp</code></td>
+<td>MCAsmInfo, MCInstrInfo, MCRegisterInfo, MCSubtargetInfo, MCInstPrinter</td>
+</tr>
+<tr>
+<td><code>LLVMInitializeToyTarget</code></td>
+<td><code>ToyTargetMachine.cpp</code></td>
+<td><code>ToyTargetMachine</code> and the legacy passes</td>
+</tr>
+<tr>
+<td><code>LLVMInitializeToyAsmPrinter</code></td>
+<td><code>ToyAsmPrinter.cpp</code></td>
+<td><code>ToyAsmPrinter</code></td>
+</tr>
+</tbody>
+</table></div>
+<h2>Key Points</h2>
+<ul>
+<li>The backend is three libraries: Info → Desc (MC) → CodeGen.</li>
+<li>Seven TableGen backends turn the <code>.td</code> files into <code>.inc</code> files. C++ files choose a section with a <code>GET_xxx</code> macro.</li>
+<li>The target is found by name. <code>ArchMatchFn</code> returns <code>false</code>, so <code>Triple.h</code> doesn't need to change.</li>
+</ul>
+<nav class="pager" aria-label="Page navigation"><a class="prev" href="#overview"><span>Previous</span><b>1 Toy Backend: Overview and Big Picture</b></a><a class="next" href="#class-hierarchy"><span>Next</span><b>3 Class Hierarchy and Ownership</b></a></nav></section>
+<section class="page" id="class-hierarchy" data-id="class-hierarchy" data-num="3" hidden><h1>Class Hierarchy and Ownership</h1>
+<details class="relsrc"><summary>Relevant source files</summary><ul>
+<li><code>llvm/lib/Target/Toy/*.h</code></li>
+<li><code>llvm/lib/Target/Toy/MCTargetDesc/*.h</code></li>
+<li>Generated: <code>ToyGenRegisterInfo.inc</code>, <code>ToyGenInstrInfo.inc</code>, <code>ToyGenSubtargetInfo.inc</code></li>
+</ul></details>
+<p>Every class in Toy derives from an LLVM base class. Some inherit through a generated <code>ToyGen*</code> class that TableGen writes. This page shows each class with its parent, the virtual functions Toy overrides, and which object owns which.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers inheritance (<em>is-a</em>), ownership (<em>has-a</em>), and lifetime. What each hook actually does is covered on pages 4–7.</p>
+<h2>Inheritance: CodeGen classes</h2>
+<pre class="mermaid">classDiagram
+  direction LR
+  class TargetMachine
+  class CodeGenTargetMachineImpl
+  class ToyTargetMachine {
+    +getSubtargetImpl()
+    +createPassConfig()
+    +getObjFileLowering()
+  }
+  TargetMachine &lt;|-- CodeGenTargetMachineImpl
+  CodeGenTargetMachineImpl &lt;|-- ToyTargetMachine
+
+  class TargetSubtargetInfo
+  class ToyGenSubtargetInfo
+  class ToySubtarget {
+    +getInstrInfo()
+    +getRegisterInfo()
+    +getFrameLowering()
+    +getTargetLowering()
+    +getSelectionDAGInfo()
+  }
+  TargetSubtargetInfo &lt;|-- ToyGenSubtargetInfo
+  ToyGenSubtargetInfo &lt;|-- ToySubtarget
+
+  class TargetInstrInfo
+  class ToyGenInstrInfo
+  class ToyInstrInfo {
+    +copyPhysReg()
+    +storeRegToStackSlot()
+    +loadRegFromStackSlot()
+    +analyzeBranch()
+    +insertBranch()
+    +removeBranch()
+    +reverseBranchCondition()
+  }
+  TargetInstrInfo &lt;|-- ToyGenInstrInfo
+  ToyGenInstrInfo &lt;|-- ToyInstrInfo
+
+  class TargetRegisterInfo
+  class ToyGenRegisterInfo
+  class ToyRegisterInfo {
+    +getCalleeSavedRegs()
+    +getCallPreservedMask()
+    +getReservedRegs()
+    +eliminateFrameIndex()
+    +getFrameRegister()
+  }
+  TargetRegisterInfo &lt;|-- ToyGenRegisterInfo
+  ToyGenRegisterInfo &lt;|-- ToyRegisterInfo</pre>
+<pre class="mermaid">classDiagram
+  direction LR
+  class TargetLowering
+  class ToyTargetLowering {
+    +LowerOperation()
+    +LowerFormalArguments()
+    +LowerCall()
+    +CanLowerReturn()
+    +LowerReturn()
+  }
+  TargetLowering &lt;|-- ToyTargetLowering
+
+  class TargetFrameLowering
+  class ToyFrameLowering {
+    +emitPrologue()
+    +emitEpilogue()
+    +hasReservedCallFrame()
+    +eliminateCallFramePseudoInstr()
+    +determineCalleeSaves()
+    #hasFPImpl()
+  }
+  TargetFrameLowering &lt;|-- ToyFrameLowering
+
+  class SelectionDAGTargetInfo
+  class SelectionDAGGenTargetInfo
+  class ToySelectionDAGInfo
+  SelectionDAGTargetInfo &lt;|-- SelectionDAGGenTargetInfo
+  SelectionDAGGenTargetInfo &lt;|-- ToySelectionDAGInfo
+
+  class SelectionDAGISel
+  class ToyDAGToDAGISel {
+    +Select()
+    +selectAddr()
+    SelectCode() generated
+  }
+  SelectionDAGISel &lt;|-- ToyDAGToDAGISel
+  class SelectionDAGISelLegacy
+  class ToyDAGToDAGISelLegacy
+  SelectionDAGISelLegacy &lt;|-- ToyDAGToDAGISelLegacy
+  ToyDAGToDAGISelLegacy o-- ToyDAGToDAGISel
+
+  class AsmPrinter
+  class ToyAsmPrinter {
+    +emitInstruction()
+  }
+  AsmPrinter &lt;|-- ToyAsmPrinter
+  class TargetPassConfig
+  class ToyPassConfig {
+    +addInstSelector()
+  }
+  TargetPassConfig &lt;|-- ToyPassConfig</pre>
+<h2>Inheritance: MC classes</h2>
+<pre class="mermaid">classDiagram
+  direction LR
+  class MCAsmInfo
+  class MCAsmInfoELF
+  class ToyMCAsmInfo
+  MCAsmInfo &lt;|-- MCAsmInfoELF
+  MCAsmInfoELF &lt;|-- ToyMCAsmInfo
+  class MCInstPrinter
+  class ToyInstPrinter {
+    +printInst()
+    +printRegName()
+    +printOperand()
+    +printMemOperand()
+    printInstruction() generated
+    getRegisterName() generated
+  }
+  MCInstPrinter &lt;|-- ToyInstPrinter
+  class ToyMCInstLower {
+    +lower(MachineInstr, MCInst)
+  }</pre>
+<p><code>ToyMCInstLower</code> is a plain helper class with no base class. <code>ToyAsmPrinter</code> creates one for every instruction it prints.</p>
+<h2>What the generated <code>ToyGen*</code> classes give you</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Generated class</th>
+<th>Comes from</th>
+<th>What it provides</th>
+<th>Toy adds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ToyGenRegisterInfo</code></td>
+<td><code>ToyRegisterInfo.td</code></td>
+<td>Register descriptions, the <code>GPR</code> class, register-pressure sets, <code>getFrameLowering()</code></td>
+<td>Reserved registers, CSRs, the call mask, frame-index elimination</td>
+</tr>
+<tr>
+<td><code>ToyGenInstrInfo</code></td>
+<td><code>ToyInstrInfo.td</code></td>
+<td>One <code>MCInstrDesc</code> per opcode (operands and flags) and the call-frame opcodes</td>
+<td>Copies, spills and reloads, branch analysis</td>
+</tr>
+<tr>
+<td><code>ToyGenSubtargetInfo</code></td>
+<td><code>Toy.td</code> and <code>ToySchedule.td</code></td>
+<td>The "generic" CPU, the scheduling model, <code>ParseSubtargetFeatures</code></td>
+<td>Ownership of the per-function info objects</td>
+</tr>
+</tbody>
+</table></div>
+<p>The pattern is the same each time. TableGen writes the parts that are pure data, and you write the parts that are policy.</p>
+<h2>Ownership: who creates whom</h2>
+<pre class="mermaid">flowchart TB
+  TM["ToyTargetMachine"] --&gt; TLOF["TargetLoweringObjectFileELF&lt;br/&gt;(unique_ptr)"]
+  TM --&gt; ST["ToySubtarget (member)"]
+  TM -.initAsmInfo().-&gt; MC["MCAsmInfo / MCRegisterInfo /&lt;br/&gt;MCInstrInfo / MCSubtargetInfo&lt;br/&gt;(from MC factories)"]
+  ST --&gt; II["ToyInstrInfo"]
+  II --&gt; RI["ToyRegisterInfo (member)"]
+  ST --&gt; FL["ToyFrameLowering"]
+  ST --&gt; TL["ToyTargetLowering"]
+  ST --&gt; SD["ToySelectionDAGInfo"]
+  TM -.createPassConfig.-&gt; PC["ToyPassConfig"]
+  PC -.addInstSelector.-&gt; IS["ToyDAGToDAGISelLegacy"]
+  IS --&gt; ISI["ToyDAGToDAGISel"]
+  REG["TargetRegistry"] -.createAsmPrinter.-&gt; AP["ToyAsmPrinter"]
+  AP -.per instruction.-&gt; ML["ToyMCInstLower"]</pre>
+<h2>Member order matters</h2>
+<div class="hl"><div><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">ToySubtarget</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="k">public</span><span class="w"> </span><span class="n">ToyGenSubtargetInfo</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="n">ToyInstrInfo</span><span class="w"> </span><span class="n">InstrInfo</span><span class="p">;</span><span class="w">          </span><span class="c1">// 1st: owns ToyRegisterInfo</span>
+<span class="w">  </span><span class="n">ToyFrameLowering</span><span class="w"> </span><span class="n">FrameLowering</span><span class="p">;</span><span class="w">  </span><span class="c1">// 2nd</span>
+<span class="w">  </span><span class="n">ToyTargetLowering</span><span class="w"> </span><span class="n">TLInfo</span><span class="p">;</span><span class="w">        </span><span class="c1">// 3rd: its constructor calls getRegisterInfo()</span>
+<span class="w">  </span><span class="n">ToySelectionDAGInfo</span><span class="w"> </span><span class="n">TSInfo</span><span class="p">;</span>
+<span class="w">  </span><span class="p">...</span>
+<span class="p">};</span>
+</code></pre></div>
+<p>C++ builds members in the order they are <em>declared</em>. <code>ToyTargetLowering</code>'s constructor calls <code>computeRegisterProperties(STI.getRegisterInfo())</code>, so <code>InstrInfo</code>, which owns the register info, must be declared before <code>TLInfo</code>. If you swap them, the constructor reads an object that hasn't been built yet.</p>
+<p>The same rule applies in <code>ToyTargetMachine</code>. <code>TLOF</code> and <code>Subtarget</code> are both built before the body calls <code>initAsmInfo()</code>.</p>
+<h2>How passes reach these objects</h2>
+<p>All generic code reaches the Toy objects through a <code>MachineFunction</code>, never by naming them directly:</p>
+<div class="hl"><div><pre><span></span><code><span class="k">const</span><span class="w"> </span><span class="n">TargetSubtargetInfo</span><span class="w"> </span><span class="o">&amp;</span><span class="n">STI</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">MF</span><span class="p">.</span><span class="n">getSubtarget</span><span class="p">();</span><span class="w">   </span><span class="c1">// -&gt; ToySubtarget</span>
+<span class="n">STI</span><span class="p">.</span><span class="n">getInstrInfo</span><span class="p">()</span><span class="w">      </span><span class="c1">// -&gt; ToyInstrInfo      (virtual)</span>
+<span class="n">STI</span><span class="p">.</span><span class="n">getRegisterInfo</span><span class="p">()</span><span class="w">   </span><span class="c1">// -&gt; ToyRegisterInfo</span>
+<span class="n">STI</span><span class="p">.</span><span class="n">getFrameLowering</span><span class="p">()</span><span class="w">  </span><span class="c1">// -&gt; ToyFrameLowering</span>
+<span class="n">STI</span><span class="p">.</span><span class="n">getTargetLowering</span><span class="p">()</span><span class="w"> </span><span class="c1">// -&gt; ToyTargetLowering</span>
+</code></pre></div>
+<p><code>ToySubtarget</code> overrides each getter to return the concrete Toy type, using covariant return types. Toy's own code can therefore call Toy-specific members without a cast.</p>
+<h2>Key Points</h2>
+<ul>
+<li>Most Toy classes have a two-level parent: LLVM base → generated <code>ToyGen*</code> → Toy. TableGen supplies the data, and Toy supplies the policy.</li>
+<li><code>ToyTargetMachine</code> owns <code>ToySubtarget</code>. The subtarget owns InstrInfo (which owns RegisterInfo), FrameLowering, TargetLowering and SelectionDAGInfo.</li>
+<li>Declaration order of members is part of correctness: register info must exist before TargetLowering is built.</li>
+</ul>
+<nav class="pager" aria-label="Page navigation"><a class="prev" href="#build-registration"><span>Previous</span><b>2 Libraries, CMake, TableGen and Registration</b></a><a class="next" href="#steps-tablegen-mc"><span>Next</span><b>4 Steps 1–3: TargetInfo, TableGen and the MC Layer</b></a></nav></section>
+<section class="page" id="steps-tablegen-mc" data-id="steps-tablegen-mc" data-num="4" hidden><h1>Steps 1–3: TargetInfo, TableGen and the MC Layer</h1>
+<details class="relsrc"><summary>Relevant source files</summary><ul>
+<li><code>TargetInfo/ToyTargetInfo.{h,cpp}</code></li>
+<li><code>Toy.td</code>, <code>ToyRegisterInfo.td</code>, <code>ToyCallingConv.td</code>, <code>ToySchedule.td</code></li>
+<li><code>MCTargetDesc/ToyMCAsmInfo.{h,cpp}</code>, <code>ToyInstPrinter.{h,cpp}</code>, <code>ToyMCTargetDesc.{h,cpp}</code></li>
+</ul></details>
+<p>The first three steps give the target a name, describe the machine to TableGen, and build the MC layer. The MC layer knows how to <em>print</em> an instruction but not how to <em>choose</em> one.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers the files that exist before any code generation is possible. Instructions and patterns are on page 6.</p>
+<h2>Step 1: TargetInfo</h2>
+<p><code>getTheToyTarget()</code> returns one static <code>Target</code> object. Every other library attaches its factories to this object.</p>
+<div class="hl"><div><pre><span></span><code><span class="n">Target</span><span class="w"> </span><span class="o">&amp;</span><span class="nf">llvm::getTheToyTarget</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">Target</span><span class="w"> </span><span class="n">TheToyTarget</span><span class="p">;</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">TheToyTarget</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+<p><strong>Check:</strong> <code>llc --version</code> lists <code>toy</code>. Registration itself is covered on page 2.</p>
+<h2>Step 2: Toy.td, the root TableGen file</h2>
+<div class="hl"><div><pre><span></span><code>include "llvm/Target/Target.td"
+include "ToyRegisterInfo.td"
+include "ToyCallingConv.td"
+include "ToySchedule.td"
+include "ToyInstrInfo.td"
+
+defm : RemapAllTargetPseudoPointerOperands&lt;GPR&gt;;   // required in this LLVM version
+def ToyInstrInfo : InstrInfo;
+def : ProcessorModel&lt;"generic", ToySchedModel, []&gt;;
+def ToyAsmWriter : AsmWriter {
+  string AsmWriterClassName = "InstPrinter";        // -&gt; ToyInstPrinter
+  bit isMCAsmWriter = 1;
+}
+def Toy : Target {
+  let InstructionSet = ToyInstrInfo;
+  let AssemblyWriters = [ToyAsmWriter];
+}
+</code></pre></div>
+<h3>Registers</h3>
+<div class="hl"><div><pre><span></span><code>class ToyReg&lt;bits&lt;16&gt; Enc, string n&gt; : Register&lt;n&gt; {
+  let HWEncoding = Enc;
+  let Namespace = "Toy";
+}
+foreach I = 0-15 in
+  def R#I : ToyReg&lt;I, "r"#I&gt;, DwarfRegNum&lt;[I]&gt;;
+def SP : ToyReg&lt;16, "sp"&gt;, DwarfRegNum&lt;[16]&gt;;
+def LR : ToyReg&lt;17, "lr"&gt;, DwarfRegNum&lt;[17]&gt;;
+
+def GPR : RegisterClass&lt;"Toy", [i32], 32,
+                        (add (sequence "R%u", 0, 7),
+                             (sequence "R%u", 12, 15),
+                             (sequence "R%u", 8, 11),
+                             LR, SP)&gt;;
+</code></pre></div>
+<p>The order inside <code>GPR</code> is the <strong>allocation order</strong>: caller-saved registers come first, so a leaf function never has to save anything. <code>SP</code> and <code>LR</code> are in the class so they can appear as operands, and <code>getReservedRegs</code> stops the allocator from handing them out.</p>
+<h3>Calling convention</h3>
+<div class="hl"><div><pre><span></span><code>def CC_Toy : CallingConv&lt;[
+  CCIfType&lt;[i1, i8, i16], CCPromoteToType&lt;i32&gt;&gt;,
+  CCIfType&lt;[i32], CCAssignToReg&lt;[R0, R1, R2, R3]&gt;&gt;,
+  CCIfType&lt;[i32], CCAssignToStack&lt;4, 4&gt;&gt;
+]&gt;;
+def RetCC_Toy : CallingConv&lt;[
+  CCIfType&lt;[i1, i8, i16], CCPromoteToType&lt;i32&gt;&gt;,
+  CCIfType&lt;[i32], CCAssignToReg&lt;[R0, R1]&gt;&gt;
+]&gt;;
+def CSR_Toy : CalleeSavedRegs&lt;(add LR, R8, R9, R10, R11)&gt;;
+</code></pre></div>
+<p>TableGen turns these records into C++:</p>
+<ul>
+<li><code>CC_Toy()</code> and <code>RetCC_Toy()</code> become functions in <code>ToyGenCallingConv.inc</code>.</li>
+<li><code>CSR_Toy</code> becomes <code>CSR_Toy_SaveList</code> and <code>CSR_Toy_RegMask</code> in <code>ToyGenRegisterInfo.inc</code>.</li>
+</ul>
+<h3>Scheduling model</h3>
+<div class="hl"><div><pre><span></span><code>def ToySchedModel : SchedMachineModel {
+  let IssueWidth = 1;  let MicroOpBufferSize = 0;   // in-order, single issue
+  let LoadLatency = 2; let MispredictPenalty = 3;
+  let CompleteModel = 0;                            // no per-instruction data yet
+}
+</code></pre></div>
+<p><strong>Check:</strong> all seven <code>llvm-tblgen -gen-*</code> runs on <code>Toy.td</code> exit with status 0.</p>
+<h2>Step 3: The MC layer</h2>
+<pre class="mermaid">flowchart LR
+  F["LLVMInitializeToyTargetMC()"] --&gt; A["RegisterMCAsmInfo&amp;lt;ToyMCAsmInfo&amp;gt;"]
+  F --&gt; I["RegisterMCInstrInfo: InitToyMCInstrInfo"]
+  F --&gt; R["RegisterMCRegInfo: InitToyMCRegisterInfo(X, Toy::LR)"]
+  F --&gt; S["RegisterMCSubtargetInfo: createToyMCSubtargetInfoImpl"]
+  F --&gt; P["RegisterMCInstPrinter: new ToyInstPrinter"]
+  TM["ToyTargetMachine::initAsmInfo()"] -.calls.-&gt; A &amp; I &amp; R &amp; S</pre>
+<h3>ToyMCAsmInfo: assembly syntax</h3>
+<div class="hl"><div><pre><span></span><code><span class="n">ToyMCAsmInfo</span><span class="o">::</span><span class="n">ToyMCAsmInfo</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Triple</span><span class="w"> </span><span class="o">&amp;</span><span class="n">TT</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">MCTargetOptions</span><span class="w"> </span><span class="o">&amp;</span><span class="n">Options</span><span class="p">)</span>
+<span class="w">    </span><span class="o">:</span><span class="w"> </span><span class="n">MCAsmInfoELF</span><span class="p">(</span><span class="n">TT</span><span class="p">,</span><span class="w"> </span><span class="n">Options</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="n">IsLittleEndian</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">true</span><span class="p">;</span>
+<span class="w">  </span><span class="n">CodePointerSize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">4</span><span class="p">;</span>
+<span class="w">  </span><span class="n">CalleeSaveStackSlotSize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">4</span><span class="p">;</span>
+<span class="w">  </span><span class="n">CommentString</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"#"</span><span class="p">;</span>
+<span class="w">  </span><span class="n">InternalSymbolPrefix</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">".L"</span><span class="p">;</span>
+<span class="w">  </span><span class="n">MinInstAlignment</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">4</span><span class="p">;</span>
+<span class="w">  </span><span class="n">SupportsDebugInformation</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+<h3>ToyInstPrinter: MCInst to text</h3>
+<p>TableGen generates <code>printInstruction()</code> from each instruction's <code>AsmString</code>, for example <code>"add\t$rd, $rs1, $rs2"</code>. Toy only writes the operand printers that those strings call:</p>
+<div class="hl"><div><pre><span></span><code><span class="kt">void</span><span class="w"> </span><span class="nf">ToyInstPrinter::printOperand</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">MCInst</span><span class="w"> </span><span class="o">*</span><span class="n">MI</span><span class="p">,</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="n">OpNo</span><span class="p">,</span><span class="w"> </span><span class="n">raw_ostream</span><span class="w"> </span><span class="o">&amp;</span><span class="n">O</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">MCOperand</span><span class="w"> </span><span class="o">&amp;</span><span class="n">Op</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">MI</span><span class="o">-&gt;</span><span class="n">getOperand</span><span class="p">(</span><span class="n">OpNo</span><span class="p">);</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">Op</span><span class="p">.</span><span class="n">isReg</span><span class="p">())</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">printRegName</span><span class="p">(</span><span class="n">O</span><span class="p">,</span><span class="w"> </span><span class="n">Op</span><span class="p">.</span><span class="n">getReg</span><span class="p">());</span><span class="w"> </span><span class="k">return</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">Op</span><span class="p">.</span><span class="n">isImm</span><span class="p">())</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">O</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">Op</span><span class="p">.</span><span class="n">getImm</span><span class="p">();</span><span class="w"> </span><span class="k">return</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="w">  </span><span class="n">MAI</span><span class="p">.</span><span class="n">printExpr</span><span class="p">(</span><span class="n">O</span><span class="p">,</span><span class="w"> </span><span class="o">*</span><span class="n">Op</span><span class="p">.</span><span class="n">getExpr</span><span class="p">());</span><span class="w">          </span><span class="c1">// symbols and labels</span>
+<span class="p">}</span>
+<span class="c1">// memop = (base, offset)  printed as  "off(base)"</span>
+<span class="kt">void</span><span class="w"> </span><span class="nf">ToyInstPrinter::printMemOperand</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">MCInst</span><span class="w"> </span><span class="o">*</span><span class="n">MI</span><span class="p">,</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="n">OpNo</span><span class="p">,</span><span class="w"> </span><span class="n">raw_ostream</span><span class="w"> </span><span class="o">&amp;</span><span class="n">O</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="n">printOperand</span><span class="p">(</span><span class="n">MI</span><span class="p">,</span><span class="w"> </span><span class="n">OpNo</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">O</span><span class="p">);</span><span class="w"> </span><span class="n">O</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="sc">'('</span><span class="p">;</span><span class="w"> </span><span class="n">printOperand</span><span class="p">(</span><span class="n">MI</span><span class="p">,</span><span class="w"> </span><span class="n">OpNo</span><span class="p">,</span><span class="w"> </span><span class="n">O</span><span class="p">);</span><span class="w"> </span><span class="n">O</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="sc">')'</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>Toy registers no code emitter or asm backend, so it can only produce assembly text (<code>-filetype=asm</code>).</p>
+<p><strong>Check:</strong> <code>LLVMToyDesc.lib</code> links.</p>
+<h2>Key Points</h2>
+<ul>
+<li>TargetInfo is just a name plus a static <code>Target</code> object.</li>
+<li><code>.td</code> files describe the data: registers and their allocation order, the calling convention, the processor, and the asm writer.</li>
+<li>The MC layer is syntax and printing only. TableGen writes <code>printInstruction</code>, and Toy supplies <code>printOperand</code> and <code>printMemOperand</code>.</li>
+</ul>
+<nav class="pager" aria-label="Page navigation"><a class="prev" href="#class-hierarchy"><span>Previous</span><b>3 Class Hierarchy and Ownership</b></a><a class="next" href="#steps-tm-lowering"><span>Next</span><b>5 Steps 4–5: TargetMachine, Subtarget and TargetLowering</b></a></nav></section>
+<section class="page" id="steps-tm-lowering" data-id="steps-tm-lowering" data-num="5" hidden><h1>Steps 4–5: TargetMachine, Subtarget and TargetLowering</h1>
+<details class="relsrc"><summary>Relevant source files</summary><ul>
+<li><code>ToyTargetMachine.{h,cpp}</code>, <code>ToySubtarget.{h,cpp}</code></li>
+<li><code>ToyISelLowering.{h,cpp}</code>, <code>ToySelectionDAGInfo.{h,cpp}</code></li>
+<li><code>ToyCallingConv.td</code></li>
+</ul></details>
+<p>Step 4 creates the objects that <code>llc</code> asks for. Step 5 tells SelectionDAG what Toy can do, and how arguments, calls and returns map onto registers and the stack.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers <code>ToyTargetMachine</code>, the pass configuration, <code>ToySubtarget</code>, the legalizer settings in <code>ToyTargetLowering</code>, and the ABI lowering hooks.</p>
+<h2>Step 4: ToyTargetMachine</h2>
+<div class="hl"><div><pre><span></span><code><span class="k">static</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="o">*</span><span class="n">ToyDataLayout</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"e-m:e-p:32:32-i64:64-n32-S64"</span><span class="p">;</span>
+
+<span class="n">ToyTargetMachine</span><span class="o">::</span><span class="n">ToyTargetMachine</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Target</span><span class="w"> </span><span class="o">&amp;</span><span class="n">T</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">Triple</span><span class="w"> </span><span class="o">&amp;</span><span class="n">TT</span><span class="p">,</span><span class="w"> </span><span class="n">StringRef</span><span class="w"> </span><span class="n">CPU</span><span class="p">,</span>
+<span class="w">    </span><span class="n">StringRef</span><span class="w"> </span><span class="n">FS</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">TargetOptions</span><span class="w"> </span><span class="o">&amp;</span><span class="n">Options</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">Reloc</span><span class="o">::</span><span class="n">Model</span><span class="o">&gt;</span><span class="w"> </span><span class="n">RM</span><span class="p">,</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">CodeModel</span><span class="o">::</span><span class="n">Model</span><span class="o">&gt;</span><span class="w"> </span><span class="n">CM</span><span class="p">,</span><span class="w"> </span><span class="n">CodeGenOptLevel</span><span class="w"> </span><span class="n">OL</span><span class="p">,</span><span class="w"> </span><span class="kt">bool</span><span class="p">)</span>
+<span class="w">    </span><span class="o">:</span><span class="w"> </span><span class="n">CodeGenTargetMachineImpl</span><span class="p">(</span><span class="n">T</span><span class="p">,</span><span class="w"> </span><span class="n">ToyDataLayout</span><span class="p">,</span><span class="w"> </span><span class="n">TT</span><span class="p">,</span><span class="w"> </span><span class="n">CPU</span><span class="p">,</span><span class="w"> </span><span class="n">FS</span><span class="p">,</span><span class="w"> </span><span class="n">Options</span><span class="p">,</span>
+<span class="w">                               </span><span class="n">RM</span><span class="p">.</span><span class="n">value_or</span><span class="p">(</span><span class="n">Reloc</span><span class="o">::</span><span class="n">Static</span><span class="p">),</span>
+<span class="w">                               </span><span class="n">getEffectiveCodeModel</span><span class="p">(</span><span class="n">CM</span><span class="p">,</span><span class="w"> </span><span class="n">CodeModel</span><span class="o">::</span><span class="n">Small</span><span class="p">),</span><span class="w"> </span><span class="n">OL</span><span class="p">),</span>
+<span class="w">      </span><span class="n">TLOF</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">make_unique</span><span class="o">&lt;</span><span class="n">TargetLoweringObjectFileELF</span><span class="o">&gt;</span><span class="p">()),</span>
+<span class="w">      </span><span class="n">Subtarget</span><span class="p">(</span><span class="n">TT</span><span class="p">,</span><span class="w"> </span><span class="n">CPU</span><span class="p">,</span><span class="w"> </span><span class="n">FS</span><span class="p">,</span><span class="w"> </span><span class="o">*</span><span class="k">this</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="n">initAsmInfo</span><span class="p">();</span><span class="w">   </span><span class="c1">// builds MCAsmInfo etc. using the factories from page 4</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>The data layout is passed explicitly. This uses a constructor added to LLVM core for Toy (see page 8). Toy has no <code>Triple::ArchType</code>, so the triple cannot supply a layout.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Data layout part</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>e</code></td>
+<td>Little endian</td>
+</tr>
+<tr>
+<td><code>m:e</code></td>
+<td>ELF name mangling (<code>.L</code> private labels)</td>
+</tr>
+<tr>
+<td><code>p:32:32</code></td>
+<td>Pointers are 32 bits and 32-bit aligned</td>
+</tr>
+<tr>
+<td><code>i64:64</code></td>
+<td><code>i64</code> is 8-byte aligned</td>
+</tr>
+<tr>
+<td><code>n32</code></td>
+<td>The native integer width is 32 bits</td>
+</tr>
+<tr>
+<td><code>S64</code></td>
+<td>The stack is 8-byte aligned</td>
+</tr>
+</tbody>
+</table></div>
+<h3>PassConfig: the only pass Toy must add</h3>
+<div class="hl"><div><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">ToyPassConfig</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="k">public</span><span class="w"> </span><span class="n">TargetPassConfig</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">addInstSelector</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">addPass</span><span class="p">(</span><span class="n">createToyISelDag</span><span class="p">(</span><span class="n">getTM</span><span class="o">&lt;</span><span class="n">ToyTargetMachine</span><span class="o">&gt;</span><span class="p">()));</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">};</span>
+</code></pre></div>
+<p>Everything else is the generic <code>TargetPassConfig</code> pipeline: legalization, scheduling, register allocation, PEI and branch folding.</p>
+<h2>ToySubtarget</h2>
+<div class="hl"><div><pre><span></span><code><span class="n">ToySubtarget</span><span class="o">::</span><span class="n">ToySubtarget</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Triple</span><span class="w"> </span><span class="o">&amp;</span><span class="n">TT</span><span class="p">,</span><span class="w"> </span><span class="n">StringRef</span><span class="w"> </span><span class="n">CPU</span><span class="p">,</span><span class="w"> </span><span class="n">StringRef</span><span class="w"> </span><span class="n">FS</span><span class="p">,</span>
+<span class="w">                           </span><span class="k">const</span><span class="w"> </span><span class="n">TargetMachine</span><span class="w"> </span><span class="o">&amp;</span><span class="n">TM</span><span class="p">)</span>
+<span class="w">    </span><span class="o">:</span><span class="w"> </span><span class="n">ToyGenSubtargetInfo</span><span class="p">(</span><span class="n">TT</span><span class="p">,</span><span class="w"> </span><span class="n">CPU</span><span class="p">.</span><span class="n">empty</span><span class="p">()</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="s">"generic"</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">CPU</span><span class="p">,</span><span class="w"> </span><span class="n">CPU</span><span class="p">.</span><span class="n">empty</span><span class="p">()</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="s">"generic"</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">CPU</span><span class="p">,</span><span class="w"> </span><span class="n">FS</span><span class="p">),</span>
+<span class="w">      </span><span class="n">InstrInfo</span><span class="p">(</span><span class="o">*</span><span class="k">this</span><span class="p">),</span><span class="w"> </span><span class="n">FrameLowering</span><span class="p">(</span><span class="o">*</span><span class="k">this</span><span class="p">),</span><span class="w"> </span><span class="n">TLInfo</span><span class="p">(</span><span class="n">TM</span><span class="p">,</span><span class="w"> </span><span class="o">*</span><span class="k">this</span><span class="p">)</span><span class="w"> </span><span class="p">{}</span>
+</code></pre></div>
+<p>The order of these initializers is deliberate; page 3 explains why it matters.</p>
+<p><strong>Check:</strong> <code>llc -march=toy</code> creates a TargetMachine without crashing.</p>
+<h2>Step 5: TargetLowering, telling the legalizer what is legal</h2>
+<div class="hl"><div><pre><span></span><code><span class="n">addRegisterClass</span><span class="p">(</span><span class="n">MVT</span><span class="o">::</span><span class="n">i32</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">Toy</span><span class="o">::</span><span class="n">GPRRegClass</span><span class="p">);</span><span class="w">      </span><span class="c1">// only i32 is legal</span>
+<span class="n">computeRegisterProperties</span><span class="p">(</span><span class="n">STI</span><span class="p">.</span><span class="n">getRegisterInfo</span><span class="p">());</span>
+<span class="n">setStackPointerRegisterToSaveRestore</span><span class="p">(</span><span class="n">Toy</span><span class="o">::</span><span class="n">SP</span><span class="p">);</span>
+<span class="n">setBooleanContents</span><span class="p">(</span><span class="n">ZeroOrOneBooleanContent</span><span class="p">);</span><span class="w">         </span><span class="c1">// seq/slt return 0 or 1</span>
+
+<span class="n">setOperationAction</span><span class="p">(</span><span class="n">ISD</span><span class="o">::</span><span class="n">GlobalAddress</span><span class="p">,</span><span class="w">  </span><span class="n">MVT</span><span class="o">::</span><span class="n">i32</span><span class="p">,</span><span class="w"> </span><span class="n">Custom</span><span class="p">);</span><span class="w">  </span><span class="c1">// -&gt; ToyISD::WRAPPER</span>
+<span class="n">setOperationAction</span><span class="p">(</span><span class="n">ISD</span><span class="o">::</span><span class="n">ExternalSymbol</span><span class="p">,</span><span class="w"> </span><span class="n">MVT</span><span class="o">::</span><span class="n">i32</span><span class="p">,</span><span class="w"> </span><span class="n">Custom</span><span class="p">);</span>
+<span class="n">setOperationAction</span><span class="p">(</span><span class="n">ISD</span><span class="o">::</span><span class="n">BR_CC</span><span class="p">,</span><span class="w">     </span><span class="n">MVT</span><span class="o">::</span><span class="n">i32</span><span class="p">,</span><span class="w">   </span><span class="n">Expand</span><span class="p">);</span><span class="w">     </span><span class="c1">// -&gt; setcc + brcond</span>
+<span class="n">setOperationAction</span><span class="p">(</span><span class="n">ISD</span><span class="o">::</span><span class="n">SELECT_CC</span><span class="p">,</span><span class="w"> </span><span class="n">MVT</span><span class="o">::</span><span class="n">i32</span><span class="p">,</span><span class="w">   </span><span class="n">Expand</span><span class="p">);</span>
+<span class="n">setOperationAction</span><span class="p">(</span><span class="n">ISD</span><span class="o">::</span><span class="n">BR_JT</span><span class="p">,</span><span class="w">     </span><span class="n">MVT</span><span class="o">::</span><span class="n">Other</span><span class="p">,</span><span class="w"> </span><span class="n">Expand</span><span class="p">);</span>
+<span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">unsigned</span><span class="w"> </span><span class="n">Op</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="n">ISD</span><span class="o">::</span><span class="n">SDIVREM</span><span class="p">,</span><span class="w"> </span><span class="n">ISD</span><span class="o">::</span><span class="n">UDIVREM</span><span class="p">,</span><span class="w"> </span><span class="n">ISD</span><span class="o">::</span><span class="n">MULHS</span><span class="p">,</span><span class="w"> </span><span class="n">ISD</span><span class="o">::</span><span class="n">ROTL</span><span class="p">,</span><span class="w"> </span><span class="n">ISD</span><span class="o">::</span><span class="n">BSWAP</span><span class="p">,</span>
+<span class="w">                    </span><span class="n">ISD</span><span class="o">::</span><span class="n">CTPOP</span><span class="p">,</span><span class="w"> </span><span class="n">ISD</span><span class="o">::</span><span class="n">UADDO</span><span class="p">,</span><span class="w"> </span><span class="n">ISD</span><span class="o">::</span><span class="n">SHL_PARTS</span><span class="p">,</span><span class="w"> </span><span class="cm">/* ... */</span><span class="p">})</span>
+<span class="w">  </span><span class="n">setOperationAction</span><span class="p">(</span><span class="n">Op</span><span class="p">,</span><span class="w"> </span><span class="n">MVT</span><span class="o">::</span><span class="n">i32</span><span class="p">,</span><span class="w"> </span><span class="n">Expand</span><span class="p">);</span>
+</code></pre></div>
+<pre class="mermaid">flowchart LR
+  N["DAG node"] --&gt; Q{"getOperationAction"}
+  Q -- Legal --&gt; P["select with a .td pattern"]
+  Q -- Expand --&gt; E["generic code rewrites it into legal nodes"]
+  Q -- Custom --&gt; C["ToyTargetLowering::LowerOperation"]
+  Q -- "Promote (i8/i16)" --&gt; W["widen to i32"]</pre>
+<p>For example, <code>i64</code> is not legal. The type legalizer splits it into two <code>i32</code> halves, and because <code>UADDO</code> is Expand, the carry becomes a <code>sltu</code> instruction (see the example on page 9).</p>
+<h2>ToyISD nodes and ToySelectionDAGInfo</h2>
+<p>Toy-specific DAG nodes are declared in <code>ToyInstrInfo.td</code>:</p>
+<div class="hl"><div><pre><span></span><code>def ToyCall    : SDNode&lt;"ToyISD::CALL", SDT_ToyCall,
+                        [SDNPHasChain, SDNPOptInGlue, SDNPOutGlue, SDNPVariadic]&gt;;
+def ToyRet     : SDNode&lt;"ToyISD::RET_GLUE", SDTNone,
+                        [SDNPHasChain, SDNPOptInGlue, SDNPVariadic]&gt;;
+def ToyWrapper : SDNode&lt;"ToyISD::WRAPPER", SDT_ToyWrapper&gt;;
+</code></pre></div>
+<p><code>-gen-sd-node-info</code> generates the <code>ToyISD</code> enum and a node table. <code>ToySelectionDAGInfo</code> simply passes that table to its base class:</p>
+<div class="hl"><div><pre><span></span><code><span class="n">ToySelectionDAGInfo</span><span class="o">::</span><span class="n">ToySelectionDAGInfo</span><span class="p">()</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">SelectionDAGGenTargetInfo</span><span class="p">(</span><span class="n">ToyGenSDNodeInfo</span><span class="p">)</span><span class="w"> </span><span class="p">{}</span>
+</code></pre></div>
+<h2>ABI lowering hooks</h2>
+<pre class="mermaid">sequenceDiagram
+  participant SDB as SelectionDAGBuilder
+  participant TL as ToyTargetLowering
+  participant CC as CC_Toy / RetCC_Toy
+  SDB-&gt;&gt;TL: LowerFormalArguments(Ins)
+  TL-&gt;&gt;CC: CCState::AnalyzeFormalArguments
+  CC--&gt;&gt;TL: r0..r3 or stack offset for each arg
+  TL--&gt;&gt;SDB: CopyFromReg or load from a fixed stack object
+  SDB-&gt;&gt;TL: LowerCall(CLI)
+  TL-&gt;&gt;CC: AnalyzeCallOperands
+  TL--&gt;&gt;SDB: CALLSEQ_START, stores, CopyToReg, ToyISD::CALL, CALLSEQ_END, CopyFromReg r0
+  SDB-&gt;&gt;TL: LowerReturn(Outs)
+  TL-&gt;&gt;CC: AnalyzeReturn
+  TL--&gt;&gt;SDB: CopyToReg r0, ToyISD::RET_GLUE</pre>
+<h3>LowerFormalArguments</h3>
+<div class="hl"><div><pre><span></span><code><span class="n">CCInfo</span><span class="p">.</span><span class="n">AnalyzeFormalArguments</span><span class="p">(</span><span class="n">Ins</span><span class="p">,</span><span class="w"> </span><span class="n">CC_Toy</span><span class="p">);</span>
+<span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">CCValAssign</span><span class="w"> </span><span class="o">&amp;</span><span class="n">VA</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">ArgLocs</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">VA</span><span class="p">.</span><span class="n">isRegLoc</span><span class="p">())</span><span class="w"> </span><span class="p">{</span><span class="w">                         </span><span class="c1">// r0-r3</span>
+<span class="w">    </span><span class="n">Register</span><span class="w"> </span><span class="n">VReg</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">MRI</span><span class="p">.</span><span class="n">createVirtualRegister</span><span class="p">(</span><span class="o">&amp;</span><span class="n">Toy</span><span class="o">::</span><span class="n">GPRRegClass</span><span class="p">);</span>
+<span class="w">    </span><span class="n">MRI</span><span class="p">.</span><span class="n">addLiveIn</span><span class="p">(</span><span class="n">VA</span><span class="p">.</span><span class="n">getLocReg</span><span class="p">(),</span><span class="w"> </span><span class="n">VReg</span><span class="p">);</span>
+<span class="w">    </span><span class="n">ArgValue</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">DAG</span><span class="p">.</span><span class="n">getCopyFromReg</span><span class="p">(</span><span class="n">Chain</span><span class="p">,</span><span class="w"> </span><span class="n">DL</span><span class="p">,</span><span class="w"> </span><span class="n">VReg</span><span class="p">,</span><span class="w"> </span><span class="n">VA</span><span class="p">.</span><span class="n">getLocVT</span><span class="p">());</span>
+<span class="w">  </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span><span class="w">                                     </span><span class="c1">// 5th and later: caller's outgoing area</span>
+<span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">FI</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">MFI</span><span class="p">.</span><span class="n">CreateFixedObject</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="n">VA</span><span class="p">.</span><span class="n">getLocMemOffset</span><span class="p">(),</span><span class="w"> </span><span class="cm">/*IsImmutable=*/</span><span class="nb">true</span><span class="p">);</span>
+<span class="w">    </span><span class="n">ArgValue</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">DAG</span><span class="p">.</span><span class="n">getLoad</span><span class="p">(</span><span class="n">VA</span><span class="p">.</span><span class="n">getLocVT</span><span class="p">(),</span><span class="w"> </span><span class="n">DL</span><span class="p">,</span><span class="w"> </span><span class="n">Chain</span><span class="p">,</span><span class="w"> </span><span class="n">DAG</span><span class="p">.</span><span class="n">getFrameIndex</span><span class="p">(</span><span class="n">FI</span><span class="p">,</span><span class="w"> </span><span class="n">MVT</span><span class="o">::</span><span class="n">i32</span><span class="p">),</span><span class="w"> </span><span class="p">...);</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="w">  </span><span class="n">InVals</span><span class="p">.</span><span class="n">push_back</span><span class="p">(</span><span class="n">truncateFromLoc</span><span class="p">(</span><span class="n">ArgValue</span><span class="p">,</span><span class="w"> </span><span class="n">VA</span><span class="p">,</span><span class="w"> </span><span class="n">DAG</span><span class="p">,</span><span class="w"> </span><span class="n">DL</span><span class="p">));</span>
+<span class="p">}</span>
+</code></pre></div>
+<h3>LowerCall, in six steps</h3>
+<ol>
+<li><code>AnalyzeCallOperands(Outs, CC_Toy)</code> places each argument and gives the stack size.</li>
+<li><code>getCALLSEQ_START(NumBytes)</code> opens the call sequence; it later becomes <code>ADJCALLSTACKDOWN</code>.</li>
+<li>Stack arguments are stored to <code>SP + offset</code>. Register arguments are copied into <code>r0</code>–<code>r3</code>, and the copies are <strong>glued</strong> so nothing can be scheduled in between.</li>
+<li>A direct callee becomes a <code>TargetGlobalAddress</code>, which is selected as <code>CALL</code>. An indirect callee stays in a register and is selected as <code>CALLR</code>.</li>
+<li>The <code>ToyISD::CALL</code> operands are the chain, callee, argument registers, the <strong>register mask</strong> from <code>getCallPreservedMask</code>, and the glue.</li>
+<li><code>getCALLSEQ_END</code> closes the sequence, then <code>lowerCallResult</code> copies the result out of <code>r0</code> (and <code>r1</code>).</li>
+</ol>
+<h3>LowerReturn</h3>
+<div class="hl"><div><pre><span></span><code><span class="n">CCInfo</span><span class="p">.</span><span class="n">AnalyzeReturn</span><span class="p">(</span><span class="n">Outs</span><span class="p">,</span><span class="w"> </span><span class="n">RetCC_Toy</span><span class="p">);</span>
+<span class="k">for</span><span class="w"> </span><span class="n">each</span><span class="w"> </span><span class="n">VA</span><span class="o">:</span><span class="w"> </span><span class="n">Chain</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">DAG</span><span class="p">.</span><span class="n">getCopyToReg</span><span class="p">(</span><span class="n">Chain</span><span class="p">,</span><span class="w"> </span><span class="n">DL</span><span class="p">,</span><span class="w"> </span><span class="n">VA</span><span class="p">.</span><span class="n">getLocReg</span><span class="p">(),</span><span class="w"> </span><span class="n">Val</span><span class="p">,</span><span class="w"> </span><span class="n">Glue</span><span class="p">);</span>
+<span class="w">             </span><span class="n">RetOps</span><span class="p">.</span><span class="n">push_back</span><span class="p">(</span><span class="n">DAG</span><span class="p">.</span><span class="n">getRegister</span><span class="p">(</span><span class="n">VA</span><span class="p">.</span><span class="n">getLocReg</span><span class="p">(),</span><span class="w"> </span><span class="n">VA</span><span class="p">.</span><span class="n">getLocVT</span><span class="p">()));</span>
+<span class="k">return</span><span class="w"> </span><span class="n">DAG</span><span class="p">.</span><span class="n">getNode</span><span class="p">(</span><span class="n">ToyISD</span><span class="o">::</span><span class="n">RET_GLUE</span><span class="p">,</span><span class="w"> </span><span class="n">DL</span><span class="p">,</span><span class="w"> </span><span class="n">MVT</span><span class="o">::</span><span class="n">Other</span><span class="p">,</span><span class="w"> </span><span class="n">RetOps</span><span class="p">);</span>
+</code></pre></div>
+<p>Return values that don't fit in <code>r0</code>/<code>r1</code> are returned through memory instead. <code>CanLowerReturn</code> returning <code>false</code> triggers this (sret demotion).</p>
+<p><strong>Check:</strong> <code>define void @f() { ret void }</code> reaches instruction selection.</p>
+<h2>Key Points</h2>
+<ul>
+<li><code>ToyTargetMachine</code> sets the data layout and adds exactly one pass: the instruction selector.</li>
+<li>The <code>setOperationAction</code> table decides, for each node, whether it is Legal, Expanded, Custom-lowered or Promoted.</li>
+<li>The three ABI hooks call <code>CC_Toy</code>/<code>RetCC_Toy</code> through <code>CCState</code> and build <code>CopyToReg</code>/<code>CopyFromReg</code>, <code>CALLSEQ</code> and <code>ToyISD</code> nodes.</li>
+</ul>
+<nav class="pager" aria-label="Page navigation"><a class="prev" href="#steps-tablegen-mc"><span>Previous</span><b>4 Steps 1–3: TargetInfo, TableGen and the MC Layer</b></a><a class="next" href="#instructions-isel"><span>Next</span><b>6 Step 6: Instructions, Patterns and the Selector</b></a></nav></section>
+<section class="page" id="instructions-isel" data-id="instructions-isel" data-num="6" hidden><h1>Step 6: Instructions, Patterns and the Selector</h1>
+<details class="relsrc"><summary>Relevant source files</summary><ul>
+<li><code>ToyInstrInfo.td</code></li>
+<li><code>ToyISelDAGToDAG.cpp</code></li>
+<li>Generated: <code>ToyGenDAGISel.inc</code>, <code>ToyGenInstrInfo.inc</code>, <code>ToyGenAsmWriter.inc</code></li>
+</ul></details>
+<p>Instruction selection turns the legal SelectionDAG into Toy <code>MachineSDNode</code>s. TableGen generates almost all of it from the patterns in <code>ToyInstrInfo.td</code>. Only frame indices and addressing modes need hand-written C++.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers how a <code>.td</code> instruction record becomes an opcode, an asm string and a matcher rule, and what the hand-written selector does.</p>
+<h2>One record, three outputs</h2>
+<pre class="mermaid">flowchart LR
+  R["def ADD : ALU_rr&amp;lt;'add', add, 1&amp;gt;"] --&gt; O["Toy::ADD opcode + MCInstrDesc&lt;br/&gt;(-gen-instr-info)"]
+  R --&gt; A["'add $rd, $rs1, $rs2'&lt;br/&gt;(-gen-asm-writer)"]
+  R --&gt; M["matcher: (add GPR, GPR) -&gt; ADD&lt;br/&gt;(-gen-dag-isel)"]</pre>
+<h2>Instruction classes</h2>
+<div class="hl"><div><pre><span></span><code>class ToyInst&lt;dag outs, dag ins, string asmstr, list&lt;dag&gt; pattern&gt; : Instruction {
+  let Namespace = "Toy";
+  let OutOperandList = outs; let InOperandList = ins;
+  let AsmString = asmstr;    let Pattern = pattern;
+  let Size = 4;
+}
+class ALU_rr&lt;string opstr, SDNode OpNode, bit comm = 0&gt;
+    : ToyInst&lt;(outs GPR:$rd), (ins GPR:$rs1, GPR:$rs2),
+              !strconcat(opstr, "\t$rd, $rs1, $rs2"),
+              [(set GPR:$rd, (OpNode GPR:$rs1, GPR:$rs2))]&gt; {
+  let isCommutable = comm;
+}
+class ALU_ri&lt;string opstr, SDNode OpNode, Operand immop&gt;
+    : ToyInst&lt;(outs GPR:$rd), (ins GPR:$rs1, immop:$imm),
+              !strconcat(opstr, "\t$rd, $rs1, $imm"),
+              [(set GPR:$rd, (OpNode GPR:$rs1, immop:$imm))]&gt;;
+
+def ADD  : ALU_rr&lt;"add", add, 1&gt;;      def ADDI : ALU_ri&lt;"addi", add, simm16&gt;;
+def SUB  : ALU_rr&lt;"sub", sub&gt;;         def SLLI : ALU_ri&lt;"slli", shl, uimm5&gt;;
+</code></pre></div>
+<p><code>simm16</code> is both an <code>Operand</code> and an <code>ImmLeaf</code>. It matches only constants that fit in 16 bits, so <code>add r, 42</code> becomes <code>ADDI</code>. Larger constants fall through to <code>LI</code>.</p>
+<h2>Operand types</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Operand</th>
+<th>Defined as</th>
+<th>Used by</th>
+<th>Printed as</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>simm16</code></td>
+<td><code>ImmLeaf&lt;i32, isInt&lt;16&gt;(Imm)&gt;</code></td>
+<td>ADDI/ANDI/ORI/XORI</td>
+<td><code>42</code></td>
+</tr>
+<tr>
+<td><code>uimm5</code></td>
+<td><code>ImmLeaf&lt;i32, isUInt&lt;5&gt;(Imm)&gt;</code></td>
+<td>SLLI/SRLI/SRAI</td>
+<td><code>3</code></td>
+</tr>
+<tr>
+<td><code>memop</code></td>
+<td><code>MIOperandInfo = (ops GPR, i32imm)</code>, <code>PrintMethod = "printMemOperand"</code></td>
+<td>LW/SW/LB/...</td>
+<td><code>8(sp)</code></td>
+</tr>
+<tr>
+<td><code>ADDR</code></td>
+<td><code>ComplexPattern&lt;i32, 2, "selectAddr", [frameindex]&gt;</code></td>
+<td>load/store patterns</td>
+<td>(none)</td>
+</tr>
+<tr>
+<td><code>toybrtarget</code></td>
+<td><code>Operand&lt;OtherVT&gt;</code></td>
+<td>BNEZ/BEQZ/J</td>
+<td><code>.LBB0_2</code></td>
+</tr>
+</tbody>
+</table></div>
+<h2>Patterns beyond the instruction itself</h2>
+<div class="hl"><div><pre><span></span><code>// a &gt; b is selected as b &lt; a
+def : Pat&lt;(setcc GPR:$a, GPR:$b, SETGT),  (SLT  GPR:$b, GPR:$a)&gt;;
+def : Pat&lt;(setcc GPR:$a, GPR:$b, SETUGT), (SLTU GPR:$b, GPR:$a)&gt;;
+
+// No conditional move: select c, a, b  ==  b ^ ((a ^ b) &amp; -c)
+def : Pat&lt;(select GPR:$c, GPR:$a, GPR:$b),
+          (XOR GPR:$b, (AND (XOR GPR:$a, GPR:$b), (SUB (LI 0), GPR:$c)))&gt;;
+
+// Global address and calls go through the ToyISD nodes from page 5
+def : Pat&lt;(ToyWrapper tglobaladdr:$g), (LA tglobaladdr:$g)&gt;;
+def : Pat&lt;(ToyCall tglobaladdr:$f),    (CALL tglobaladdr:$f)&gt;;
+
+// Branch on a compare with zero
+def : Pat&lt;(brcond (i32 (seteq GPR:$rs, 0)), bb:$dst), (BEQZ GPR:$rs, bb:$dst)&gt;;
+</code></pre></div>
+<h2>Calls, return and call-frame pseudos</h2>
+<div class="hl"><div><pre><span></span><code>let isCall = 1, Defs = [LR], Uses = [SP] in {
+  def CALL  : ToyInst&lt;(outs), (ins toycalltarget:$func), "call\t$func", []&gt;;
+  def CALLR : ToyInst&lt;(outs), (ins GPR:$rs), "callr\t$rs", [(ToyCall GPR:$rs)]&gt;;
+}
+let isReturn = 1, isTerminator = 1, isBarrier = 1, Uses = [LR] in
+def RET : ToyInst&lt;(outs), (ins), "ret", [(ToyRet)]&gt;;
+
+let Defs = [SP], Uses = [SP] in {
+  def ADJCALLSTACKDOWN : ToyPseudo&lt;(outs), (ins i32imm:$amt1, i32imm:$amt2),
+                         "#ADJCALLSTACKDOWN", [(ToyCallSeqStart timm:$amt1, timm:$amt2)]&gt;;
+  def ADJCALLSTACKUP   : ToyPseudo&lt;(outs), (ins i32imm:$amt1, i32imm:$amt2),
+                         "#ADJCALLSTACKUP",   [(ToyCallSeqEnd timm:$amt1, timm:$amt2)]&gt;;
+}
+</code></pre></div>
+<p><code>Defs = [LR]</code> on <code>CALL</code> tells the register allocator that a call overwrites <code>LR</code>. The other registers a call clobbers are described by the register-mask operand added in <code>LowerCall</code>.</p>
+<h2>The hand-written selector</h2>
+<div class="hl"><div><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">ToyDAGToDAGISel</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="k">public</span><span class="w"> </span><span class="n">SelectionDAGISel</span><span class="w"> </span><span class="p">{</span>
+<span class="k">public</span><span class="o">:</span>
+<span class="w">  </span><span class="k">explicit</span><span class="w"> </span><span class="n">ToyDAGToDAGISel</span><span class="p">(</span><span class="n">ToyTargetMachine</span><span class="w"> </span><span class="o">&amp;</span><span class="n">TM</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">SelectionDAGISel</span><span class="p">(</span><span class="n">TM</span><span class="p">)</span><span class="w"> </span><span class="p">{}</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="n">Select</span><span class="p">(</span><span class="n">SDNode</span><span class="w"> </span><span class="o">*</span><span class="n">N</span><span class="p">)</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">selectAddr</span><span class="p">(</span><span class="n">SDValue</span><span class="w"> </span><span class="n">Addr</span><span class="p">,</span><span class="w"> </span><span class="n">SDValue</span><span class="w"> </span><span class="o">&amp;</span><span class="n">Base</span><span class="p">,</span><span class="w"> </span><span class="n">SDValue</span><span class="w"> </span><span class="o">&amp;</span><span class="n">Offset</span><span class="p">);</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"ToyGenDAGISel.inc"</span><span class="w">          </span><span class="c1">// SelectCode() + matcher table</span>
+<span class="p">};</span>
+</code></pre></div>
+<pre class="mermaid">flowchart TD
+  N["SDNode"] --&gt; M{"already a machine node?"}
+  M -- yes --&gt; X["done"]
+  M -- no --&gt; F{"ISD::FrameIndex?"}
+  F -- yes --&gt; A["ADDI TargetFrameIndex, 0"]
+  F -- no --&gt; S["SelectCode(N): generated matcher"]
+  S --&gt; C{"pattern uses ADDR?"}
+  C -- yes --&gt; SA["selectAddr: base + simm16 -&gt; (base, off)&lt;br/&gt;else (addr, 0)"]</pre>
+<div class="hl"><div><pre><span></span><code><span class="kt">bool</span><span class="w"> </span><span class="nf">ToyDAGToDAGISel::selectAddr</span><span class="p">(</span><span class="n">SDValue</span><span class="w"> </span><span class="n">Addr</span><span class="p">,</span><span class="w"> </span><span class="n">SDValue</span><span class="w"> </span><span class="o">&amp;</span><span class="n">Base</span><span class="p">,</span><span class="w"> </span><span class="n">SDValue</span><span class="w"> </span><span class="o">&amp;</span><span class="n">Offset</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">auto</span><span class="w"> </span><span class="n">baseOf</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="o">&amp;</span><span class="p">](</span><span class="n">SDValue</span><span class="w"> </span><span class="n">V</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">auto</span><span class="w"> </span><span class="o">*</span><span class="n">FIN</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">dyn_cast</span><span class="o">&lt;</span><span class="n">FrameIndexSDNode</span><span class="o">&gt;</span><span class="p">(</span><span class="n">V</span><span class="p">))</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="n">CurDAG</span><span class="o">-&gt;</span><span class="n">getTargetFrameIndex</span><span class="p">(</span><span class="n">FIN</span><span class="o">-&gt;</span><span class="n">getIndex</span><span class="p">(),</span><span class="w"> </span><span class="n">MVT</span><span class="o">::</span><span class="n">i32</span><span class="p">);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">V</span><span class="p">;</span>
+<span class="w">  </span><span class="p">};</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">CurDAG</span><span class="o">-&gt;</span><span class="n">isBaseWithConstantOffset</span><span class="p">(</span><span class="n">Addr</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kt">int64_t</span><span class="w"> </span><span class="n">C</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">cast</span><span class="o">&lt;</span><span class="n">ConstantSDNode</span><span class="o">&gt;</span><span class="p">(</span><span class="n">Addr</span><span class="p">.</span><span class="n">getOperand</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span><span class="o">-&gt;</span><span class="n">getSExtValue</span><span class="p">();</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">isInt</span><span class="o">&lt;</span><span class="mi">16</span><span class="o">&gt;</span><span class="p">(</span><span class="n">C</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="n">Base</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">baseOf</span><span class="p">(</span><span class="n">Addr</span><span class="p">.</span><span class="n">getOperand</span><span class="p">(</span><span class="mi">0</span><span class="p">));</span>
+<span class="w">      </span><span class="n">Offset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">CurDAG</span><span class="o">-&gt;</span><span class="n">getTargetConstant</span><span class="p">(</span><span class="n">C</span><span class="p">,</span><span class="w"> </span><span class="n">SDLoc</span><span class="p">(</span><span class="n">Addr</span><span class="p">),</span><span class="w"> </span><span class="n">MVT</span><span class="o">::</span><span class="n">i32</span><span class="p">);</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="nb">true</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="w">  </span><span class="n">Base</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">baseOf</span><span class="p">(</span><span class="n">Addr</span><span class="p">);</span>
+<span class="w">  </span><span class="n">Offset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">CurDAG</span><span class="o">-&gt;</span><span class="n">getTargetConstant</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">SDLoc</span><span class="p">(</span><span class="n">Addr</span><span class="p">),</span><span class="w"> </span><span class="n">MVT</span><span class="o">::</span><span class="n">i32</span><span class="p">);</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="nb">true</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>This is why <code>load (p + 3)</code> becomes a single <code>lb r0, 3(r0)</code> instruction instead of an <code>addi</code> followed by a load.</p>
+<p>The selector is wrapped in the legacy-pass-manager adapter:</p>
+<div class="hl"><div><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">ToyDAGToDAGISelLegacy</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="k">public</span><span class="w"> </span><span class="n">SelectionDAGISelLegacy</span><span class="w"> </span><span class="p">{</span>
+<span class="k">public</span><span class="o">:</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="n">ID</span><span class="p">;</span>
+<span class="w">  </span><span class="k">explicit</span><span class="w"> </span><span class="n">ToyDAGToDAGISelLegacy</span><span class="p">(</span><span class="n">ToyTargetMachine</span><span class="w"> </span><span class="o">&amp;</span><span class="n">TM</span><span class="p">)</span>
+<span class="w">      </span><span class="o">:</span><span class="w"> </span><span class="n">SelectionDAGISelLegacy</span><span class="p">(</span><span class="n">ID</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">make_unique</span><span class="o">&lt;</span><span class="n">ToyDAGToDAGISel</span><span class="o">&gt;</span><span class="p">(</span><span class="n">TM</span><span class="p">))</span><span class="w"> </span><span class="p">{}</span>
+<span class="p">};</span>
+<span class="n">INITIALIZE_PASS</span><span class="p">(</span><span class="n">ToyDAGToDAGISelLegacy</span><span class="p">,</span><span class="w"> </span><span class="s">"toy-isel"</span><span class="p">,</span><span class="w"> </span><span class="s">"Toy DAG-&gt;DAG Pattern Instruction Selection"</span><span class="p">,</span><span class="w"> </span><span class="nb">false</span><span class="p">,</span><span class="w"> </span><span class="nb">false</span><span class="p">)</span>
+</code></pre></div>
+<p><strong>Check:</strong> <code>llc -march=toy -stop-after=finalize-isel</code> shows <code>ADD</code>.</p>
+<h2>Key Points</h2>
+<ul>
+<li>Each instruction record generates an opcode, an asm string and a matcher rule.</li>
+<li>Extra <code>Pat&lt;&gt;</code> records cover what instructions alone cannot: swapped compares, an open-coded select, globals and calls.</li>
+<li>Hand-written selection covers two things: a <code>FrameIndex</code> used as a value, and the <code>ADDR</code> complex pattern that folds base plus offset into loads and stores.</li>
+</ul>
+<nav class="pager" aria-label="Page navigation"><a class="prev" href="#steps-tm-lowering"><span>Previous</span><b>5 Steps 4–5: TargetMachine, Subtarget and TargetLowering</b></a><a class="next" href="#regs-frame-asmprinter"><span>Next</span><b>7 Steps 7–9: Registers, Frame, InstrInfo Hooks and AsmPrinter</b></a></nav></section>
+<section class="page" id="regs-frame-asmprinter" data-id="regs-frame-asmprinter" data-num="7" hidden><h1>Steps 7–9: Registers, Frame, InstrInfo Hooks and AsmPrinter</h1>
+<details class="relsrc"><summary>Relevant source files</summary><ul>
+<li><code>ToyRegisterInfo.{h,cpp}</code></li>
+<li><code>ToyFrameLowering.{h,cpp}</code></li>
+<li><code>ToyInstrInfo.{h,cpp}</code></li>
+<li><code>ToyMCInstLower.{h,cpp}</code>, <code>ToyAsmPrinter.cpp</code></li>
+</ul></details>
+<p>After instruction selection, the generic machine passes take over: scheduling, register allocation, PEI, branch folding and the AsmPrinter. Each of them calls back into Toy through hooks. This page shows every hook Toy implements and which pass calls it.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers the post-selection hooks. It also covers the <code>-O2</code> hooks (step 9), which let the optimizing passes create and rewrite Toy instructions.</p>
+<h2>Which pass calls which hook</h2>
+<pre class="mermaid">flowchart LR
+  RA["Register allocator"] --&gt; R1["getReservedRegs"]
+  RA --&gt; I1["copyPhysReg (COPY -&gt; mv)"]
+  RA --&gt; I2["storeRegToStackSlot / loadRegFromStackSlot"]
+  PEI["PrologEpilogInserter"] --&gt; F1["determineCalleeSaves"]
+  PEI --&gt; R2["getCalleeSavedRegs"]
+  PEI --&gt; F2["emitPrologue / emitEpilogue"]
+  PEI --&gt; F3["eliminateCallFramePseudoInstr"]
+  PEI --&gt; R3["eliminateFrameIndex"]
+  BF["BranchFolding / BlockPlacement"] --&gt; I3["analyzeBranch / insertBranch /&lt;br/&gt;removeBranch / reverseBranchCondition"]
+  ISel["LowerCall"] --&gt; R4["getCallPreservedMask"]
+  AP["AsmPrinter"] --&gt; L["ToyMCInstLower::lower"]</pre>
+<h2>ToyRegisterInfo</h2>
+<div class="hl"><div><pre><span></span><code><span class="n">ToyRegisterInfo</span><span class="o">::</span><span class="n">ToyRegisterInfo</span><span class="p">()</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">ToyGenRegisterInfo</span><span class="p">(</span><span class="n">Toy</span><span class="o">::</span><span class="n">LR</span><span class="p">)</span><span class="w"> </span><span class="p">{}</span><span class="w">    </span><span class="c1">// LR = return address</span>
+
+<span class="k">const</span><span class="w"> </span><span class="n">MCPhysReg</span><span class="w"> </span><span class="o">*</span><span class="n">ToyRegisterInfo</span><span class="o">::</span><span class="n">getCalleeSavedRegs</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">MachineFunction</span><span class="w"> </span><span class="o">*</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">CSR_Toy_SaveList</span><span class="p">;</span><span class="w">                       </span><span class="c1">// lr, r8-r11 (generated)</span>
+<span class="p">}</span>
+<span class="k">const</span><span class="w"> </span><span class="kt">uint32_t</span><span class="w"> </span><span class="o">*</span><span class="n">ToyRegisterInfo</span><span class="o">::</span><span class="n">getCallPreservedMask</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">MachineFunction</span><span class="w"> </span><span class="o">&amp;</span><span class="p">,</span>
+<span class="w">                                                      </span><span class="n">CallingConv</span><span class="o">::</span><span class="n">ID</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">CSR_Toy_RegMask</span><span class="p">;</span><span class="w">                        </span><span class="c1">// everything else is clobbered by a call</span>
+<span class="p">}</span>
+<span class="n">BitVector</span><span class="w"> </span><span class="n">ToyRegisterInfo</span><span class="o">::</span><span class="n">getReservedRegs</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">MachineFunction</span><span class="w"> </span><span class="o">&amp;</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="n">BitVector</span><span class="w"> </span><span class="nf">Reserved</span><span class="p">(</span><span class="n">getNumRegs</span><span class="p">());</span>
+<span class="w">  </span><span class="n">Reserved</span><span class="p">.</span><span class="n">set</span><span class="p">(</span><span class="n">Toy</span><span class="o">::</span><span class="n">SP</span><span class="p">);</span>
+<span class="w">  </span><span class="n">Reserved</span><span class="p">.</span><span class="n">set</span><span class="p">(</span><span class="n">Toy</span><span class="o">::</span><span class="n">LR</span><span class="p">);</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">Reserved</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+<h3>eliminateFrameIndex: frame index to <code>off(sp)</code></h3>
+<div class="hl"><div><pre><span></span><code><span class="kt">int</span><span class="w"> </span><span class="n">FI</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">MI</span><span class="p">.</span><span class="n">getOperand</span><span class="p">(</span><span class="n">FIOperandNum</span><span class="p">).</span><span class="n">getIndex</span><span class="p">();</span>
+<span class="kt">int64_t</span><span class="w"> </span><span class="n">Offset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">MFI</span><span class="p">.</span><span class="n">getObjectOffset</span><span class="p">(</span><span class="n">FI</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">MFI</span><span class="p">.</span><span class="n">getStackSize</span><span class="p">()</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">SPAdj</span><span class="w"> </span><span class="o">+</span>
+<span class="w">                 </span><span class="n">MI</span><span class="p">.</span><span class="n">getOperand</span><span class="p">(</span><span class="n">FIOperandNum</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">).</span><span class="n">getImm</span><span class="p">();</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">isInt</span><span class="o">&lt;</span><span class="mi">16</span><span class="o">&gt;</span><span class="p">(</span><span class="n">Offset</span><span class="p">))</span><span class="w"> </span><span class="n">report_fatal_error</span><span class="p">(</span><span class="s">"Toy: stack frame too large"</span><span class="p">);</span>
+<span class="n">MI</span><span class="p">.</span><span class="n">getOperand</span><span class="p">(</span><span class="n">FIOperandNum</span><span class="p">).</span><span class="n">ChangeToRegister</span><span class="p">(</span><span class="n">Toy</span><span class="o">::</span><span class="n">SP</span><span class="p">,</span><span class="w"> </span><span class="nb">false</span><span class="p">);</span>
+<span class="n">MI</span><span class="p">.</span><span class="n">getOperand</span><span class="p">(</span><span class="n">FIOperandNum</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">).</span><span class="n">ChangeToImmediate</span><span class="p">(</span><span class="n">Offset</span><span class="p">);</span>
+</code></pre></div>
+<p>Object offsets are relative to the incoming SP, and they are negative because the stack grows down. After the prologue, SP is <code>StackSize</code> bytes lower, so adding <code>StackSize</code> gives the SP-relative offset. For example, a local at object offset −4 in an 8-byte frame ends up at <code>4(sp)</code>.</p>
+<h2>ToyFrameLowering</h2>
+<div class="hl"><div><pre><span></span><code><span class="n">ToyFrameLowering</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">ToySubtarget</span><span class="w"> </span><span class="o">&amp;</span><span class="n">STI</span><span class="p">)</span>
+<span class="w">    </span><span class="o">:</span><span class="w"> </span><span class="n">TargetFrameLowering</span><span class="p">(</span><span class="n">StackGrowsDown</span><span class="p">,</span><span class="w"> </span><span class="n">Align</span><span class="p">(</span><span class="mi">8</span><span class="p">),</span><span class="w"> </span><span class="cm">/*LocalAreaOffset=*/</span><span class="mi">0</span><span class="p">),</span><span class="w"> </span><span class="n">STI</span><span class="p">(</span><span class="n">STI</span><span class="p">)</span><span class="w"> </span><span class="p">{}</span>
+<span class="kt">bool</span><span class="w"> </span><span class="n">hasReservedCallFrame</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">MachineFunction</span><span class="w"> </span><span class="o">&amp;</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">override</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nb">true</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="kt">bool</span><span class="w"> </span><span class="n">hasFPImpl</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">MachineFunction</span><span class="w"> </span><span class="o">&amp;</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">override</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+</code></pre></div>
+<pre class="mermaid">sequenceDiagram
+  participant PEI
+  participant FL as ToyFrameLowering
+  participant RI as ToyRegisterInfo
+  participant II as ToyInstrInfo
+  PEI-&gt;&gt;FL: determineCalleeSaves (adds LR if the function makes a call)
+  PEI-&gt;&gt;II: storeRegToStackSlot / loadRegFromStackSlot for each CSR
+  PEI-&gt;&gt;PEI: calculateFrameObjectOffsets (StackSize)
+  PEI-&gt;&gt;FL: emitPrologue: addi sp, sp, -N
+  PEI-&gt;&gt;FL: emitEpilogue: addi sp, sp, N before ret
+  PEI-&gt;&gt;FL: eliminateCallFramePseudoInstr: erase ADJCALLSTACK*
+  PEI-&gt;&gt;RI: eliminateFrameIndex for every FI operand</pre>
+<div class="hl"><div><pre><span></span><code><span class="kt">void</span><span class="w"> </span><span class="nf">ToyFrameLowering::emitPrologue</span><span class="p">(</span><span class="n">MachineFunction</span><span class="w"> </span><span class="o">&amp;</span><span class="n">MF</span><span class="p">,</span><span class="w"> </span><span class="n">MachineBasicBlock</span><span class="w"> </span><span class="o">&amp;</span><span class="n">MBB</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="n">MachineFrameInfo</span><span class="w"> </span><span class="o">&amp;</span><span class="n">MFI</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">MF</span><span class="p">.</span><span class="n">getFrameInfo</span><span class="p">();</span>
+<span class="w">  </span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">StackSize</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">alignTo</span><span class="p">(</span><span class="n">MFI</span><span class="p">.</span><span class="n">getStackSize</span><span class="p">(),</span><span class="w"> </span><span class="n">getStackAlign</span><span class="p">());</span>
+<span class="w">  </span><span class="n">MFI</span><span class="p">.</span><span class="n">setStackSize</span><span class="p">(</span><span class="n">StackSize</span><span class="p">);</span>
+<span class="w">  </span><span class="n">adjustSP</span><span class="p">(</span><span class="n">MBB</span><span class="p">,</span><span class="w"> </span><span class="n">MBB</span><span class="p">.</span><span class="n">begin</span><span class="p">(),</span><span class="w"> </span><span class="n">DL</span><span class="p">,</span><span class="w"> </span><span class="n">TII</span><span class="p">,</span><span class="w"> </span><span class="o">-</span><span class="p">(</span><span class="kt">int64_t</span><span class="p">)</span><span class="n">StackSize</span><span class="p">,</span><span class="w"> </span><span class="n">MachineInstr</span><span class="o">::</span><span class="n">FrameSetup</span><span class="p">);</span>
+<span class="p">}</span>
+<span class="kt">void</span><span class="w"> </span><span class="nf">ToyFrameLowering::determineCalleeSaves</span><span class="p">(</span><span class="n">MachineFunction</span><span class="w"> </span><span class="o">&amp;</span><span class="n">MF</span><span class="p">,</span><span class="w"> </span><span class="n">BitVector</span><span class="w"> </span><span class="o">&amp;</span><span class="n">SavedRegs</span><span class="p">,</span>
+<span class="w">                                            </span><span class="n">RegScavenger</span><span class="w"> </span><span class="o">*</span><span class="n">RS</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="n">TargetFrameLowering</span><span class="o">::</span><span class="n">determineCalleeSaves</span><span class="p">(</span><span class="n">MF</span><span class="p">,</span><span class="w"> </span><span class="n">SavedRegs</span><span class="p">,</span><span class="w"> </span><span class="n">RS</span><span class="p">);</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">MF</span><span class="p">.</span><span class="n">getFrameInfo</span><span class="p">().</span><span class="n">hasCalls</span><span class="p">())</span><span class="w"> </span><span class="n">SavedRegs</span><span class="p">.</span><span class="n">set</span><span class="p">(</span><span class="n">Toy</span><span class="o">::</span><span class="n">LR</span><span class="p">);</span><span class="w">   </span><span class="c1">// CALL overwrites LR</span>
+<span class="p">}</span>
+</code></pre></div>
+<p><code>adjustSP</code> emits <code>addi sp, sp, N</code> when <code>N</code> fits in 16 bits. Otherwise it emits <code>li r12, N</code> followed by <code>add sp, sp, r12</code>. <code>r12</code> is caller-saved and is never an argument register, so it is free in the prologue and epilogue.</p>
+<p>Because the call frame is reserved, the outgoing-argument area is part of <code>StackSize</code>. SP never moves inside the function body, and <code>ADJCALLSTACKDOWN</code>/<code>UP</code> can simply be deleted.</p>
+<div class="hl"><div><pre><span></span><code>   incoming SP ─► ┌───────────────────────────┐
+                  │ incoming stack args (5th+)│  fixed objects, offset &gt;= 0
+                  ├───────────────────────────┤
+                  │ saved lr, r8..r11         │
+                  │ locals + spill slots      │
+                  │ outgoing call args        │
+   SP (body)  ─►  └───────────────────────────┘
+</code></pre></div>
+<h2>ToyInstrInfo: the -O2 hooks (step 9)</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Hook</th>
+<th>Toy implementation</th>
+<th>Called by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>copyPhysReg</code></td>
+<td><code>mv rd, rs</code></td>
+<td>Register allocator, COPY lowering</td>
+</tr>
+<tr>
+<td><code>storeRegToStackSlot</code></td>
+<td><code>sw rs, 0(&lt;fi&gt;)</code> plus a MachineMemOperand</td>
+<td>Spills, saving CSRs</td>
+</tr>
+<tr>
+<td><code>loadRegFromStackSlot</code></td>
+<td><code>lw rd, 0(&lt;fi&gt;)</code></td>
+<td>Reloads, restoring CSRs</td>
+</tr>
+<tr>
+<td><code>isLoadFromStackSlot</code> / <code>isStoreToStackSlot</code></td>
+<td>Recognise <code>lw</code>/<code>sw</code> with an FI operand and offset 0</td>
+<td>Spill-slot coloring, rematerialization</td>
+</tr>
+<tr>
+<td><code>analyzeBranch</code></td>
+<td>Decode <code>bnez/beqz</code> + <code>j</code> into TBB/FBB/Cond</td>
+<td>BranchFolding, MachineBlockPlacement</td>
+</tr>
+<tr>
+<td><code>insertBranch</code> / <code>removeBranch</code></td>
+<td>Emit or erase <code>bnez/beqz/j</code></td>
+<td>Same passes</td>
+</tr>
+<tr>
+<td><code>reverseBranchCondition</code></td>
+<td>Swap <code>bnez</code> and <code>beqz</code></td>
+<td>Block placement (fall-through optimization)</td>
+</tr>
+</tbody>
+</table></div>
+<p>The branch condition is encoded as two operands: <code>Cond[0]</code> is an immediate holding the branch opcode, and <code>Cond[1]</code> is the register being tested.</p>
+<div class="hl"><div><pre><span></span><code><span class="c1">//   j L                 -&gt; TBB = L, Cond = {}</span>
+<span class="c1">//   bnez r, L           -&gt; TBB = L, Cond = {BNEZ, r}</span>
+<span class="c1">//   bnez r, L1 ; j L2   -&gt; TBB = L1, FBB = L2, Cond = {BNEZ, r}</span>
+<span class="kt">bool</span><span class="w"> </span><span class="nf">ToyInstrInfo::reverseBranchCondition</span><span class="p">(</span><span class="n">SmallVectorImpl</span><span class="o">&lt;</span><span class="n">MachineOperand</span><span class="o">&gt;</span><span class="w"> </span><span class="o">&amp;</span><span class="n">Cond</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="n">Cond</span><span class="p">[</span><span class="mi">0</span><span class="p">].</span><span class="n">setImm</span><span class="p">(</span><span class="n">Cond</span><span class="p">[</span><span class="mi">0</span><span class="p">].</span><span class="n">getImm</span><span class="p">()</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">Toy</span><span class="o">::</span><span class="n">BNEZ</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">Toy</span><span class="o">::</span><span class="n">BEQZ</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">Toy</span><span class="o">::</span><span class="n">BNEZ</span><span class="p">);</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>These hooks are why the <code>sum_to</code> loop at <code>-O2</code> ends up with a single back-edge <code>bnez</code> (page 9).</p>
+<h2>AsmPrinter and MCInstLower</h2>
+<pre class="mermaid">flowchart LR
+  MI["MachineInstr"] --&gt; L["ToyMCInstLower::lower"]
+  L --&gt; MC["MCInst"]
+  MC --&gt; S["MCAsmStreamer"]
+  S --&gt; P["ToyInstPrinter::printInst"]
+  P --&gt; T["'add r0, r0, r1'"]</pre>
+<div class="hl"><div><pre><span></span><code><span class="kt">void</span><span class="w"> </span><span class="nf">emitInstruction</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">MachineInstr</span><span class="w"> </span><span class="o">*</span><span class="n">MI</span><span class="p">)</span><span class="w"> </span><span class="k">override</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="n">ToyMCInstLower</span><span class="w"> </span><span class="n">Lower</span><span class="p">(</span><span class="n">OutContext</span><span class="p">,</span><span class="w"> </span><span class="o">*</span><span class="k">this</span><span class="p">);</span>
+<span class="w">  </span><span class="n">MCInst</span><span class="w"> </span><span class="n">Inst</span><span class="p">;</span>
+<span class="w">  </span><span class="n">Lower</span><span class="p">.</span><span class="n">lower</span><span class="p">(</span><span class="n">MI</span><span class="p">,</span><span class="w"> </span><span class="n">Inst</span><span class="p">);</span>
+<span class="w">  </span><span class="n">EmitToStreamer</span><span class="p">(</span><span class="o">*</span><span class="n">OutStreamer</span><span class="p">,</span><span class="w"> </span><span class="n">Inst</span><span class="p">);</span>
+<span class="p">}</span>
+</code></pre></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>MachineOperand kind</th>
+<th>MCOperand</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Register, explicit</td>
+<td><code>createReg</code></td>
+</tr>
+<tr>
+<td>Register, implicit (for example <code>LR</code> on CALL)</td>
+<td>dropped</td>
+</tr>
+<tr>
+<td>Immediate</td>
+<td><code>createImm</code></td>
+</tr>
+<tr>
+<td>Basic block</td>
+<td><code>MCSymbolRefExpr</code> of the block label</td>
+</tr>
+<tr>
+<td>GlobalAddress / ExternalSymbol</td>
+<td><code>MCSymbolRefExpr</code> (+ offset)</td>
+</tr>
+<tr>
+<td>RegisterMask</td>
+<td>dropped</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Check:</strong> <code>llc -march=toy -O0</code> prints <code>add r0, r0, r1 / ret</code>. At <code>-O2</code>, all tests pass with <code>-verify-machineinstrs</code>.</p>
+<h2>Key Points</h2>
+<ul>
+<li>RegisterInfo is policy: reserved registers, CSRs, the call mask, and turning frame indices into <code>off(sp)</code>.</li>
+<li>FrameLowering is a single SP adjustment per side, plus deleting the call-frame pseudos, because the call frame is reserved.</li>
+<li>The InstrInfo hooks let generic passes create copies, spills and branches. Without <code>analyzeBranch</code>, <code>-O2</code> cannot rearrange blocks.</li>
+<li>The AsmPrinter is only lower-and-stream. Printing is handled by the MC layer from page 4.</li>
+</ul>
+<nav class="pager" aria-label="Page navigation"><a class="prev" href="#instructions-isel"><span>Previous</span><b>6 Step 6: Instructions, Patterns and the Selector</b></a><a class="next" href="#core-changes-tests"><span>Next</span><b>8 Changes to LLVM Core, Problems Hit, and Tests</b></a></nav></section>
+<section class="page" id="core-changes-tests" data-id="core-changes-tests" data-num="8" hidden><h1>Changes to LLVM Core, Problems Hit, and Tests</h1>
+<details class="relsrc"><summary>Relevant source files</summary><ul>
+<li><code>llvm/include/llvm/CodeGen/CodeGenTargetMachineImpl.h</code></li>
+<li><code>llvm/lib/CodeGen/CodeGenTargetMachineImpl.cpp</code></li>
+<li><code>llvm/tools/llc/llc.cpp</code></li>
+<li><code>llvm/test/CodeGen/Toy/*.ll</code>, <code>lit.local.cfg</code></li>
+</ul></details>
+<p>Almost all of Toy lives in <code>llvm/lib/Target/Toy</code>. Two small generic changes were needed, both caused by Toy having no <code>Triple::ArchType</code>. This page explains them, lists every build problem hit on the way and how it was fixed, and describes the tests.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers everything outside the Toy directory, the bring-up debugging history, and how correctness is checked.</p>
+<h2>Why the data layout was a problem</h2>
+<pre class="mermaid">flowchart TD
+  A["CodeGenTargetMachineImpl ctor"] --&gt; B["TT.computeDataLayout()"]
+  B --&gt; C{"Triple arch known?"}
+  C -- "AArch64 / X86 / ..." --&gt; D["target layout string"]
+  C -- "UnknownArch (Toy)" --&gt; E["empty string = 64-bit pointers"]
+  E --&gt; F["i64 pointers on a 32-bit machine&lt;br/&gt;pointer type illegal, selection fails"]</pre>
+<p>The base <code>TargetMachine</code> constructor still accepts an explicit layout string. Only the <code>CodeGenTargetMachineImpl</code> layer had dropped that option.</p>
+<h2>Change 1: an explicit data-layout constructor</h2>
+<div class="hl"><div><pre><span></span><code><span class="c1">// CodeGenTargetMachineImpl.h (new, protected)</span>
+<span class="n">CodeGenTargetMachineImpl</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Target</span><span class="w"> </span><span class="o">&amp;</span><span class="n">T</span><span class="p">,</span><span class="w"> </span><span class="n">StringRef</span><span class="w"> </span><span class="n">DataLayoutString</span><span class="p">,</span>
+<span class="w">                         </span><span class="k">const</span><span class="w"> </span><span class="n">Triple</span><span class="w"> </span><span class="o">&amp;</span><span class="n">TT</span><span class="p">,</span><span class="w"> </span><span class="n">StringRef</span><span class="w"> </span><span class="n">CPU</span><span class="p">,</span><span class="w"> </span><span class="n">StringRef</span><span class="w"> </span><span class="n">FS</span><span class="p">,</span>
+<span class="w">                         </span><span class="k">const</span><span class="w"> </span><span class="n">TargetOptions</span><span class="w"> </span><span class="o">&amp;</span><span class="n">Options</span><span class="p">,</span><span class="w"> </span><span class="n">Reloc</span><span class="o">::</span><span class="n">Model</span><span class="w"> </span><span class="n">RM</span><span class="p">,</span>
+<span class="w">                         </span><span class="n">CodeModel</span><span class="o">::</span><span class="n">Model</span><span class="w"> </span><span class="n">CM</span><span class="p">,</span><span class="w"> </span><span class="n">CodeGenOptLevel</span><span class="w"> </span><span class="n">OL</span><span class="p">);</span>
+
+<span class="c1">// CodeGenTargetMachineImpl.cpp: the old constructor now delegates</span>
+<span class="n">CodeGenTargetMachineImpl</span><span class="o">::</span><span class="n">CodeGenTargetMachineImpl</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Target</span><span class="w"> </span><span class="o">&amp;</span><span class="n">T</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">Triple</span><span class="w"> </span><span class="o">&amp;</span><span class="n">TT</span><span class="p">,</span><span class="w"> </span><span class="p">...)</span>
+<span class="w">    </span><span class="o">:</span><span class="w"> </span><span class="n">CodeGenTargetMachineImpl</span><span class="p">(</span><span class="n">T</span><span class="p">,</span><span class="w"> </span><span class="n">TT</span><span class="p">.</span><span class="n">computeDataLayout</span><span class="p">(</span><span class="n">Options</span><span class="p">.</span><span class="n">MCOptions</span><span class="p">.</span><span class="n">getABIName</span><span class="p">()),</span>
+<span class="w">                               </span><span class="n">TT</span><span class="p">,</span><span class="w"> </span><span class="n">CPU</span><span class="p">,</span><span class="w"> </span><span class="n">FS</span><span class="p">,</span><span class="w"> </span><span class="n">Options</span><span class="p">,</span><span class="w"> </span><span class="n">RM</span><span class="p">,</span><span class="w"> </span><span class="n">CM</span><span class="p">,</span><span class="w"> </span><span class="n">OL</span><span class="p">)</span><span class="w"> </span><span class="p">{}</span>
+</code></pre></div>
+<p>Existing targets still call the old constructor, which passes the same computed string as before. The setup code (RM, CM, OptLevel, trap options) now lives in one place.</p>
+<p>The rebuild cost was considered. <code>CodeGenTargetMachineImpl.h</code> has 28 direct includers, while <code>Triple.h</code> has 232, so adding <code>Triple::toy</code> would have forced a near-full rebuild.</p>
+<h2>Change 2: llc takes the layout from the TargetMachine</h2>
+<div class="hl"><div><pre><span></span><code><span class="w"> </span>  // llc.cpp, SetDataLayout callback
+<span class="gd">-  return TheTriple.computeDataLayout(Options.MCOptions.getABIName());</span>
+<span class="gi">+  return Target-&gt;createDataLayout().getStringRepresentation();</span>
+</code></pre></div>
+<p><code>llc</code> builds the TargetMachine and then stamps a data layout onto the module. Before this change it recomputed the layout from the triple, which for <code>-march=toy</code> with no triple is the host's x86-64 layout. That failed with:</p>
+<div class="hl"><div><pre><span></span><code>LLVM ERROR: Can't create a MachineFunction using a Module with a Target-incompatible DataLayout attached
+  Target DataLayout: e-m:e-p:32:32-i64:64-n32-S64
+  Module DataLayout: e-m:w-p270:32:32-p271:32:32-p272:64:64-i64:64-i128:128-f80:128-n8:16:32:64-S128
+</code></pre></div>
+<p>For in-tree targets the two strings are identical, because <code>CodeGenTargetMachineImpl</code> builds its layout from the same call. As a regression check, 233 llc, Generic, AArch64 and X86 tests ran with 221 passed, 12 unsupported and 0 failed.</p>
+<h2>Problems hit during bring-up</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Symptom</th>
+<th>Cause</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><code>-march=toy</code> with no triple</td>
+<td>Toy has no <code>Triple::ArchType</code></td>
+<td>Look the target up by name; <code>ArchMatchFn</code> returns <code>false</code></td>
+</tr>
+<tr>
+<td>2</td>
+<td>Empty data layout (64-bit pointers)</td>
+<td><code>computeDataLayout()</code> returns <code>""</code> for an unknown arch</td>
+<td>Change 1</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Register-info search found nothing</td>
+<td>This TableGen splits <code>-gen-register-info</code> into <code>Enums</code>/<code>Header</code>/<code>MCDesc</code>/<code>TargetDesc</code> files</td>
+<td>Same <code>GET_REGINFO_*</code> macros; read the split files</td>
+</tr>
+<tr>
+<td>4</td>
+<td><code>'UsesELFSectionDirectiveForBSS': undeclared</code></td>
+<td>Field removed from <code>MCAsmInfo</code></td>
+<td>Delete the line</td>
+</tr>
+<tr>
+<td>5</td>
+<td>AArch64 TableGen <code>Value 'isReMaterializable' unknown!</code></td>
+<td>An unrelated local AArch64 work-in-progress commit</td>
+<td>Rebase Toy onto clean <code>main</code></td>
+</tr>
+<tr>
+<td>6</td>
+<td><code>'CC_Toy': undeclared identifier</code></td>
+<td><code>ToyGenCallingConv.inc</code> is now wrapped in <code>#ifdef GET_CALLING_CONV_IMPL</code></td>
+<td><code>#define GET_CALLING_CONV_IMPL</code> before the include</td>
+</tr>
+<tr>
+<td>7</td>
+<td>"Target-incompatible DataLayout" crash</td>
+<td>llc recomputed the layout from the host triple</td>
+<td>Change 2</td>
+</tr>
+</tbody>
+</table></div>
+<p>The general lesson: when an LLVM API has moved on, copy the pattern from a small in-tree target that is current. Toy followed Lanai for <code>SelectionDAGISelLegacy</code>, <code>SelectionDAGGenTargetInfo</code> and the <code>MCAsmInfoELF</code> constructor.</p>
+<h2>Tests</h2>
+<div class="hl"><div><pre><span></span><code>llvm/test/CodeGen/Toy/
+  lit.local.cfg     # if not "Toy" in config.root.targets: unsupported
+  arith.ll          # add/sub/mul/div/xor, addi, li, shifts, slt, sltu swap, select, i64 add
+  memory.ll         # local (frame index), global (la), lb off(base), sh off(base)
+  control-flow.ll   # if/else, loop with phis (-O2 branch analysis)
+  calls.ll          # 6-argument call (stack args), callee side, callee-saved r8-r10 + lr
+</code></pre></div>
+<p>Every file has two RUN lines:</p>
+<div class="hl"><div><pre><span></span><code><span class="c">; RUN: llc -march=toy -O2 -verify-machineinstrs &lt; %s | FileCheck %s</span>
+<span class="c">; RUN: llc -march=toy -O0 -verify-machineinstrs &lt; %s -o /dev/null</span>
+</code></pre></div>
+<p>The <code>-O2</code> run checks the exact output. The <code>-O0</code> run checks that the unoptimized pipeline also gets through the machine verifier. The CHECK lines were taken from real output, and each function was checked by hand. For example, <code>add64</code> computes its carry as <code>sltu lo, a_lo</code>.</p>
+<div class="hl"><div><pre><span></span><code>PASS: LLVM :: CodeGen/Toy/control-flow.ll (1 of 4)
+PASS: LLVM :: CodeGen/Toy/memory.ll (2 of 4)
+PASS: LLVM :: CodeGen/Toy/arith.ll (3 of 4)
+PASS: LLVM :: CodeGen/Toy/calls.ll (4 of 4)
+  Passed: 4 (100.00%)
+</code></pre></div>
+<h2>Key Points</h2>
+<ul>
+<li>Two core changes were needed, both about the data layout: an explicit-layout constructor, and llc using the TargetMachine's layout.</li>
+<li>Many bring-up errors come from LLVM API drift. Small, current in-tree targets are the best reference.</li>
+<li>Tests check exact <code>-O2</code> output and run the machine verifier at both <code>-O0</code> and <code>-O2</code>.</li>
+</ul>
+<nav class="pager" aria-label="Page navigation"><a class="prev" href="#regs-frame-asmprinter"><span>Previous</span><b>7 Steps 7–9: Registers, Frame, InstrInfo Hooks and AsmPrinter</b></a><a class="next" href="#end-to-end"><span>Next</span><b>9 End-to-End Trace: One Function Through Every Stage</b></a></nav></section>
+<section class="page" id="end-to-end" data-id="end-to-end" data-num="9" hidden><h1>End-to-End Trace: One Function Through Every Stage</h1>
+<details class="relsrc"><summary>Relevant source files</summary><ul>
+<li>Input: <code>trace.ll</code> (below)</li>
+<li>Captured with <code>llc -march=toy -O2 -stop-after=finalize-isel | virt-reg-rewriter | prolog-epilog</code></li>
+<li>Every Toy file from pages 4–7</li>
+</ul></details>
+<p>This page follows one small function from IR to assembly. At each stage it shows the <strong>real</strong> compiler output and names the Toy code that produced each change. The function makes a call and uses its argument after the call, so the trace exercises the calling convention, callee-saved registers, the frame and the AsmPrinter.</p>
+<h2>Purpose and Scope</h2>
+<p>This page connects the earlier pages into one flow. Every listing on it is unedited <code>llc</code> output from the Toy build.</p>
+<h2>The input</h2>
+<div class="hl"><div><pre><span></span><code><span class="k">declare</span><span class="w"> </span><span class="kt">i32</span><span class="w"> </span><span class="vg">@g</span><span class="p">(</span><span class="kt">i32</span><span class="p">)</span>
+
+<span class="k">define</span><span class="w"> </span><span class="kt">i32</span><span class="w"> </span><span class="vg">@f</span><span class="p">(</span><span class="kt">i32</span><span class="w"> </span><span class="nv">%a</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nv">%r</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="k">call</span><span class="w"> </span><span class="kt">i32</span><span class="w"> </span><span class="vg">@g</span><span class="p">(</span><span class="kt">i32</span><span class="w"> </span><span class="nv">%a</span><span class="p">)</span>
+<span class="w">  </span><span class="nv">%s</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="k">add</span><span class="w"> </span><span class="kt">i32</span><span class="w"> </span><span class="nv">%r</span><span class="p">,</span><span class="w"> </span><span class="nv">%a</span>
+<span class="w">  </span><span class="k">ret</span><span class="w"> </span><span class="kt">i32</span><span class="w"> </span><span class="nv">%s</span>
+<span class="p">}</span>
+</code></pre></div>
+<h2>The journey</h2>
+<pre class="mermaid">flowchart TD
+  A["LLVM IR"] --&gt;|"SelectionDAGBuilder + ToyISelLowering&lt;br/&gt;LowerFormalArguments / LowerCall / LowerReturn"| B["SelectionDAG"]
+  B --&gt;|"legalize (setOperationAction)"| C["legal DAG"]
+  C --&gt;|"ToyDAGToDAGISel + ToyGenDAGISel.inc"| D["MIR after finalize-isel&lt;br/&gt;(virtual registers)"]
+  D --&gt;|"greedy RA + ToyRegisterInfo&lt;br/&gt;(reserved regs, CSR mask)"| E["MIR after virt-reg-rewriter&lt;br/&gt;(physical registers)"]
+  E --&gt;|"PEI + ToyFrameLowering&lt;br/&gt;+ eliminateFrameIndex"| F["MIR after prolog-epilog"]
+  F --&gt;|"ToyAsmPrinter + ToyMCInstLower&lt;br/&gt;+ ToyInstPrinter"| G["assembly"]</pre>
+<h2>Stage 1: after instruction selection (<code>finalize-isel</code>)</h2>
+<div class="hl"><div><pre><span></span><code>bb.0 (%ir-block.0):
+  liveins: $r0
+  %0:gpr = COPY $r0
+  ADJCALLSTACKDOWN 0, 0, implicit-def dead $sp, implicit $sp
+  $r0 = COPY %0
+  CALL @g, csr_toy, implicit-def dead $lr, implicit $sp, implicit $r0, implicit-def $sp, implicit-def $r0
+  ADJCALLSTACKUP 0, 0, implicit-def dead $sp, implicit $sp
+  %1:gpr = COPY $r0
+  %2:gpr = ADD %1, %0
+  $r0 = COPY %2
+  RET implicit $lr, implicit $r0
+</code></pre></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Line</th>
+<th>Produced by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>liveins: $r0</code>, <code>%0 = COPY $r0</code></td>
+<td><code>LowerFormalArguments</code>: <code>CC_Toy</code> put <code>%a</code> in <code>r0</code>, and <code>addLiveIn</code> copied it into a virtual register</td>
+</tr>
+<tr>
+<td><code>ADJCALLSTACKDOWN 0, 0</code></td>
+<td><code>LowerCall</code> → <code>getCALLSEQ_START(0)</code>. There are no stack arguments, so the size is 0</td>
+</tr>
+<tr>
+<td><code>$r0 = COPY %0</code></td>
+<td><code>LowerCall</code>: argument 1 goes into <code>r0</code>, as a glued <code>CopyToReg</code></td>
+</tr>
+<tr>
+<td><code>CALL @g, csr_toy, ...</code></td>
+<td>The <code>(ToyCall tglobaladdr)</code> → <code>CALL</code> pattern. <code>csr_toy</code> is the register mask from <code>getCallPreservedMask</code>, and <code>implicit-def dead $lr</code> comes from <code>Defs = [LR]</code> in the <code>.td</code></td>
+</tr>
+<tr>
+<td><code>ADJCALLSTACKUP</code></td>
+<td><code>LowerCall</code> → <code>getCALLSEQ_END</code></td>
+</tr>
+<tr>
+<td><code>%1 = COPY $r0</code></td>
+<td><code>lowerCallResult</code>: <code>RetCC_Toy</code> says the result comes back in <code>r0</code></td>
+</tr>
+<tr>
+<td><code>%2 = ADD %1, %0</code></td>
+<td>The <code>ALU_rr&lt;"add", add&gt;</code> pattern</td>
+</tr>
+<tr>
+<td><code>$r0 = COPY %2</code>, <code>RET implicit $r0</code></td>
+<td><code>LowerReturn</code> → <code>ToyISD::RET_GLUE</code> → the <code>RET</code> pattern</td>
+</tr>
+</tbody>
+</table></div>
+<h2>Stage 2: after register allocation (<code>virt-reg-rewriter</code>)</h2>
+<div class="hl"><div><pre><span></span><code>  $r8 = COPY $r0
+  ADJCALLSTACKDOWN 0, 0, implicit-def dead $sp, implicit $sp
+  $r0 = COPY $r8
+  CALL @g, csr_toy, ...
+  ADJCALLSTACKUP 0, 0, ...
+  $r0 = ADD killed $r0, killed $r8
+  RET implicit $lr, implicit $r0
+</code></pre></div>
+<p><code>%0</code> (the argument <code>%a</code>) is live across the call. The <code>csr_toy</code> mask says <code>r0</code>–<code>r7</code> and <code>r12</code>–<code>r15</code> are clobbered by the call. The greedy allocator therefore picks <strong><code>r8</code></strong>, the first callee-saved register in the <code>GPR</code> allocation order. The copy <code>%1 = COPY $r0</code> is coalesced away, so <code>ADD</code> reads <code>r0</code> directly.</p>
+<h2>Stage 3: after Prolog/Epilog insertion (<code>prolog-epilog</code>)</h2>
+<div class="hl"><div><pre><span></span><code>  liveins: $r0, $r8
+  $sp = frame-setup ADDI $sp, -8
+  SW killed $lr, $sp, 4 :: (store (s32) into %stack.0)
+  SW killed $r8, $sp, 0 :: (store (s32) into %stack.1)
+  $r8 = COPY $r0
+  CALL @g, csr_toy, ...
+  $r0 = ADD killed $r0, killed $r8
+  $r8 = LW $sp, 0 :: (load (s32) from %stack.1)
+  $lr = LW $sp, 4 :: (load (s32) from %stack.0)
+  $sp = frame-destroy ADDI $sp, 8
+  RET implicit $lr, implicit $r0
+</code></pre></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Change</th>
+<th>Toy hook</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Save <code>lr</code></td>
+<td><code>determineCalleeSaves</code>: the function makes a call, so <code>LR</code> is added</td>
+</tr>
+<tr>
+<td>Save <code>r8</code></td>
+<td>Generic <code>determineCalleeSaves</code>: <code>r8</code> is written and is in <code>CSR_Toy</code></td>
+</tr>
+<tr>
+<td><code>SW</code>/<code>LW</code> with <code>%stack.N</code></td>
+<td><code>storeRegToStackSlot</code> / <code>loadRegFromStackSlot</code></td>
+</tr>
+<tr>
+<td><code>ADDI $sp, -8</code> / <code>ADDI $sp, 8</code></td>
+<td><code>emitPrologue</code> / <code>emitEpilogue</code>. The 2 × 4 bytes are already 8-byte aligned (S64)</td>
+</tr>
+<tr>
+<td><code>ADJCALLSTACK*</code> gone</td>
+<td><code>eliminateCallFramePseudoInstr</code> (with <code>hasReservedCallFrame</code> = true)</td>
+</tr>
+<tr>
+<td><code>$sp, 4</code> and <code>$sp, 0</code></td>
+<td><code>eliminateFrameIndex</code>: object offsets −4 and −8, plus <code>StackSize</code> 8</td>
+</tr>
+</tbody>
+</table></div>
+<h2>Stage 4: assembly</h2>
+<div class="hl"><div><pre><span></span><code><span class="nl">f:</span><span class="w">                                      </span><span class="c1"># @f</span>
+<span class="c1"># %bb.0:</span>
+<span class="w">	</span><span class="nf">addi</span><span class="w">	</span><span class="no">sp</span><span class="p">,</span><span class="w"> </span><span class="no">sp</span><span class="p">,</span><span class="w"> </span><span class="mi">-8</span>
+<span class="w">	</span><span class="nf">sw</span><span class="w">	</span><span class="no">lr</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">(</span><span class="no">sp</span><span class="p">)</span><span class="w">                       </span><span class="c1"># 4-byte Folded Spill</span>
+<span class="w">	</span><span class="nf">sw</span><span class="w">	</span><span class="no">r8</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">(</span><span class="no">sp</span><span class="p">)</span><span class="w">                       </span><span class="c1"># 4-byte Folded Spill</span>
+<span class="w">	</span><span class="nf">mv</span><span class="w">	</span><span class="no">r8</span><span class="p">,</span><span class="w"> </span><span class="no">r0</span>
+<span class="w">	</span><span class="nf">call</span><span class="w">	</span><span class="no">g</span>
+<span class="w">	</span><span class="nf">add</span><span class="w">	</span><span class="no">r0</span><span class="p">,</span><span class="w"> </span><span class="no">r0</span><span class="p">,</span><span class="w"> </span><span class="no">r8</span>
+<span class="w">	</span><span class="nf">lw</span><span class="w">	</span><span class="no">r8</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">(</span><span class="no">sp</span><span class="p">)</span><span class="w">                       </span><span class="c1"># 4-byte Folded Reload</span>
+<span class="w">	</span><span class="nf">lw</span><span class="w">	</span><span class="no">lr</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">(</span><span class="no">sp</span><span class="p">)</span><span class="w">                       </span><span class="c1"># 4-byte Folded Reload</span>
+<span class="w">	</span><span class="nf">addi</span><span class="w">	</span><span class="no">sp</span><span class="p">,</span><span class="w"> </span><span class="no">sp</span><span class="p">,</span><span class="w"> </span><span class="mi">8</span>
+<span class="w">	</span><span class="nf">ret</span>
+</code></pre></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Assembly detail</th>
+<th>Comes from</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>mv r8, r0</code></td>
+<td><code>COPY</code> lowered by <code>copyPhysReg</code> → <code>MV</code></td>
+</tr>
+<tr>
+<td><code>4(sp)</code></td>
+<td><code>printMemOperand</code> (offset, then the base in parentheses)</td>
+</tr>
+<tr>
+<td><code>call g</code></td>
+<td><code>ToyMCInstLower</code>: the GlobalAddress becomes an <code>MCSymbolRefExpr</code>. The implicit <code>lr</code>, <code>sp</code> and <code>r0</code> operands and the register mask are dropped</td>
+</tr>
+<tr>
+<td><code>#</code> comments, <code>.Lfunc_end0</code></td>
+<td><code>ToyMCAsmInfo</code>: <code>CommentString = "#"</code>, <code>InternalSymbolPrefix = ".L"</code></td>
+</tr>
+<tr>
+<td>Tab-separated mnemonic and operands</td>
+<td>The AsmString <code>"add\t$rd, $rs1, $rs2"</code> in <code>ToyInstrInfo.td</code></td>
+</tr>
+</tbody>
+</table></div>
+<h2>Every Toy file in this one function</h2>
+<pre class="mermaid">flowchart LR
+  IR["f(a): call g; add; ret"] --&gt; TL["ToyISelLowering&lt;br/&gt;+ ToyGenCallingConv"]
+  TL --&gt; IS["ToyISelDAGToDAG&lt;br/&gt;+ ToyGenDAGISel"]
+  IS --&gt; RI["ToyRegisterInfo&lt;br/&gt;CSR mask, reserved"]
+  RI --&gt; II["ToyInstrInfo&lt;br/&gt;copyPhysReg, spill/reload"]
+  II --&gt; FL["ToyFrameLowering&lt;br/&gt;prologue, epilogue, LR save"]
+  FL --&gt; AP["ToyAsmPrinter&lt;br/&gt;+ ToyMCInstLower"]
+  AP --&gt; PR["ToyInstPrinter&lt;br/&gt;+ ToyMCAsmInfo"]
+  PR --&gt; S[".s"]</pre>
+<h2>Try it yourself</h2>
+<div class="hl"><div><pre><span></span><code>llc<span class="w"> </span>-march<span class="o">=</span>toy<span class="w"> </span>-O2<span class="w"> </span>-stop-after<span class="o">=</span>finalize-isel<span class="w">    </span>trace.ll<span class="w"> </span>-o<span class="w"> </span>-
+llc<span class="w"> </span>-march<span class="o">=</span>toy<span class="w"> </span>-O2<span class="w"> </span>-stop-after<span class="o">=</span>virt-reg-rewriter<span class="w"> </span>trace.ll<span class="w"> </span>-o<span class="w"> </span>-
+llc<span class="w"> </span>-march<span class="o">=</span>toy<span class="w"> </span>-O2<span class="w"> </span>-stop-after<span class="o">=</span>prolog-epilog<span class="w">    </span>trace.ll<span class="w"> </span>-o<span class="w"> </span>-
+llc<span class="w"> </span>-march<span class="o">=</span>toy<span class="w"> </span>-O2<span class="w"> </span>-print-after-all<span class="w">             </span>trace.ll<span class="w"> </span>-o<span class="w"> </span>/dev/null<span class="w"> </span><span class="m">2</span>&gt;<span class="p">&amp;</span><span class="m">1</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>less
+</code></pre></div>
+<p>In this LLVM version the pass names are hyphenated (<code>virt-reg-rewriter</code>, <code>prolog-epilog</code>). The older forms, <code>virtregrewriter</code> and <code>prologepilog</code>, are rejected with "pass is not registered".</p>
+<h2>Key Points</h2>
+<ul>
+<li>Three dumps — <code>-stop-after</code> isel, register allocation and PEI — show exactly where each Toy hook acts.</li>
+<li>The call mask (<code>csr_toy</code>) is what pushes a value that lives across a call into a callee-saved register. PEI then saves that register.</li>
+<li>Every character of the final assembly can be traced to a specific Toy file.</li>
+</ul>
+<nav class="pager" aria-label="Page navigation"><a class="prev" href="#core-changes-tests"><span>Previous</span><b>8 Changes to LLVM Core, Problems Hit, and Tests</b></a></nav></section>
+    </main>
+    <aside class="toc" id="toc" aria-label="On this page"><h2>On this page</h2><ul id="toc-list"></ul></aside>
+  </div>
+</div>
+<div class="foot">
+  The Toy backend is built on llvm/llvm-project commit <code>d4b170a9dd34d1d369a858e4b29dab7b410bd01f</code>; the Toy changes are commits <code>76dc11110648</code> and <code>8af3a6feb8f9</code> on branch <code>toy-backend</code>.
+  Assembly and MIR listings are real <code>llc</code> output from that build. Written in the DeepWiki page format; not hosted by or affiliated with DeepWiki.
+</div>
+<script>
+(function () {
+  var NAV = [{"id": "overview", "num": "1", "title": "Toy Backend: Overview and Big Picture"}, {"id": "build-registration", "num": "2", "title": "Libraries, CMake, TableGen and Registration"}, {"id": "class-hierarchy", "num": "3", "title": "Class Hierarchy and Ownership"}, {"id": "steps-tablegen-mc", "num": "4", "title": "Steps 1–3: TargetInfo, TableGen and the MC Layer"}, {"id": "steps-tm-lowering", "num": "5", "title": "Steps 4–5: TargetMachine, Subtarget and TargetLowering"}, {"id": "instructions-isel", "num": "6", "title": "Step 6: Instructions, Patterns and the Selector"}, {"id": "regs-frame-asmprinter", "num": "7", "title": "Steps 7–9: Registers, Frame, InstrInfo Hooks and AsmPrinter"}, {"id": "core-changes-tests", "num": "8", "title": "Changes to LLVM Core, Problems Hit, and Tests"}, {"id": "end-to-end", "num": "9", "title": "End-to-End Trace: One Function Through Every Stage"}];
+  var tree = document.getElementById("tree");
+  var sections = Array.prototype.slice.call(document.querySelectorAll("section.page"));
+  var byId = {};
+  sections.forEach(function (s) { byId[s.dataset.id] = s; });
+  NAV.forEach(function (n) {
+    var li = document.createElement("li");
+    li.className = "top-lvl";
+    var a = document.createElement("a");
+    a.href = "#" + n.id;
+    a.dataset.id = n.id;
+    a.innerHTML = '<span class="n"></span><span class="t"></span>';
+    a.querySelector(".n").textContent = n.num;
+    a.querySelector(".t").textContent = n.title;
+    li.appendChild(a);
+    tree.appendChild(li);
+  });
+  var tocList = document.getElementById("toc-list");
+  var spyTargets = [];
+  function buildToc(sec) {
+    tocList.innerHTML = "";
+    spyTargets = [];
+    Array.prototype.forEach.call(sec.querySelectorAll("h2, h3"), function (h) {
+      var li = document.createElement("li");
+      li.className = h.tagName === "H3" ? "l3" : "l2";
+      var a = document.createElement("a");
+      a.href = "#" + sec.dataset.id;
+      a.textContent = h.textContent;
+      a.addEventListener("click", function (e) {
+        e.preventDefault();
+        h.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+      });
+      li.appendChild(a);
+      tocList.appendChild(li);
+      spyTargets.push({ el: h, a: a });
+    });
+  }
+  function spy() {
+    var cur = null;
+    spyTargets.forEach(function (t) { if (t.el.getBoundingClientRect().top <= 90) cur = t; });
+    spyTargets.forEach(function (t) { t.a.classList.toggle("on", t === cur); });
+  }
+  function checkDiagrams() {
+    var active = document.querySelector("section.page:not([hidden])");
+    if (!active) return;
+    Array.prototype.forEach.call(active.querySelectorAll("pre.mermaid"), function (p) {
+      p.classList.toggle("mermaid-raw", !p.querySelector("svg"));
+    });
+  }
+  var timer = null;
+  function show(id) {
+    if (!byId[id]) id = NAV[0].id;
+    sections.forEach(function (s) { s.hidden = s.dataset.id !== id; });
+    Array.prototype.forEach.call(tree.querySelectorAll("a"), function (a) {
+      if (a.dataset.id === id) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+    });
+    buildToc(byId[id]);
+    document.body.classList.remove("nav-open");
+    document.getElementById("menu-btn").setAttribute("aria-expanded", "false");
+    window.scrollTo(0, 0);
+    spy();
+    clearTimeout(timer);
+    timer = setTimeout(checkDiagrams, 2500);
+  }
+  window.addEventListener("hashchange", function () { show(location.hash.slice(1)); });
+  window.addEventListener("scroll", spy, { passive: true });
+  document.getElementById("menu-btn").addEventListener("click", function () {
+    var open = document.body.classList.toggle("nav-open");
+    this.setAttribute("aria-expanded", open ? "true" : "false");
+  });
+  document.addEventListener("click", function (e) {
+    if (document.body.classList.contains("nav-open") && !e.target.closest("#side") && !e.target.closest("#menu-btn")) {
+      document.body.classList.remove("nav-open");
+    }
+  });
+  document.getElementById("filter").addEventListener("input", function () {
+    var q = this.value.trim().toLowerCase();
+    Array.prototype.forEach.call(tree.children, function (li) {
+      li.hidden = q && li.textContent.toLowerCase().indexOf(q) === -1;
+    });
+  });
+  show(location.hash.slice(1));
+})();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js"></script>
+<script>
+(function () {
+  if (!window.mermaid) return;
+  var dark = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches;
+  mermaid.initialize({ startOnLoad: false, theme: dark ? "dark" : "neutral", securityLevel: "loose" });
+  function run() {
+    var a = document.querySelector("section.page:not([hidden])");
+    if (!a) return;
+    var n = Array.prototype.filter.call(a.querySelectorAll("pre.mermaid"), function (p) { return !p.querySelector("svg") && !p.getAttribute("data-processed"); });
+    if (n.length) mermaid.run({ nodes: n }).catch(function (e) { console.error(e); });
+  }
+  window.addEventListener("hashchange", function () { setTimeout(run, 50); });
+  setTimeout(run, 50);
+})();
+</script>
+</body>
+</html>
