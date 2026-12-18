@@ -54,7 +54,8 @@ if (-not (Test-Path (Join-Path $Src ".git"))) {
 }
 
 # 2. Apply the Toy patches (skipped if already applied).
-$applied = (& git -C $Src log --oneline --grep "^\[Toy\]" | Measure-Object).Count
+# git am -k keeps the "[PATCH n/m]" prefix, so match "[Toy]" anywhere in the subject.
+$applied = (& git -C $Src log --oneline --fixed-strings --grep "[Toy]" | Measure-Object).Count
 if ($applied -ge $Patches.Count) {
   Step "Toy patches already applied ($applied commits)"
 } else {
