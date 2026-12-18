@@ -34,7 +34,8 @@ fi
 
 # 2. Apply the Toy patches (skipped if already applied).
 PATCHES=("$HERE"/../patches/*.patch)
-APPLIED=$(git -C "$SRC" log --oneline --grep '^\[Toy\]' | wc -l | tr -d ' ')
+# git am -k keeps the "[PATCH n/m]" prefix, so match "[Toy]" anywhere in the subject.
+APPLIED=$(git -C "$SRC" log --oneline --fixed-strings --grep '[Toy]' | wc -l | tr -d ' ')
 if [ "$APPLIED" -ge "${#PATCHES[@]}" ]; then
   step "Toy patches already applied ($APPLIED commits)"
 else
@@ -59,7 +60,8 @@ cmake -S "$SRC/llvm" -B "$BUILD" "${GEN[@]}" \
 
 # 4. Build only what the Toy tests need.
 step "Building llc and test tools"
-cmake --build "$BUILD" --parallel "$JOBS" --target llc FileCheck not count
+# lit's LLVM config runs llvm-config to detect build features, so it must be built too.
+cmake --build "$BUILD" --parallel "$JOBS" --target llc FileCheck not count llvm-config
 
 # 5. Smoke test + lit.
 step "llc -march=toy on add.ll"

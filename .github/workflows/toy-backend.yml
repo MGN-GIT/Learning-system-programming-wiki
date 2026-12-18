@@ -1,0 +1,217 @@
+# Build the Toy LLVM backend with the project's own setup scripts, package llc,
+# and publish the packages to a GitHub Release when a toy-v* tag is pushed.
+#
+#   Every push / PR touching toy-backend/: build + lit tests + downloadable artifacts
+#   git tag toy-v0.1.0 && git push origin toy-v0.1.0: the same, plus a GitHub Release
+name: Toy backend
+
+on:
+  push:
+    branches: [main]
+    tags: ["toy-v*"]
+    paths:
+      - "toy-backend/**"
+      - ".github/workflows/toy-backend.yml"
+  pull_request:
+    paths:
+      - "toy-backend/**"
+      - ".github/workflows/toy-backend.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: toy-backend-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Build (${{ matrix.platform }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-22.04, platform: linux-x64 }     # older glibc, so the binary runs on more distros
+          - { os: windows-2022, platform: windows-x64 }
+          - { os: macos-latest, platform: macos-arm64 }   # Apple silicon; pinned images (macos-14) get retired
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "13.0"
+      # Keep the packaged llc self-contained: no zlib/zstd/libxml2 shared-library dependencies.
+      SEED_FLAGS: >-
+        -G Ninja -DCMAKE_BUILD_TYPE=Release
+        -DLLVM_ENABLE_ZLIB=OFF -DLLVM_ENABLE_ZSTD=OFF -DLLVM_ENABLE_LIBXML2=OFF
+        -DLLVM_ENABLE_LIBEDIT=OFF -DLLVM_ENABLE_LIBPFM=OFF
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Ninja
+        run: python -m pip install ninja
+
+      - name: Set up MSVC
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Set up ccache
+        if: runner.os != 'Windows'
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: toy-${{ matrix.platform }}
+          max-size: 2G
+
+      - name: Work directory and version
+        shell: bash
+        run: |
+          echo "TOY_WORK=${RUNNER_TEMP}/toy-llvm" >> "$GITHUB_ENV"
+          if [[ "$GITHUB_REF" == refs/tags/toy-v* ]]; then v="${GITHUB_REF_NAME#toy-}"; else v="dev-${GITHUB_SHA::7}"; fi
+          echo "VERSION=$v" >> "$GITHUB_ENV"
+          echo "Version: $v"
+
+      # 1. The setup script fetches LLVM at the pinned commit and applies the patches.
+      - name: Fetch LLVM and apply patches (setup-toy.sh)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: SKIP_BUILD=1 bash toy-backend/scripts/setup-toy.sh "$TOY_WORK"
+
+      - name: Fetch LLVM and apply patches (setup-toy.ps1)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./toy-backend/scripts/setup-toy.ps1 -WorkDir $env:TOY_WORK -SkipBuild
+
+      # 2. Seed the CMake cache with packaging options. The script's own configure
+      #    step then reuses the same build directory and keeps these values.
+      - name: Seed CMake cache
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          cmake -S "$TOY_WORK/llvm-project/llvm" -B "$TOY_WORK/build" $SEED_FLAGS \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+
+      - name: Seed CMake cache
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          # Static CRT, so llc.exe runs without the Visual C++ redistributable.
+          cmake -S "$env:TOY_WORK/llvm-project/llvm" -B "$env:TOY_WORK/build" ($env:SEED_FLAGS -split ' ') `
+            -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      # 3. The setup script configures, builds llc + test tools, and runs the Toy lit tests.
+      - name: Build and test (setup-toy.sh)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: bash toy-backend/scripts/setup-toy.sh "$TOY_WORK"
+
+      - name: Build and test (setup-toy.ps1)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./toy-backend/scripts/setup-toy.ps1 -WorkDir $env:TOY_WORK
+
+      - name: Package llc
+        id: pkg
+        shell: bash
+        run: |
+          set -euo pipefail
+          W="$TOY_WORK"; EXE=""
+          if [ "$RUNNER_OS" = Windows ]; then W="$(cygpath -u "$TOY_WORK")"; EXE=.exe; fi
+          LLC=""
+          for d in "$W/build/bin" "$W/build/Release/bin"; do
+            if [ -f "$d/llc$EXE" ]; then LLC="$d/llc$EXE"; break; fi
+          done
+          [ -n "$LLC" ] || { echo "llc$EXE not found under $W/build"; exit 1; }
+
+          NAME="toy-llc-${VERSION}-${{ matrix.platform }}"
+          OUT="dist/$NAME"
+          mkdir -p "$OUT/bin" "$OUT/examples"
+          cp "$LLC" "$OUT/bin/"
+          if [ "$RUNNER_OS" != Windows ]; then strip "$OUT/bin/llc" || true; fi
+          cp toy-backend/examples/*.ll "$OUT/examples/"
+          cp "$W/llvm-project/llvm/LICENSE.TXT" "$OUT/LICENSE.TXT"
+          COMMIT="$(git -C "$W/llvm-project" rev-parse HEAD)"
+          cat > "$OUT/README.txt" <<EOF
+          Toy LLVM backend: llc ${VERSION} for ${{ matrix.platform }}
+          Built from ${GITHUB_REPOSITORY}@${GITHUB_SHA}
+          LLVM base: d4b170a9dd34d1d369a858e4b29dab7b410bd01f, with the Toy patches applied (HEAD ${COMMIT})
+          Targets: Toy (experimental) + X86. Assembly output only.
+
+          Usage:
+            bin/llc$EXE -march=toy -O2 examples/add.ll -o -
+
+          LLVM is licensed under the Apache License v2.0 with LLVM Exceptions; see LICENSE.TXT.
+          EOF
+
+          # Smoke-test the packaged binary itself, not the build tree.
+          "$OUT/bin/llc$EXE" -march=toy -O2 "$OUT/examples/add.ll" -o - | tee smoke.s
+          grep -Eq 'add[[:space:]]+r0, r0, r1' smoke.s || { echo "unexpected llc output"; exit 1; }
+          "$OUT/bin/llc$EXE" -march=toy -O2 "$OUT/examples/all.ll" -o "$OUT/examples/all.O2.s"
+          case "$RUNNER_OS" in
+            Linux) ldd "$OUT/bin/llc" || true ;;
+            macOS) otool -L "$OUT/bin/llc" || true ;;
+          esac
+
+          cd dist
+          if [ "$RUNNER_OS" = Windows ]; then ARCHIVE="$NAME.zip"; 7z a -tzip "$ARCHIVE" "$NAME" > /dev/null
+          else ARCHIVE="$NAME.tar.gz"; tar -czf "$ARCHIVE" "$NAME"; fi
+          ls -l "$ARCHIVE"
+          echo "archive=dist/$ARCHIVE" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: toy-llc-${{ matrix.platform }}
+          path: ${{ steps.pkg.outputs.archive }}
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    name: Publish release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/toy-v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: toy-llc-*
+          path: dist
+          merge-multiple: true
+
+      - name: Checksums
+        working-directory: dist
+        run: |
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          cat > notes.md <<EOF
+          Prebuilt \`llc\` with the Toy backend (experimental target, assembly output only), built by CI from \`${GITHUB_SHA::7}\`.
+
+          | File | Platform |
+          | --- | --- |
+          | \`toy-llc-*-linux-x64.tar.gz\` | Linux x86-64 (glibc 2.35+) |
+          | \`toy-llc-*-windows-x64.zip\` | Windows x64 |
+          | \`toy-llc-*-macos-arm64.tar.gz\` | macOS 13+ on Apple silicon |
+
+          Usage: \`bin/llc -march=toy -O2 examples/add.ll -o -\`
+
+          LLVM base commit: \`d4b170a9dd34d1d369a858e4b29dab7b410bd01f\`. Every package passed the Toy lit tests before it was uploaded. Checksums are in \`SHA256SUMS.txt\`.
+          EOF
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag \
+              --title "Toy backend ${TAG#toy-}" --notes-file notes.md
+          fi
