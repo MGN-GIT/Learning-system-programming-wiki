@@ -16,7 +16,6 @@ Wiki documentation for LLVM, computer architecture, operating systems and relate
 | LLVM IR | [llvm-ir.html](https://mgn-git.github.io/Learning-system-programming-wiki/llvm-ir.html) |
 | LLVM Backend | [llvm-backend-guide.html](https://mgn-git.github.io/Learning-system-programming-wiki/llvm-backend-guide.html) |
 | MLIR Interview Wiki | [mlir.html](https://mgn-git.github.io/Learning-system-programming-wiki/mlir.html) |
-| **Toy LLVM Backend (project)** | [toy-backend.html](https://mgn-git.github.io/Learning-system-programming-wiki/toy-backend.html) |
 | **Toy Backend Wiki (project)** | [toy-wiki.html](https://mgn-git.github.io/Learning-system-programming-wiki/toy-wiki.html) |
 
 ## Toy LLVM backend (`toy-backend/`)
