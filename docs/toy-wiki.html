@@ -352,14 +352,14 @@ details.relsrc li { margin: 2px 0; }
 </table></div>
 <h2>Bring-up order</h2>
 <pre class="mermaid">flowchart TD
-  S1["1. TargetInfo: register the name toy"] --&gt; S2["2. TableGen: registers, instructions, CC, schedule"]
-  S2 --&gt; S3["3. MC layer: MCAsmInfo, InstPrinter, factories"]
-  S3 --&gt; S4["4. TargetMachine + Subtarget + PassConfig"]
-  S4 --&gt; S5["5. TargetLowering + calling convention"]
-  S5 --&gt; S6["6. Patterns + instruction selector"]
-  S6 --&gt; S7["7. RegisterInfo + FrameLowering + AsmPrinter"]
-  S7 --&gt; S8["8. Loads, stores, branches, calls"]
-  S8 --&gt; S9["9. -O2 hooks: copyPhysReg, spills, analyzeBranch"]</pre>
+  S1["​1. TargetInfo: register the name toy"] --&gt; S2["​2. TableGen: registers, instructions, CC, schedule"]
+  S2 --&gt; S3["​3. MC layer: MCAsmInfo, InstPrinter, factories"]
+  S3 --&gt; S4["​4. TargetMachine + Subtarget + PassConfig"]
+  S4 --&gt; S5["​5. TargetLowering + calling convention"]
+  S5 --&gt; S6["​6. Patterns + instruction selector"]
+  S6 --&gt; S7["​7. RegisterInfo + FrameLowering + AsmPrinter"]
+  S7 --&gt; S8["​8. Loads, stores, branches, calls"]
+  S8 --&gt; S9["​9. -O2 hooks: copyPhysReg, spills, analyzeBranch"]</pre>
 <p>Each step ends with a check that must pass before going on. The checks are listed on the step pages.</p>
 <h2>How to get it running</h2>
 <div class="hl"><div><pre><span></span><code>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/MGN-GIT/Learning-system-programming-wiki.git
@@ -1605,8 +1605,8 @@ PASS: LLVM :: CodeGen/Toy/calls.ll (4 of 4)
   B --&gt;|"legalize (setOperationAction)"| C["legal DAG"]
   C --&gt;|"ToyDAGToDAGISel + ToyGenDAGISel.inc"| D["MIR after finalize-isel&lt;br/&gt;(virtual registers)"]
   D --&gt;|"greedy RA + ToyRegisterInfo&lt;br/&gt;(reserved regs, CSR mask)"| E["MIR after virt-reg-rewriter&lt;br/&gt;(physical registers)"]
-  E --&gt;|"PEI + ToyFrameLowering&lt;br/&gt;+ eliminateFrameIndex"| F["MIR after prolog-epilog"]
-  F --&gt;|"ToyAsmPrinter + ToyMCInstLower&lt;br/&gt;+ ToyInstPrinter"| G["assembly"]</pre>
+  E --&gt;|"PEI + ToyFrameLowering&lt;br/&gt;​+ eliminateFrameIndex"| F["MIR after prolog-epilog"]
+  F --&gt;|"ToyAsmPrinter + ToyMCInstLower&lt;br/&gt;​+ ToyInstPrinter"| G["assembly"]</pre>
 <h2>Stage 1: after instruction selection (<code>finalize-isel</code>)</h2>
 <div class="hl"><div><pre><span></span><code>bb.0 (%ir-block.0):
   liveins: $r0
@@ -1765,13 +1765,13 @@ PASS: LLVM :: CodeGen/Toy/calls.ll (4 of 4)
 </table></div>
 <h2>Every Toy file in this one function</h2>
 <pre class="mermaid">flowchart LR
-  IR["f(a): call g; add; ret"] --&gt; TL["ToyISelLowering&lt;br/&gt;+ ToyGenCallingConv"]
-  TL --&gt; IS["ToyISelDAGToDAG&lt;br/&gt;+ ToyGenDAGISel"]
+  IR["f(a): call g; add; ret"] --&gt; TL["ToyISelLowering&lt;br/&gt;​+ ToyGenCallingConv"]
+  TL --&gt; IS["ToyISelDAGToDAG&lt;br/&gt;​+ ToyGenDAGISel"]
   IS --&gt; RI["ToyRegisterInfo&lt;br/&gt;CSR mask, reserved"]
   RI --&gt; II["ToyInstrInfo&lt;br/&gt;copyPhysReg, spill/reload"]
   II --&gt; FL["ToyFrameLowering&lt;br/&gt;prologue, epilogue, LR save"]
-  FL --&gt; AP["ToyAsmPrinter&lt;br/&gt;+ ToyMCInstLower"]
-  AP --&gt; PR["ToyInstPrinter&lt;br/&gt;+ ToyMCAsmInfo"]
+  FL --&gt; AP["ToyAsmPrinter&lt;br/&gt;​+ ToyMCInstLower"]
+  AP --&gt; PR["ToyInstPrinter&lt;br/&gt;​+ ToyMCAsmInfo"]
   PR --&gt; S[".s"]</pre>
 <h2>Try it yourself</h2>
 <div class="hl"><div><pre><span></span><code>llc<span class="w"> </span>-march<span class="o">=</span>toy<span class="w"> </span>-O2<span class="w"> </span>-stop-after<span class="o">=</span>finalize-isel<span class="w">    </span>trace.ll<span class="w"> </span>-o<span class="w"> </span>-
@@ -1897,5 +1897,186 @@ llc<span class="w"> </span>-march<span class="o">=</span>toy<span class="w"> </s
   setTimeout(run, 50);
 })();
 </script>
+<!-- mermaid-zoom:start -->
+<style>
+.mz-wrap{position:relative}
+.mz-btn{position:absolute;top:8px;right:8px;z-index:2;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;padding:0;border:1px solid var(--line,#d0d7de);border-radius:7px;background:var(--surface,#fff);color:var(--muted,#57606a);cursor:pointer;opacity:.8}
+.mz-wrap:hover .mz-btn,.mz-btn:focus-visible{opacity:1;color:var(--accent,#2563d6);border-color:var(--accent,#2563d6)}
+.mz-ov{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:var(--bg,#f7f8fa);color:var(--fg,#1f2328)}
+.mz-ov[hidden]{display:none!important}
+.mz-bar{display:flex;align-items:center;gap:6px;padding:8px 12px;border-bottom:1px solid var(--line,#d0d7de);background:var(--surface,#fff);font:13px/1.2 system-ui,-apple-system,"Segoe UI",sans-serif}
+.mz-bar button{min-width:34px;height:30px;padding:0 10px;border:1px solid var(--line,#d0d7de);border-radius:7px;background:var(--surface-2,#f6f8fa);color:inherit;font:inherit;cursor:pointer}
+.mz-bar button:hover{border-color:var(--accent,#2563d6)}
+.mz-pct{min-width:50px;text-align:center;font-variant-numeric:tabular-nums}
+.mz-hint{flex:1;min-width:0;padding-left:8px;color:var(--muted,#57606a);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mz-stage{position:relative;flex:1;overflow:hidden;cursor:grab;touch-action:none}
+.mz-stage.mz-drag{cursor:grabbing}
+.mz-holder{position:absolute;top:0;left:0;transform-origin:0 0}
+.mz-holder svg{display:block;max-width:none!important}
+html.mz-lock,html.mz-lock body{overflow:hidden}
+@media print{.mz-btn{display:none}}
+</style>
+<script>
+(function () {
+  if (window.__mermaidZoom) return;
+  window.__mermaidZoom = true;
+  var ICON = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>';
+  var ov, stage, holder, pct, lastFocus, scale = 1, tx = 0, ty = 0, vw = 1, vh = 1;
+
+  function decorate() {
+    var list = document.querySelectorAll("pre.mermaid, div.mermaid");
+    for (var i = 0; i < list.length; i++) {
+      var p = list[i];
+      if (!p.querySelector("svg")) continue;
+      var w = p.parentNode;
+      if (!w.classList.contains("mz-wrap")) {
+        w = document.createElement("div");
+        w.className = "mz-wrap";
+        p.parentNode.insertBefore(w, p);
+        w.appendChild(p);
+      }
+      if (!w.querySelector(".mz-btn")) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "mz-btn";
+        b.title = "Enlarge diagram";
+        b.setAttribute("aria-label", "Enlarge diagram");
+        b.innerHTML = ICON;
+        b.addEventListener("click", openFor(p));
+        w.appendChild(b);
+      }
+    }
+  }
+  function openFor(p) { return function () { open(p); }; }
+
+  function build() {
+    ov = document.createElement("div");
+    ov.className = "mz-ov";
+    ov.hidden = true;
+    ov.setAttribute("role", "dialog");
+    ov.setAttribute("aria-modal", "true");
+    ov.setAttribute("aria-label", "Diagram viewer");
+    ov.innerHTML = '<div class="mz-bar">' +
+      '<button type="button" data-a="out" title="Zoom out" aria-label="Zoom out">&minus;</button>' +
+      '<span class="mz-pct">100%</span>' +
+      '<button type="button" data-a="in" title="Zoom in" aria-label="Zoom in">+</button>' +
+      '<button type="button" data-a="fit" title="Fit to screen (0)">Fit</button>' +
+      '<button type="button" data-a="one" title="Actual size (1)">1:1</button>' +
+      '<span class="mz-hint">Scroll to zoom, drag to pan, Esc to close</span>' +
+      '<button type="button" data-a="close" title="Close (Esc)" aria-label="Close">&times;</button></div>' +
+      '<div class="mz-stage"><div class="mz-holder"></div></div>';
+    document.body.appendChild(ov);
+    stage = ov.querySelector(".mz-stage");
+    holder = ov.querySelector(".mz-holder");
+    pct = ov.querySelector(".mz-pct");
+    ov.querySelector(".mz-bar").addEventListener("click", function (e) {
+      var b = e.target.closest("button");
+      if (!b) return;
+      var a = b.getAttribute("data-a");
+      if (a === "close") close();
+      else if (a === "in") zoomBy(1.25);
+      else if (a === "out") zoomBy(0.8);
+      else if (a === "fit") fit();
+      else if (a === "one") actual();
+    });
+    stage.addEventListener("wheel", function (e) {
+      e.preventDefault();
+      var r = stage.getBoundingClientRect();
+      zoomBy(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - r.left, e.clientY - r.top);
+    }, { passive: false });
+    var drag = null;
+    stage.addEventListener("pointerdown", function (e) {
+      drag = { x: e.clientX, y: e.clientY, tx: tx, ty: ty };
+      stage.setPointerCapture(e.pointerId);
+      stage.classList.add("mz-drag");
+    });
+    stage.addEventListener("pointermove", function (e) {
+      if (!drag) return;
+      tx = drag.tx + e.clientX - drag.x;
+      ty = drag.ty + e.clientY - drag.y;
+      apply();
+    });
+    function stop() { drag = null; stage.classList.remove("mz-drag"); }
+    stage.addEventListener("pointerup", stop);
+    stage.addEventListener("pointercancel", stop);
+    stage.addEventListener("dblclick", function () { fit(); });
+    document.addEventListener("keydown", function (e) {
+      if (ov.hidden) return;
+      if (e.key === "Escape") { e.preventDefault(); close(); }
+      else if (e.key === "+" || e.key === "=") zoomBy(1.25);
+      else if (e.key === "-") zoomBy(0.8);
+      else if (e.key === "0") fit();
+      else if (e.key === "1") actual();
+    });
+    window.addEventListener("resize", function () { if (!ov.hidden) fit(); });
+  }
+
+  function apply() {
+    holder.style.transform = "translate(" + tx + "px," + ty + "px) scale(" + scale + ")";
+    pct.textContent = Math.round(scale * 100) + "%";
+  }
+  function zoomBy(f, cx, cy) {
+    var r = stage.getBoundingClientRect();
+    if (cx === undefined) { cx = r.width / 2; cy = r.height / 2; }
+    var n = Math.min(20, Math.max(0.05, scale * f));
+    tx = cx - (cx - tx) * (n / scale);
+    ty = cy - (cy - ty) * (n / scale);
+    scale = n;
+    apply();
+  }
+  function fit() {
+    var r = stage.getBoundingClientRect();
+    scale = Math.max(0.05, Math.min((r.width - 48) / vw, (r.height - 48) / vh, 6));
+    tx = (r.width - vw * scale) / 2;
+    ty = (r.height - vh * scale) / 2;
+    apply();
+  }
+  function actual() {
+    var r = stage.getBoundingClientRect();
+    scale = 1;
+    tx = (r.width - vw) / 2;
+    ty = Math.max(24, (r.height - vh) / 2);
+    apply();
+  }
+  function open(p) {
+    var svg = p.querySelector("svg");
+    if (!svg) return;
+    if (!ov) build();
+    var vb = svg.viewBox && svg.viewBox.baseVal;
+    var box = svg.getBoundingClientRect();
+    vw = (vb && vb.width) || box.width || 800;
+    vh = (vb && vb.height) || box.height || 600;
+    var c = svg.cloneNode(true);
+    c.style.maxWidth = "none";
+    c.style.width = vw + "px";
+    c.style.height = vh + "px";
+    c.setAttribute("width", vw);
+    c.setAttribute("height", vh);
+    holder.innerHTML = "";
+    holder.appendChild(c);
+    lastFocus = document.activeElement;
+    ov.hidden = false;
+    document.documentElement.classList.add("mz-lock");
+    fit();
+    ov.querySelector('[data-a="close"]').focus();
+  }
+  function close() {
+    ov.hidden = true;
+    holder.innerHTML = "";
+    document.documentElement.classList.remove("mz-lock");
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+  }
+
+  var queued = false;
+  function schedule() {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(function () { queued = false; decorate(); });
+  }
+  new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
+  schedule();
+})();
+</script>
+<!-- mermaid-zoom:end -->
 </body>
 </html>
