@@ -1857,7 +1857,7 @@ pthread_mutex_lock(&amp;m2);  // waits pthread_mutex_lock(&amp;m1);  // waits
     K-&gt;&gt;K: is the address legal? if not: segmentation fault
     K-&gt;&gt;K: find a free frame (or evict a victim)
     K-&gt;&gt;D: read page 5 into the frame
-    Note over K,D: process blocked; another runs meanwhile
+    Note over K,D: process blocked#59; another runs meanwhile
     D--&gt;&gt;K: read done
     K-&gt;&gt;K: update page table: present, frame number
     K-&gt;&gt;P: restart the faulting instruction
@@ -2510,7 +2510,7 @@ svc  #0              // trap into the kernel
     participant K as Kernel
     participant SH as Shell
     participant LS as ls process
-    KB-&gt;&gt;K: key interrupts; driver buffers characters
+    KB-&gt;&gt;K: key interrupts#59; driver buffers characters
     K-&gt;&gt;SH: Enter pressed: shell's blocked read() returns "ls\n"
     SH-&gt;&gt;SH: parse command, search PATH for /bin/ls
     SH-&gt;&gt;K: fork()
@@ -2521,7 +2521,7 @@ svc  #0              // trap into the kernel
     K-&gt;&gt;K: file system reads inodes/blocks (page cache or disk, DMA, interrupt)
     LS-&gt;&gt;K: write(1, names): terminal driver displays them
     LS-&gt;&gt;K: exit(0)
-    K-&gt;&gt;SH: SIGCHLD; shell's waitpid() returns
+    K-&gt;&gt;SH: SIGCHLD#59; shell's waitpid() returns
     SH-&gt;&gt;K: write prompt, read() again (blocks)
 </pre>
 <div class="table-wrap"><table>
