@@ -15,7 +15,7 @@ Wiki documentation for LLVM, computer architecture, operating systems and relate
 | C++ for LLVM Development | [cpp-guide.html](https://mgn-git.github.io/Learning-system-programming-wiki/cpp-guide.html) |
 | LLVM IR | [llvm-ir.html](https://mgn-git.github.io/Learning-system-programming-wiki/llvm-ir.html) |
 | LLVM Backend | [llvm-backend-guide.html](https://mgn-git.github.io/Learning-system-programming-wiki/llvm-backend-guide.html) |
-| MLIR Interview Wiki | [mlir.html](https://mgn-git.github.io/Learning-system-programming-wiki/mlir.html) |
+| MLIR Tutorial for Beginners | [mlir.html](https://mgn-git.github.io/Learning-system-programming-wiki/mlir.html) |
 | Linking and Object Files (ELF, COFF/PE, memory layout) | [linking.html](https://mgn-git.github.io/Learning-system-programming-wiki/linking.html) |
 | **Toy Backend Wiki (project)** | [toy-wiki.html](https://mgn-git.github.io/Learning-system-programming-wiki/toy-wiki.html) |
 
