@@ -718,9 +718,9 @@ retry:
     participant A as caller
     participant F as func
     A-&gt;&gt;F: call func (r31 = return address)
-    F-&gt;&gt;F: allocframe(#16): save fp, lr; sp -= 16+8
+    F-&gt;&gt;F: allocframe(#16): save fp, lr#59; sp -= 16+8
     F-&gt;&gt;F: body
-    F-&gt;&gt;A: dealloc_return: restore fp, lr, sp; jump to lr
+    F-&gt;&gt;A: dealloc_return: restore fp, lr, sp#59; jump to lr
 </pre>
 <p>A function in this style:</p>
 <pre><code class="language-text">// illustrative: int sum(int *p, int n)

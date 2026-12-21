@@ -1250,7 +1250,7 @@ nonnull: 0
 <pre class="mermaid">flowchart TD
     F["Something went wrong"] --&gt; Q{"Could correct input cause it?&lt;br/&gt;(bad file, invalid IR, user typo)"}
     Q --&gt;|"yes: recoverable"| E["Return Error / Expected&amp;lt;T&amp;gt;&lt;br/&gt;caller decides what to do"]
-    Q --&gt;|"no: a bug in our code"| A["assert(cond &amp;&amp; \"msg\")&lt;br/&gt;or llvm_unreachable(\"msg\")"]
+    Q --&gt;|"no: a bug in our code"| A["assert(cond &amp;&amp; #quot;msg#quot;)&lt;br/&gt;or llvm_unreachable(#quot;msg#quot;)"]
 </pre>
 <h2>Error and Expected</h2>
 <pre><code class="language-cpp">// example: errors
