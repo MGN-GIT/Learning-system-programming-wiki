@@ -1,0 +1,2085 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>[hidden]{display:none!important} body{margin:0}</style>
+<title>Linking and Object Files Wiki</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout concept: a wiki reader. Fixed page tree on the left, one article in the middle, an outline of the current page on the right.
+   Palette: cool graphite neutrals with a single blue accent. Type: Inter for reading, JetBrains Mono for code, file paths and node dumps. */
+:root {
+  --bg: #f7f8fa;
+  --surface: #ffffff;
+  --surface-2: #f0f2f6;
+  --line: #e0e4ea;
+  --fg: #19202b;
+  --muted: #566274;
+  --accent: #2563d6;
+  --accent-soft: #e6eefc;
+  --code-bg: #f1f3f7;
+  --warn-bg: #fff6e0;
+  --syn-kw: #7a3fd0;
+  --syn-type: #0b7a75;
+  --syn-str: #b2400f;
+  --syn-com: #6b7686;
+  --syn-num: #1d6fb8;
+  --syn-fn: #1f4fc2;
+  --font-text: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
+  --header-h: 52px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1218; --surface: #141a22; --surface-2: #1a212b; --line: #26303c; --fg: #e5e9f0; --muted: #9aa5b6;
+    --accent: #6fa2ff; --accent-soft: #15233d; --code-bg: #111720; --warn-bg: #2c2410;
+    --syn-kw: #c19bff; --syn-type: #5fd1c8; --syn-str: #f0a37a; --syn-com: #7f8a9b; --syn-num: #7cc0ff; --syn-fn: #8fb4ff;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1218; --surface: #141a22; --surface-2: #1a212b; --line: #26303c; --fg: #e5e9f0; --muted: #9aa5b6;
+  --accent: #6fa2ff; --accent-soft: #15233d; --code-bg: #111720; --warn-bg: #2c2410;
+  --syn-kw: #c19bff; --syn-type: #5fd1c8; --syn-str: #f0a37a; --syn-com: #7f8a9b; --syn-num: #7cc0ff; --syn-fn: #8fb4ff;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-padding-top: calc(var(--header-h) + env(safe-area-inset-top, 0px) + 12px); }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-text); font-size: 15.5px; line-height: 1.65; margin: 0; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--surface); }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; height: var(--header-h); background: var(--surface); border-bottom: 1px solid var(--line);
+  display: flex; align-items: center; gap: 12px; padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px)); }
+.menu-btn { display: none; background: none; border: 1px solid var(--line); color: var(--fg); border-radius: 8px; height: 34px; width: 38px; cursor: pointer; font: inherit; }
+.brand { font-weight: 650; letter-spacing: -0.01em; font-size: 16px; color: var(--fg); }
+.brand:hover { text-decoration: none; }
+.repo { font-family: var(--font-mono); font-size: 12px; color: var(--muted); background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.spacer { flex: 1; }
+
+.shell { display: grid; grid-template-columns: 296px minmax(0, 1fr); max-width: 1560px; margin-inline: auto;
+  padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px)); gap: 0 36px; }
+.side { position: sticky; top: calc(var(--header-h) + env(safe-area-inset-top, 0px)); align-self: start; max-height: calc(100vh - var(--header-h) - env(safe-area-inset-top, 0px));
+  overflow-y: auto; padding: 20px 8px 40px 0; border-right: 1px solid var(--line); min-width: 0; }
+.side h2 { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px 10px; font-weight: 600; }
+.filter { width: 100%; font: inherit; font-size: 13.5px; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; margin: 0 0 12px; }
+.tree { list-style: none; margin: 0; padding: 0; }
+.tree a { display: grid; grid-template-columns: 2.4em 1fr; gap: 4px; padding: 5px 10px; border-radius: 7px; color: var(--fg); font-size: 14px; line-height: 1.4; }
+.tree a:hover { background: var(--surface-2); text-decoration: none; }
+.tree a .n { color: var(--muted); font-variant-numeric: tabular-nums; }
+.tree li.d1 a { padding-left: 24px; font-size: 13.5px; }
+.tree li.top-lvl a { font-weight: 550; }
+.tree a[aria-current="page"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.tree a[aria-current="page"] .n { color: var(--accent); }
+
+.main { display: grid; grid-template-columns: minmax(0, 1fr) 232px; gap: 40px; min-width: 0; }
+.doc { min-width: 0; max-width: 860px; padding: 28px 0 80px; }
+.toc { position: sticky; top: calc(var(--header-h) + env(safe-area-inset-top, 0px) + 24px); align-self: start; font-size: 13px; padding-top: 28px; max-height: calc(100vh - 100px); overflow-y: auto; min-width: 0; }
+.toc h2 { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; font-weight: 600; }
+.toc ul { list-style: none; margin: 0; padding: 0; border-left: 1px solid var(--line); }
+.toc a { display: block; color: var(--muted); padding: 3px 0 3px 12px; margin-left: -1px; border-left: 2px solid transparent; line-height: 1.4; }
+.toc a:hover { color: var(--fg); text-decoration: none; }
+.toc a.on { color: var(--accent); border-left-color: var(--accent); }
+.toc li.l3 a { padding-left: 24px; font-size: 12.5px; }
+
+/* article */
+.page h1 { font-size: 31px; line-height: 1.2; letter-spacing: -0.02em; margin: 0 0 18px; font-weight: 700; text-wrap: balance; }
+.page h2 { font-size: 22px; line-height: 1.3; letter-spacing: -0.012em; margin: 44px 0 14px; padding-bottom: 8px; border-bottom: 1px solid var(--line); font-weight: 650; text-wrap: balance; }
+.page h3 { font-size: 17.5px; line-height: 1.35; margin: 30px 0 10px; font-weight: 650; text-wrap: balance; }
+.page h4 { font-size: 15.5px; margin: 22px 0 8px; font-weight: 650; }
+.page p { margin: 0 0 14px; }
+.page ul, .page ol { margin: 0 0 16px; padding-left: 1.5em; }
+.page li { margin: 4px 0; }
+.page li > ul, .page li > ol { margin: 4px 0 4px; }
+.page strong { font-weight: 650; }
+.page hr { border: 0; border-top: 1px solid var(--line); margin: 28px 0; }
+.page code { font-family: var(--font-mono); font-size: 0.86em; background: var(--code-bg); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; overflow-wrap: anywhere; }
+.page pre { margin: 0 0 18px; }
+.page .hl, .page pre:not(.mermaid) { background: var(--code-bg); border: 1px solid var(--line); border-radius: 9px; overflow-x: auto; }
+.page .hl pre, .page > pre:not(.mermaid) { margin: 0; padding: 14px 16px; font-family: var(--font-mono); font-size: 12.9px; line-height: 1.55; background: transparent; border: 0; }
+.page pre code { background: none; border: 0; padding: 0; font-size: inherit; overflow-wrap: normal; }
+.page pre, .page code { font-variant-ligatures: none; }
+.page blockquote { margin: 0 0 16px; padding: 10px 16px; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 0 8px 8px 0; }
+.page blockquote p:last-child { margin-bottom: 0; }
+.table-wrap { overflow-x: auto; margin: 0 0 20px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); }
+.page table { border-collapse: collapse; width: 100%; font-size: 13.8px; line-height: 1.5; }
+.page th { text-align: left; background: var(--surface-2); font-weight: 600; white-space: nowrap; }
+.page th, .page td { padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.page tr:last-child td { border-bottom: 0; }
+.page td code, .page th code { font-size: 0.84em; }
+pre.mermaid { display: block; text-align: center; overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px 12px; margin: 0 0 20px; font-family: var(--font-text); font-size: 13px; color: var(--fg); white-space: pre; }
+pre.mermaid.mermaid-raw { text-align: left; font-family: var(--font-mono); font-size: 12.5px; background: var(--code-bg); color: var(--fg); }
+pre.mermaid.mermaid-raw::before { content: "Diagram source (the diagram did not render in this viewer)"; display: block; font-family: var(--font-text); font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+a.src { font-family: var(--font-mono); font-size: 12px; word-break: break-all; }
+p.sources { font-size: 13px; color: var(--muted); border-left: 3px solid var(--line); padding: 2px 0 2px 12px; margin: 0 0 22px; }
+p.sources strong { color: var(--muted); font-weight: 600; margin-right: 4px; }
+details.relsrc { margin: 0 0 22px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); }
+details.relsrc summary { cursor: pointer; padding: 9px 14px; font-size: 13.5px; font-weight: 600; color: var(--muted); list-style-position: inside; }
+details.relsrc p { margin: 0; padding: 0 14px 6px; font-size: 13px; color: var(--muted); }
+details.relsrc ul { margin: 0; padding: 0 14px 12px 34px; font-size: 13px; }
+details.relsrc li { margin: 2px 0; }
+.pager { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 56px; padding-top: 22px; border-top: 1px solid var(--line); }
+.pager a { display: block; border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 12px 16px; color: var(--fg); min-width: 0; }
+.pager a:hover { border-color: var(--accent); text-decoration: none; }
+.pager a span { display: block; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.pager a b { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.pager .next { text-align: right; grid-column: 2; }
+.pager .prev { grid-column: 1; }
+.foot { max-width: 1560px; margin-inline: auto; padding: 22px max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px)); color: var(--muted); font-size: 12.5px; border-top: 1px solid var(--line); }
+.foot code { font-family: var(--font-mono); font-size: 12px; }
+
+/* syntax tokens (Pygments class names) */
+.hl .k, .hl .kd, .hl .kn, .hl .kr, .hl .kc, .hl .kp, .hl .ow { color: var(--syn-kw); }
+.hl .kt, .hl .nc, .hl .nn, .hl .no { color: var(--syn-type); }
+.hl .nf, .hl .fm, .hl .nb { color: var(--syn-fn); }
+.hl .s, .hl .s1, .hl .s2, .hl .sc, .hl .sa, .hl .sb, .hl .se, .hl .si { color: var(--syn-str); }
+.hl .c, .hl .c1, .hl .cm, .hl .cp, .hl .cs, .hl .ch, .hl .cpf { color: var(--syn-com); font-style: italic; }
+.hl .m, .hl .mi, .hl .mf, .hl .mh, .hl .mb, .hl .il { color: var(--syn-num); }
+.hl .nl, .hl .nv, .hl .vg, .hl .vi { color: var(--syn-fn); }
+
+@media (max-width: 1239px) {
+  .main { grid-template-columns: minmax(0, 1fr); }
+  .toc { display: none; }
+}
+@media (max-width: 899px) {
+  .shell { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .menu-btn { display: inline-flex; align-items: center; justify-content: center; }
+  .side { position: fixed; z-index: 25; top: calc(var(--header-h) + env(safe-area-inset-top, 0px)); left: 0; bottom: 0; width: min(340px, 88vw); max-height: none; background: var(--surface);
+    padding: 16px 12px 40px max(16px, env(safe-area-inset-left, 0px)); border-right: 1px solid var(--line); transform: translateX(-102%); transition: transform 0.18s ease; }
+  body.nav-open .side { transform: none; }
+  body.nav-open::after { content: ""; position: fixed; inset: 0; z-index: 24; background: rgba(8, 12, 18, 0.45); }
+  .page h1 { font-size: 26px; }
+  .doc { padding-top: 20px; }
+  .pager { grid-template-columns: 1fr; }
+  .pager .next, .pager .prev { grid-column: 1; text-align: left; }
+  .repo { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .side { transition: none; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <button class="menu-btn" id="menu-btn" type="button" aria-label="Open page list" aria-expanded="false">&#9776;</button>
+  <a class="brand" href="#overview">Linking and Object Files Wiki</a>
+  <span class="repo" title="Formats covered">ELF &middot; COFF/PE &middot; x86-64</span>
+  <span class="spacer"></span>
+  <a href="index.html">All guides</a>
+</header>
+
+<div class="shell">
+  <aside class="side" id="side" aria-label="Pages">
+    <h2>Pages</h2>
+    <input class="filter" id="filter" type="search" placeholder="Filter pages" aria-label="Filter pages" autocomplete="off">
+    <ul class="tree" id="tree"></ul>
+  </aside>
+  <div class="main">
+    <main class="doc" id="doc">
+<section class="page" id="overview" data-id="overview" data-num="1" hidden><h1>Linking: Overview and Big Picture</h1>
+<details class="relsrc"><summary>Relevant source files</summary><ul>
+<li><code>linking-wiki/examples/main.ll</code>: the example used on every page (one function calling an external <code>helper</code>, plus initialised, zeroed and read-only data)</li>
+<li><code>linking-wiki/examples/gen.ps1</code>: regenerates every object file and listing in this wiki</li>
+<li>Related wikis: <a class="src" href="https://mgn-git.github.io/Learning-system-programming-wiki/llvm-backend-guide.html" target="_blank" rel="noopener">LLVM Backend guide</a>, <a class="src" href="https://mgn-git.github.io/Learning-system-programming-wiki/operating-systems.html" target="_blank" rel="noopener">Operating Systems</a></li>
+</ul></details>
+<p>A compiler never produces a whole program. It turns <strong>one source file</strong> into <strong>one object file</strong>: machine code plus data, with holes wherever the code refers to something whose address is not known yet. The <strong>linker</strong> takes many object files and libraries, decides where everything goes, fills in the holes, and writes an <strong>executable</strong> or <strong>shared library</strong>. The <strong>loader</strong> then maps that file into memory and, for dynamically linked programs, finishes the last few holes at run time.</p>
+<h2>Purpose and Scope</h2>
+<p>This wiki explains that whole path for the two formats you meet most: <strong>ELF</strong> (Linux, Android, most embedded systems) and <strong>COFF/PE</strong> (Windows).</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Page</th>
+<th>Topic</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2</td>
+<td><a href="#object-files">Object files</a>: what is inside a <code>.o</code> / <code>.obj</code>, sections, archives</td>
+</tr>
+<tr>
+<td>3</td>
+<td><a href="#elf">ELF</a>: header, sections, segments, symbol table</td>
+</tr>
+<tr>
+<td>4</td>
+<td><a href="#coff-pe">COFF and PE</a>: COFF objects, PE images, the optional header, imports</td>
+</tr>
+<tr>
+<td>5</td>
+<td><a href="#symbols">Symbols and resolution</a>: binding, visibility, strong and weak, archive order</td>
+</tr>
+<tr>
+<td>6</td>
+<td><a href="#relocations">Relocations</a>: how holes are described and patched</td>
+</tr>
+<tr>
+<td>7</td>
+<td><a href="#dynamic-linking">Dynamic linking</a>: GOT, PLT, lazy binding, DLL imports</td>
+</tr>
+<tr>
+<td>8</td>
+<td><a href="#memory-layout">Memory layout</a>: segments, stack, heap, ASLR, linker scripts</td>
+</tr>
+<tr>
+<td>9</td>
+<td><a href="#tooling">Tooling and glossary</a></td>
+</tr>
+</tbody>
+</table></div>
+<blockquote>
+<p><strong>Note on examples.</strong> Every object-file listing (sections, symbols, relocations, disassembly) is <strong>real output</strong> of <code>llc</code>, <code>llvm-readelf</code>, <code>llvm-readobj</code> and <code>llvm-objdump</code> from LLVM 24.0.0git, run on <code>examples/main.ll</code>. The local build has <strong>no linker</strong>, so anything about linked executables, the loader or a running process's memory map is <strong>illustrative</strong> and labelled as such.</p>
+</blockquote>
+<h2>The toolchain pipeline</h2>
+<pre class="mermaid">flowchart LR
+  subgraph build["Build time"]
+    C1["main.c"] --&gt;|"compiler"| A1["main.s"]
+    A1 --&gt;|"assembler"| O1["main.o"]
+    C2["helper.c"] --&gt;|"compiler + assembler"| O2["helper.o"]
+    L1["libm.a&lt;br/&gt;(archive of .o)"]
+    O1 --&gt; LD["linker&lt;br/&gt;ld / lld / link.exe"]
+    O2 --&gt; LD
+    L1 --&gt; LD
+    S1["libc.so / kernel32.dll&lt;br/&gt;(shared library)"] -.-&gt;|"only symbol info"| LD
+    LD --&gt; EXE["a.out / app.exe"]
+  end
+  subgraph run["Run time"]
+    EXE --&gt; LOAD["loader&lt;br/&gt;kernel + ld.so / ntdll"]
+    S1 --&gt; LOAD
+    LOAD --&gt; P["process in memory"]
+  end</pre>
+<p>Static libraries (<code>.a</code>, <code>.lib</code>) are copied <strong>into</strong> the executable. Shared libraries (<code>.so</code>, <code>.dll</code>) stay separate: at link time the linker only reads their symbol tables, and the real code is mapped in at run time.</p>
+<h2>What the linker actually does</h2>
+<pre class="mermaid">flowchart TB
+  IN["Input objects and libraries"] --&gt; R["Symbol resolution&lt;br/&gt;match every undefined symbol to one definition"]
+  R --&gt; M["Section merging&lt;br/&gt;all .text together, all .data together"]
+  M --&gt; A["Address assignment&lt;br/&gt;give every section and symbol a final address"]
+  A --&gt; RL["Relocation&lt;br/&gt;patch each hole with the now-known address"]
+  RL --&gt; OUT["Write output&lt;br/&gt;headers, segments, dynamic info"]</pre>
+<p>Each stage has its own page: resolution on <a href="#symbols">page 5</a>, merging and addresses on <a href="#memory-layout">page 8</a>, and patching on <a href="#relocations">page 6</a>.</p>
+<h2>The running example</h2>
+<div class="hl"><div><pre><span></span><code><span class="k">extern</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">helper</span><span class="p">(</span><span class="kt">int</span><span class="p">);</span><span class="w">       </span><span class="c1">// defined in another file</span>
+<span class="k">extern</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">shared_counter</span><span class="p">;</span><span class="w">    </span><span class="c1">// defined in another file</span>
+<span class="kt">int</span><span class="w"> </span><span class="n">initialized</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">42</span><span class="p">;</span><span class="w">         </span><span class="c1">// -&gt; .data</span>
+<span class="kt">int</span><span class="w"> </span><span class="n">zeroed</span><span class="p">;</span><span class="w">                   </span><span class="c1">// -&gt; .bss</span>
+<span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="n">msg</span><span class="p">[]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"hello"</span><span class="p">;</span><span class="w">   </span><span class="c1">// -&gt; .rodata (ELF) / .rdata (COFF)</span>
+<span class="k">static</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">local_fn</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">initialized</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="kt">int</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="kt">void</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">shared_counter</span><span class="o">++</span><span class="p">;</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">helper</span><span class="p">(</span><span class="n">local_fn</span><span class="p">(</span><span class="n">zeroed</span><span class="p">))</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">msg</span><span class="p">[</span><span class="mi">0</span><span class="p">];</span><span class="w"> </span><span class="p">}</span>
+</code></pre></div>
+<p>The C above is written by hand. The file actually compiled is its LLVM IR equivalent, <code>examples/main.ll</code>. From that one file we get three real object files:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>File</th>
+<th>Command</th>
+<th>Format</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>main.elf.o</code></td>
+<td><code>llc -mtriple=x86_64-unknown-linux-gnu -filetype=obj</code></td>
+<td>ELF64 relocatable</td>
+</tr>
+<tr>
+<td><code>main.static.o</code></td>
+<td>same, with globals marked <code>dso_local</code></td>
+<td>ELF64, direct relocations</td>
+</tr>
+<tr>
+<td><code>main.coff.obj</code></td>
+<td><code>llc -mtriple=x86_64-pc-windows-msvc -filetype=obj</code></td>
+<td>COFF x86-64</td>
+</tr>
+</tbody>
+</table></div>
+<h2>Where each piece of <code>main.c</code> ends up</h2>
+<pre class="mermaid">flowchart LR
+  subgraph src["main.c"]
+    F1["main, local_fn"]
+    D1["initialized = 42"]
+    D2["zeroed"]
+    D3["msg = hello"]
+    U1["helper, shared_counter"]
+  end
+  subgraph obj["main.o (ELF)"]
+    T[".text&lt;br/&gt;0x3d bytes"]
+    DA[".data&lt;br/&gt;4 bytes"]
+    BS[".bss&lt;br/&gt;4 bytes, no file space"]
+    RO[".rodata&lt;br/&gt;6 bytes"]
+    UND["symtab: UND entries"]
+    REL[".rela.text&lt;br/&gt;5 holes"]
+  end
+  F1 --&gt; T
+  D1 --&gt; DA
+  D2 --&gt; BS
+  D3 --&gt; RO
+  U1 --&gt; UND
+  U1 --&gt; REL</pre>
+<p>The sizes are from the real <code>llvm-readelf --sections</code> output on <a href="#elf">page 3</a>.</p>
+<h2>Key Points</h2>
+<ul>
+<li>Compiler and assembler work <strong>per file</strong>. Only the linker sees the whole program.</li>
+<li>An object file is code and data <strong>plus a list of holes</strong> (relocations) and a <strong>symbol table</strong> saying what it defines and what it needs.</li>
+<li>The linker resolves symbols, merges sections, assigns addresses, and patches relocations.</li>
+<li>Static libraries are copied in. Shared libraries are referenced and bound at load or run time.</li>
+<li>ELF and COFF solve the same problems with different structures. The next pages compare them side by side.</li>
+</ul>
+<nav class="pager" aria-label="Page navigation"><span></span><a class="next" href="#object-files"><span>Next</span><b>2 Object Files: Sections, Symbols and Archives</b></a></nav></section>
+<section class="page" id="object-files" data-id="object-files" data-num="2" hidden><h1>Object Files: Sections, Symbols and Archives</h1>
+<details class="relsrc"><summary>Relevant source files</summary><ul>
+<li><code>linking-wiki/examples/out/elf-sections.txt</code>: <code>llvm-readelf --sections out/main.elf.o</code></li>
+<li><code>linking-wiki/examples/out/coff-sections.txt</code>: <code>llvm-readobj --sections out/main.coff.obj</code></li>
+</ul></details>
+<p>An <strong>object file</strong> is the output of compiling and assembling one source file. It is not runnable: its code has not been placed at a final address, and it still refers to functions and variables defined elsewhere. It holds everything the linker needs to finish the job.</p>
+<h2>Purpose and Scope</h2>
+<p>This page describes what every object file contains, whatever the format: sections, a symbol table and relocations. It also covers the three kinds of file the linker reads (relocatable objects, static archives, shared libraries) and the three it can write. <a href="#elf">ELF</a> and <a href="#coff-pe">COFF/PE</a> details follow on the next pages.</p>
+<h2>The four parts of an object file</h2>
+<pre class="mermaid">flowchart TB
+  subgraph O["main.o"]
+    H["Header&lt;br/&gt;format, machine, where the tables are"]
+    S["Sections&lt;br/&gt;.text, .data, .bss, .rodata, ..."]
+    ST["Symbol table&lt;br/&gt;names this file defines or needs"]
+    R["Relocations&lt;br/&gt;holes in sections + which symbol fills each"]
+  end
+  H --&gt; S
+  R --&gt;|"points into"| S
+  R --&gt;|"names a"| ST
+  ST --&gt;|"defined in"| S</pre>
+<ul>
+<li><strong>Header:</strong> says which format and CPU this is, and where to find the other tables.</li>
+<li><strong>Sections:</strong> named blocks of bytes, each with its own permissions.</li>
+<li><strong>Symbol table:</strong> each entry is a name, the section it lives in (or "undefined"), and an offset.</li>
+<li><strong>Relocations:</strong> each entry means "at offset N in section S, put the address of symbol X, computed in way T".</li>
+</ul>
+<h2>Standard sections</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Purpose</th>
+<th>ELF name</th>
+<th>COFF name</th>
+<th>Permissions</th>
+<th>In the file?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Machine code</td>
+<td><code>.text</code></td>
+<td><code>.text</code></td>
+<td>read + execute</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>Initialised writable data</td>
+<td><code>.data</code></td>
+<td><code>.data</code></td>
+<td>read + write</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>Zero-initialised data</td>
+<td><code>.bss</code></td>
+<td><code>.bss</code></td>
+<td>read + write</td>
+<td><strong>no</strong>, only a size</td>
+</tr>
+<tr>
+<td>Read-only data, string literals</td>
+<td><code>.rodata</code></td>
+<td><code>.rdata</code></td>
+<td>read</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>Unwind tables</td>
+<td><code>.eh_frame</code></td>
+<td><code>.xdata</code> + <code>.pdata</code></td>
+<td>read</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>Relocations</td>
+<td><code>.rela.text</code>, ...</td>
+<td>inside each section header</td>
+<td>none (linker only)</td>
+<td>yes</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>.bss</code> takes no space in the file because its contents are all zeros. The object just records its size, and the loader hands out zeroed memory.</p>
+<h2>Real example: the sections of <code>main.elf.o</code></h2>
+<div class="hl"><div><pre><span></span><code>  [Nr] Name              Type            Address          Off    Size   ES Flg Lk Inf Al
+  [ 2] .text             PROGBITS        0000000000000000 000040 00003d 00  AX  0   0 16
+  [ 3] .rela.text        RELA            0000000000000000 0001c8 000078 18   I 10   2  8
+  [ 4] .data             PROGBITS        0000000000000000 000080 000004 00  WA  0   0  4
+  [ 5] .bss              NOBITS          0000000000000000 000084 000004 00  WA  0   0  4
+  [ 6] .rodata           PROGBITS        0000000000000000 000084 000006 00   A  0   0  1
+</code></pre></div>
+<p>This is an excerpt of real <code>llvm-readelf</code> output. Two things to notice:</p>
+<ul>
+<li><strong>Every <code>Address</code> is 0.</strong> A relocatable object has not been placed yet. The linker assigns addresses.</li>
+<li><strong><code>.bss</code> and <code>.rodata</code> share file offset <code>0x84</code>.</strong> <code>.bss</code> is <code>NOBITS</code>, so it occupies no file bytes and the next section starts at the same offset.</li>
+</ul>
+<p>The same program as COFF has six sections: <code>.text</code> (0x3A bytes), <code>.data</code> (4), <code>.bss</code> (4), <code>.xdata</code> (8), <code>.rdata</code> (6) and <code>.pdata</code> (0xC). That is also real output, from <code>llvm-readobj</code>.</p>
+<h2>File types</h2>
+<pre class="mermaid">flowchart LR
+  subgraph inputs["What the linker reads"]
+    R1["Relocatable object&lt;br/&gt;ELF ET_REL / COFF .obj"]
+    A1["Static archive&lt;br/&gt;.a / .lib: a bundle of objects"]
+    D1["Shared library&lt;br/&gt;.so / .dll + import .lib"]
+  end
+  subgraph outputs["What the linker writes"]
+    E1["Executable&lt;br/&gt;ELF ET_EXEC or ET_DYN (PIE) / PE .exe"]
+    D2["Shared library&lt;br/&gt;ELF ET_DYN / PE .dll"]
+    R2["Relocatable object&lt;br/&gt;ld -r: merge objects into one"]
+  end
+  R1 --&gt; LD["linker"]
+  A1 --&gt; LD
+  D1 --&gt; LD
+  LD --&gt; E1
+  LD --&gt; D2
+  LD --&gt; R2</pre>
+<h2>Static archives</h2>
+<p>A static library is not a special format. It is an <strong>archive</strong> (<code>ar</code> on Unix, <code>lib.exe</code> on Windows) holding plain object files, plus an index of the symbols each member defines.</p>
+<pre class="mermaid">flowchart TB
+  subgraph AR["libmath.a"]
+    IDX["Symbol index&lt;br/&gt;sin -&gt; sin.o, cos -&gt; cos.o, sqrt -&gt; sqrt.o"]
+    M1["sin.o"]
+    M2["cos.o"]
+    M3["sqrt.o"]
+  end
+  NEED["main.o needs: sqrt"] --&gt; IDX
+  IDX --&gt;|"pull in only"| M3
+  M3 --&gt; OUT["executable gets sqrt.o"]</pre>
+<p>The linker pulls in <strong>only the members that define a symbol it still needs</strong>. In the diagram, <code>sin.o</code> and <code>cos.o</code> never reach the executable. That rule is also why library order on the command line matters, as <a href="#symbols">page 5</a> explains.</p>
+<h2>Key Points</h2>
+<ul>
+<li>An object file is sections, a symbol table and relocations, under a header.</li>
+<li>Section addresses are 0 in a relocatable object. The linker decides the real ones.</li>
+<li><code>.bss</code> costs no file space, only a size.</li>
+<li>A static library is an archive of objects. Only the members that resolve a needed symbol are linked in.</li>
+<li>ELF and COFF use different names (<code>.rodata</code> and <code>.rdata</code>, <code>.eh_frame</code> and <code>.pdata</code>) for the same ideas.</li>
+</ul>
+<nav class="pager" aria-label="Page navigation"><a class="prev" href="#overview"><span>Previous</span><b>1 Linking: Overview and Big Picture</b></a><a class="next" href="#elf"><span>Next</span><b>3 ELF: Header, Sections, Segments and Symbols</b></a></nav></section>
+<section class="page" id="elf" data-id="elf" data-num="3" hidden><h1>ELF: Header, Sections, Segments and Symbols</h1>
+<details class="relsrc"><summary>Relevant source files</summary><ul>
+<li><code>linking-wiki/examples/out/elf-header.txt</code>: <code>llvm-readelf --file-header out/main.elf.o</code></li>
+<li><code>linking-wiki/examples/out/elf-sections.txt</code>, <code>elf-symbols.txt</code></li>
+<li>LLVM's ELF definitions: <code>llvm/include/llvm/BinaryFormat/ELF.h</code></li>
+</ul></details>
+<p><strong>ELF</strong> (Executable and Linkable Format) is the object, executable and shared-library format used by Linux, the BSDs, Android and most embedded toolchains. One format covers all three file kinds. The <code>e_type</code> field in the header says which one a file is.</p>
+<h2>Purpose and Scope</h2>
+<p>This page walks through an ELF file from the header down. The key idea is that the same file has <strong>two views</strong>. The <strong>section view</strong> is what the linker uses. The <strong>segment view</strong> is what the loader uses.</p>
+<h2>File layout</h2>
+<pre class="mermaid">flowchart TB
+  EH["ELF header (64 bytes)&lt;br/&gt;magic, class, machine, type, entry&lt;br/&gt;offsets of the PHT and SHT"]
+  PHT["Program header table&lt;br/&gt;segments: only in executables and .so"]
+  S1[".text"]
+  S2[".rodata"]
+  S3[".data"]
+  S4[".symtab, .strtab"]
+  S5[".rela.text"]
+  SHT["Section header table&lt;br/&gt;one entry per section"]
+  EH --&gt; PHT --&gt; S1 --&gt; S2 --&gt; S3 --&gt; S4 --&gt; S5 --&gt; SHT</pre>
+<h2>The header</h2>
+<p>Real <code>llvm-readelf --file-header</code> output for <code>main.elf.o</code> (excerpt):</p>
+<div class="hl"><div><pre><span></span><code>  Class:                             ELF64
+  Type:                              REL (Relocatable file)
+  Machine:                           Advanced Micro Devices X86-64
+  Entry point address:               0x0
+</code></pre></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th><code>e_type</code></th>
+<th>Meaning</th>
+<th>Produced by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ET_REL</code></td>
+<td>relocatable object</td>
+<td>compiler / assembler (<code>.o</code>)</td>
+</tr>
+<tr>
+<td><code>ET_EXEC</code></td>
+<td>executable at a fixed address</td>
+<td>linker, non-PIE</td>
+</tr>
+<tr>
+<td><code>ET_DYN</code></td>
+<td>shared library <strong>or</strong> PIE executable</td>
+<td>linker with <code>-shared</code> or <code>-pie</code></td>
+</tr>
+<tr>
+<td><code>ET_CORE</code></td>
+<td>core dump</td>
+<td>kernel</td>
+</tr>
+</tbody>
+</table></div>
+<p>The entry point is 0 because an object has no entry point. Only the linked executable gets one, normally <code>_start</code>.</p>
+<h2>Two views of one file</h2>
+<pre class="mermaid">flowchart LR
+  subgraph linker["Linking view: sections"]
+    T[".text"]
+    R[".rodata"]
+    EF[".eh_frame"]
+    D[".data"]
+    B[".bss"]
+  end
+  subgraph loader["Execution view: segments"]
+    L1["PT_LOAD #1&lt;br/&gt;R+X"]
+    L2["PT_LOAD #2&lt;br/&gt;R+W"]
+  end
+  T --&gt; L1
+  R --&gt; L1
+  EF --&gt; L1
+  D --&gt; L2
+  B --&gt; L2</pre>
+<p>The linker groups sections with the same permissions into <strong>segments</strong> (<code>PT_LOAD</code> program headers). The loader never looks at sections. It maps each segment with one <code>mmap</code> call. Modern linkers often put read-only data in its own read-only segment, so there are R, R+X and R+W segments. The two-segment picture above is the classic, simplified layout, and it is illustrative.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Program header</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>PT_LOAD</code></td>
+<td>map this range of the file into memory</td>
+</tr>
+<tr>
+<td><code>PT_DYNAMIC</code></td>
+<td>location of the <code>.dynamic</code> table, for the dynamic loader</td>
+</tr>
+<tr>
+<td><code>PT_INTERP</code></td>
+<td>path of the dynamic loader, e.g. <code>/lib64/ld-linux-x86-64.so.2</code></td>
+</tr>
+<tr>
+<td><code>PT_GNU_STACK</code></td>
+<td>whether the stack is executable (normally not)</td>
+</tr>
+<tr>
+<td><code>PT_GNU_RELRO</code></td>
+<td>region made read-only after relocation</td>
+</tr>
+<tr>
+<td><code>PT_TLS</code></td>
+<td>thread-local storage template</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>PT_GNU_STACK</code> is made from the empty <code>.note.GNU-stack</code> section you can see in our object. Its presence means "this code does not need an executable stack".</p>
+<h2>Section header fields</h2>
+<p>From the real section table on <a href="#object-files">page 2</a>:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Meaning</th>
+<th>Example (<code>.text</code>)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Type</code></td>
+<td><code>PROGBITS</code> (bytes in the file), <code>NOBITS</code> (<code>.bss</code>), <code>RELA</code>, <code>SYMTAB</code>, <code>STRTAB</code></td>
+<td><code>PROGBITS</code></td>
+</tr>
+<tr>
+<td><code>Flg</code></td>
+<td><code>A</code> alloc (in memory at run time), <code>W</code> write, <code>X</code> execute, <code>I</code> info link</td>
+<td><code>AX</code></td>
+</tr>
+<tr>
+<td><code>Off</code> / <code>Size</code></td>
+<td>where the bytes are in the file</td>
+<td><code>0x40</code> / <code>0x3d</code></td>
+</tr>
+<tr>
+<td><code>Lk</code> / <code>Inf</code></td>
+<td>for <code>.rela.text</code>: <code>Lk</code>=10 is the symbol table, <code>Inf</code>=2 is the section it patches</td>
+<td>n/a</td>
+</tr>
+<tr>
+<td><code>Al</code></td>
+<td>alignment</td>
+<td>16</td>
+</tr>
+</tbody>
+</table></div>
+<h2>The symbol table</h2>
+<p>Real <code>llvm-readelf --symbols</code> output:</p>
+<div class="hl"><div><pre><span></span><code>   Num:    Value          Size Type    Bind   Vis       Ndx Name
+     1: 0000000000000000     0 FILE    LOCAL  DEFAULT   ABS main.ll
+     2: 0000000000000000     0 SECTION LOCAL  DEFAULT     2 .text
+     3: 0000000000000000    12 FUNC    LOCAL  DEFAULT     2 local_fn
+     4: 0000000000000000     4 OBJECT  GLOBAL DEFAULT     4 initialized
+     5: 0000000000000010    45 FUNC    GLOBAL DEFAULT     2 main
+     6: 0000000000000000     0 NOTYPE  GLOBAL DEFAULT   UND shared_counter
+     7: 0000000000000000     4 OBJECT  GLOBAL DEFAULT     5 zeroed
+     8: 0000000000000000     0 NOTYPE  GLOBAL DEFAULT   UND helper
+     9: 0000000000000000     6 OBJECT  GLOBAL DEFAULT     6 msg
+</code></pre></div>
+<pre class="mermaid">flowchart LR
+  subgraph defined["Defined here (Ndx = a section)"]
+    LF["local_fn&lt;br/&gt;LOCAL, .text + 0"]
+    MN["main&lt;br/&gt;GLOBAL, .text + 0x10"]
+    IN["initialized&lt;br/&gt;GLOBAL, .data"]
+    ZE["zeroed&lt;br/&gt;GLOBAL, .bss"]
+    MS["msg&lt;br/&gt;GLOBAL, .rodata"]
+  end
+  subgraph needed["Needed from elsewhere (Ndx = UND)"]
+    HE["helper"]
+    SC["shared_counter"]
+  end</pre>
+<ul>
+<li><strong><code>Value</code></strong> is an offset inside the symbol's section, not an address. <code>main</code> starts 0x10 bytes into <code>.text</code>, after the 12-byte <code>local_fn</code> and its padding.</li>
+<li><strong><code>static int local_fn</code></strong> became a <code>LOCAL</code> symbol. Other files cannot see it, so two files can both have their own <code>local_fn</code>.</li>
+<li><strong><code>UND</code></strong> entries are what this file needs. The linker must find a <code>GLOBAL</code> definition for each one, or the link fails with "undefined reference".</li>
+<li>ELF requires all <code>LOCAL</code> symbols to come before the <code>GLOBAL</code> ones. That is why <code>.symtab</code> reports <code>Inf</code> = 4: the first global is entry 4.</li>
+</ul>
+<h2>Key Points</h2>
+<ul>
+<li><code>e_type</code> tells you whether a file is an object, an executable, a shared library or PIE (<code>ET_DYN</code>).</li>
+<li><strong>Sections</strong> are for the linker. <strong>Segments</strong> (program headers) are for the loader.</li>
+<li>Symbol <code>Value</code> is a section offset in a <code>.o</code>, and an address only after linking.</li>
+<li><code>LOCAL</code> symbols (from C <code>static</code>) are private to the file. <code>UND</code> symbols are the file's unresolved needs.</li>
+</ul>
+<nav class="pager" aria-label="Page navigation"><a class="prev" href="#object-files"><span>Previous</span><b>2 Object Files: Sections, Symbols and Archives</b></a><a class="next" href="#coff-pe"><span>Next</span><b>4 COFF and PE: Windows Objects and Images</b></a></nav></section>
+<section class="page" id="coff-pe" data-id="coff-pe" data-num="4" hidden><h1>COFF and PE: Windows Objects and Images</h1>
+<details class="relsrc"><summary>Relevant source files</summary><ul>
+<li><code>linking-wiki/examples/out/coff-header.txt</code>, <code>coff-sections.txt</code>, <code>coff-symbols.txt</code>: <code>llvm-readobj</code> on <code>out/main.coff.obj</code></li>
+<li>LLVM's COFF definitions: <code>llvm/include/llvm/BinaryFormat/COFF.h</code></li>
+</ul></details>
+<p>Windows uses two related formats. <strong>COFF</strong> (Common Object File Format) is the object format the compiler writes (<code>.obj</code>). <strong>PE</strong> (Portable Executable, also called PE/COFF) is the image format the linker writes (<code>.exe</code>, <code>.dll</code>). A PE file is a COFF file with a DOS stub, a PE signature and an "optional header" (which is mandatory for images) in front.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers the COFF object header, section characteristics and storage classes, using the real <code>main.coff.obj</code>. It then explains how a PE image adds the optional header, data directories and the import table. <a href="#dynamic-linking">Page 7</a> explains how imports are bound at run time.</p>
+<h2>COFF object vs PE image</h2>
+<pre class="mermaid">flowchart LR
+  subgraph obj["main.obj (COFF object)"]
+    CH["COFF file header&lt;br/&gt;Machine, NumberOfSections,&lt;br/&gt;PointerToSymbolTable"]
+    CS["Section headers + raw data&lt;br/&gt;relocations per section"]
+    CT["Symbol table + string table"]
+    CH --&gt; CS --&gt; CT
+  end
+  subgraph img["app.exe (PE image)"]
+    DOS["DOS header + stub&lt;br/&gt;MZ ... e_lfanew"]
+    SIG["PE signature&lt;br/&gt;PE\0\0"]
+    FH["COFF file header"]
+    OH["Optional header&lt;br/&gt;ImageBase, AddressOfEntryPoint,&lt;br/&gt;SizeOfImage, data directories"]
+    SH["Section headers"]
+    SD["Sections&lt;br/&gt;.text .rdata .data .pdata .reloc .idata"]
+    DOS --&gt; SIG --&gt; FH --&gt; OH --&gt; SH --&gt; SD
+  end
+  obj --&gt;|"link.exe / lld-link"| img</pre>
+<h2>The COFF header: real output</h2>
+<div class="hl"><div><pre><span></span><code>  Machine: IMAGE_FILE_MACHINE_AMD64 (0x8664)
+  SectionCount: 6
+  PointerToSymbolTable: 0x1B6
+  SymbolCount: 22
+  OptionalHeaderSize: 0
+  Characteristics [ (0x0)
+</code></pre></div>
+<p><code>OptionalHeaderSize: 0</code> is how you can tell an object from an image: only images have an optional header.</p>
+<h2>Sections and their characteristics</h2>
+<p>Real <code>llvm-readobj --sections</code> output, summarised:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Section</th>
+<th>Raw size</th>
+<th>Characteristics</th>
+<th>Decoded</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>.text</code></td>
+<td>0x3A</td>
+<td><code>0x60500020</code></td>
+<td>code, execute, read, align 16</td>
+</tr>
+<tr>
+<td><code>.data</code></td>
+<td>0x4</td>
+<td><code>0xC0300040</code></td>
+<td>initialised data, read, write, align 4</td>
+</tr>
+<tr>
+<td><code>.bss</code></td>
+<td>0x4</td>
+<td><code>0xC0300080</code></td>
+<td>uninitialised data, read, write, align 4</td>
+</tr>
+<tr>
+<td><code>.xdata</code></td>
+<td>0x8</td>
+<td><code>0x40300040</code></td>
+<td>initialised data, read (unwind info)</td>
+</tr>
+<tr>
+<td><code>.rdata</code></td>
+<td>0x6</td>
+<td><code>0x40100040</code></td>
+<td>initialised data, read, align 1</td>
+</tr>
+<tr>
+<td><code>.pdata</code></td>
+<td>0xC</td>
+<td><code>0x40300040</code></td>
+<td>initialised data, read (function table)</td>
+</tr>
+</tbody>
+</table></div>
+<pre class="mermaid">flowchart LR
+  C["0x60500020"] --&gt; C1["0x00000020&lt;br/&gt;CNT_CODE"]
+  C --&gt; C2["0x00500000&lt;br/&gt;ALIGN_16BYTES"]
+  C --&gt; C3["0x20000000&lt;br/&gt;MEM_EXECUTE"]
+  C --&gt; C4["0x40000000&lt;br/&gt;MEM_READ"]</pre>
+<p>COFF packs the alignment into the flags word, where ELF uses a separate <code>sh_addralign</code> field. <code>.pdata</code> and <code>.xdata</code> are the Windows x64 unwind tables. They play the role of ELF's <code>.eh_frame</code>, and every non-leaf function must have an entry.</p>
+<h2>Symbols and storage classes</h2>
+<p>Real <code>llvm-readobj --symbols</code> output, condensed:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Section</th>
+<th>Storage class</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>.text</code>, <code>.data</code>, <code>.bss</code>, <code>.xdata</code>, <code>.rdata</code>, <code>.pdata</code></td>
+<td>their own</td>
+<td><code>Static</code> (section symbols)</td>
+</tr>
+<tr>
+<td><code>@feat.00</code></td>
+<td><code>IMAGE_SYM_ABSOLUTE</code></td>
+<td><code>Static</code></td>
+</tr>
+<tr>
+<td><code>local_fn</code></td>
+<td><code>.text</code></td>
+<td><code>Static</code></td>
+</tr>
+<tr>
+<td><code>initialized</code></td>
+<td><code>.data</code></td>
+<td><code>External</code></td>
+</tr>
+<tr>
+<td><code>main</code></td>
+<td><code>.text</code></td>
+<td><code>External</code></td>
+</tr>
+<tr>
+<td><code>zeroed</code></td>
+<td><code>.bss</code></td>
+<td><code>External</code></td>
+</tr>
+<tr>
+<td><code>msg</code></td>
+<td><code>.rdata</code></td>
+<td><code>External</code></td>
+</tr>
+<tr>
+<td><code>shared_counter</code>, <code>helper</code></td>
+<td><code>IMAGE_SYM_UNDEFINED</code></td>
+<td><code>External</code></td>
+</tr>
+<tr>
+<td><code>.file</code></td>
+<td><code>IMAGE_SYM_DEBUG</code></td>
+<td><code>File</code> (<code>main.ll</code>)</td>
+</tr>
+</tbody>
+</table></div>
+<pre class="mermaid">flowchart LR
+  E1["ELF LOCAL"] &lt;--&gt;|"same idea"| C1["COFF Static"]
+  E2["ELF GLOBAL, defined"] &lt;--&gt;|"same idea"| C2["COFF External, Section = n"]
+  E3["ELF GLOBAL, Ndx UND"] &lt;--&gt;|"same idea"| C3["COFF External, IMAGE_SYM_UNDEFINED"]
+  E4["ELF WEAK"] &lt;--&gt;|"roughly"| C4["COFF WeakExternal"]</pre>
+<p><code>@feat.00</code> is a COFF-only marker symbol. Its value holds feature flags, for example that the object is compatible with SafeSEH or Control Flow Guard.</p>
+<h2>The PE image: optional header and data directories</h2>
+<p><em>Illustrative.</em> No linker was available, so the following describes a typical linked image rather than real output.</p>
+<pre class="mermaid">flowchart TB
+  OH["Optional header"] --&gt; IB["ImageBase&lt;br/&gt;preferred load address,&lt;br/&gt;e.g. 0x140000000 for x64 EXEs"]
+  OH --&gt; EP["AddressOfEntryPoint&lt;br/&gt;an RVA, e.g. mainCRTStartup"]
+  OH --&gt; DD["Data directories (16 entries)"]
+  DD --&gt; D1["Export table"]
+  DD --&gt; D2["Import table + IAT"]
+  DD --&gt; D3["Exception table = .pdata"]
+  DD --&gt; D4["Base relocation table = .reloc"]
+  DD --&gt; D5["TLS, debug, load config, ..."]</pre>
+<p>PE addresses are <strong>RVAs</strong> (relative virtual addresses): offsets from wherever the image is loaded. If ASLR loads the image somewhere other than <code>ImageBase</code>, the loader applies the fix-ups in <code>.reloc</code>. That is the PE equivalent of ELF's dynamic relocations.</p>
+<h2>ELF and COFF/PE side by side</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Concept</th>
+<th>ELF</th>
+<th>COFF / PE</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Object</td>
+<td><code>ET_REL</code> <code>.o</code></td>
+<td><code>.obj</code>, no optional header</td>
+</tr>
+<tr>
+<td>Executable</td>
+<td><code>ET_EXEC</code> / <code>ET_DYN</code> (PIE)</td>
+<td><code>.exe</code> with optional header</td>
+</tr>
+<tr>
+<td>Shared library</td>
+<td><code>.so</code> (<code>ET_DYN</code>)</td>
+<td><code>.dll</code> + import library <code>.lib</code></td>
+</tr>
+<tr>
+<td>Loader's view</td>
+<td>program headers (segments)</td>
+<td>section table + optional header</td>
+</tr>
+<tr>
+<td>Read-only data</td>
+<td><code>.rodata</code></td>
+<td><code>.rdata</code></td>
+</tr>
+<tr>
+<td>Unwind</td>
+<td><code>.eh_frame</code></td>
+<td><code>.pdata</code> + <code>.xdata</code></td>
+</tr>
+<tr>
+<td>Relocations</td>
+<td><code>.rela.*</code> sections</td>
+<td>per-section relocation list</td>
+</tr>
+<tr>
+<td>Load-time fix-ups</td>
+<td>dynamic relocations</td>
+<td><code>.reloc</code> base relocations</td>
+</tr>
+<tr>
+<td>Reaching external code</td>
+<td>PLT + GOT</td>
+<td>import address table (IAT)</td>
+</tr>
+<tr>
+<td>Alignment</td>
+<td><code>sh_addralign</code> field</td>
+<td>bits inside <code>Characteristics</code></td>
+</tr>
+</tbody>
+</table></div>
+<h2>Key Points</h2>
+<ul>
+<li>COFF is the Windows object format. PE is COFF plus a DOS stub, a signature and an optional header.</li>
+<li><code>OptionalHeaderSize: 0</code> marks a plain object.</li>
+<li>Section flags carry both permissions and alignment.</li>
+<li>PE images use RVAs, with <code>.reloc</code> fix-ups when they load away from <code>ImageBase</code>.</li>
+<li><code>.pdata</code>/<code>.xdata</code> are Windows' unwind tables, where ELF has <code>.eh_frame</code>.</li>
+</ul>
+<nav class="pager" aria-label="Page navigation"><a class="prev" href="#elf"><span>Previous</span><b>3 ELF: Header, Sections, Segments and Symbols</b></a><a class="next" href="#symbols"><span>Next</span><b>5 Symbols and Resolution: Binding, Visibility and Archive Order</b></a></nav></section>
+<section class="page" id="symbols" data-id="symbols" data-num="5" hidden><h1>Symbols and Resolution: Binding, Visibility and Archive Order</h1>
+<details class="relsrc"><summary>Relevant source files</summary><ul>
+<li><code>linking-wiki/examples/out/elf-symbols.txt</code>: <code>llvm-readelf --symbols out/main.elf.o</code></li>
+<li><code>linking-wiki/examples/out/coff-symbols.txt</code>: <code>llvm-readobj --symbols out/main.coff.obj</code></li>
+</ul></details>
+<p><strong>Symbol resolution</strong> is the linker's first job. Every undefined symbol in every input must be matched to exactly one definition. Most link errors ("undefined reference", "multiple definition", "unresolved external symbol") come from this step.</p>
+<h2>Purpose and Scope</h2>
+<p>This page covers symbol binding (local, global, weak), visibility, how the linker scans objects and archives, why command-line order matters, and how C++ name mangling and COMDAT groups fit in. The link-time behaviour described here is <strong>illustrative</strong>: no linker was available, so it is not tool output. The symbol tables quoted are real.</p>
+<h2>The resolution loop</h2>
+<pre class="mermaid">flowchart TB
+  S["Start: defined = {}, undefined = {}"] --&gt; N{"Next input file?"}
+  N --&gt;|"object .o"| O["Add all its symbols:&lt;br/&gt;definitions to defined,&lt;br/&gt;UND entries to undefined"]
+  N --&gt;|"archive .a"| A{"Does any member define&lt;br/&gt;a currently undefined symbol?"}
+  A --&gt;|"yes"| P["Pull in that member as if it were an object"] --&gt; A
+  A --&gt;|"no"| N
+  N --&gt;|"shared library .so"| D["Record its exported symbols&lt;br/&gt;as satisfiable at run time"] --&gt; N
+  O --&gt; N
+  N --&gt;|"no more inputs"| C{"undefined empty?"}
+  C --&gt;|"yes"| OK["Resolution done"]
+  C --&gt;|"no"| ERR["error: undefined reference to helper"]</pre>
+<p>For our <code>main.o</code>, the undefined set after the first file is <code>{helper, shared_counter}</code>. Some later input has to define both.</p>
+<h2>Binding</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>ELF binding</th>
+<th>COFF equivalent</th>
+<th>Visible to other files</th>
+<th>Duplicates allowed</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>LOCAL</code></td>
+<td><code>Static</code></td>
+<td>no</td>
+<td>yes, each file has its own</td>
+</tr>
+<tr>
+<td><code>GLOBAL</code></td>
+<td><code>External</code></td>
+<td>yes</td>
+<td><strong>no</strong>, two definitions is an error</td>
+</tr>
+<tr>
+<td><code>WEAK</code></td>
+<td><code>WeakExternal</code></td>
+<td>yes</td>
+<td>yes, a <code>GLOBAL</code> definition wins</td>
+</tr>
+</tbody>
+</table></div>
+<pre class="mermaid">flowchart LR
+  subgraph a["a.o"]
+    A1["GLOBAL foo"]
+    A2["LOCAL tmp"]
+  end
+  subgraph b["b.o"]
+    B1["WEAK foo"]
+    B2["LOCAL tmp"]
+  end
+  A1 --&gt;|"wins"| R["final foo = a.o"]
+  B1 -.-&gt;|"discarded"| R
+  A2 --&gt; T1["a.o tmp"]
+  B2 --&gt; T2["b.o tmp, separate symbol"]</pre>
+<p>Rules, by case:</p>
+<ul>
+<li><strong>Two <code>GLOBAL</code> definitions:</strong> "multiple definition" error.</li>
+<li><strong>One <code>GLOBAL</code> and some <code>WEAK</code>:</strong> the <code>GLOBAL</code> one wins.</li>
+<li><strong>Only <code>WEAK</code> definitions:</strong> the first one seen is used.</li>
+<li><strong>A <code>WEAK</code> <em>undefined</em> reference with no definition:</strong> resolves to 0, with no error. This is how optional hooks are detected at run time, for example <code>if (&amp;hook) hook();</code>.</li>
+</ul>
+<h2>Visibility (ELF)</h2>
+<p>Binding decides who can see a symbol <em>between object files</em>. Visibility decides whether it is exported <em>from a shared library</em>.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Visibility</th>
+<th>Exported from the <code>.so</code></th>
+<th>Can be preempted</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>DEFAULT</code></td>
+<td>yes</td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>PROTECTED</code></td>
+<td>yes</td>
+<td>no, references inside the library bind locally</td>
+</tr>
+<tr>
+<td><code>HIDDEN</code></td>
+<td>no</td>
+<td>no</td>
+</tr>
+</tbody>
+</table></div>
+<pre class="mermaid">flowchart LR
+  subgraph lib["libfoo.so"]
+    P["api_fn&lt;br/&gt;DEFAULT: exported"]
+    H["helper_impl&lt;br/&gt;HIDDEN: private to the .so"]
+    P --&gt; H
+  end
+  APP["app"] --&gt;|"can call"| P
+  APP -.-&gt;|"cannot see"| H</pre>
+<p>All the symbols in our <code>main.o</code> show <code>Vis DEFAULT</code>. Building with <code>-fvisibility=hidden</code> and exporting only the real API makes libraries smaller, makes them load faster, and lets the compiler skip the GOT for internal calls (<a href="#dynamic-linking">page 7</a>).</p>
+<h2>Why archive order matters</h2>
+<p>The traditional Unix linkers (GNU <code>ld</code>, and <code>lld</code> in compatible mode) scan each archive <strong>once, at the point it appears</strong>. A member is pulled in only if it fixes something already undefined.</p>
+<pre class="mermaid">sequenceDiagram
+  participant L as linker
+  participant M as main.o
+  participant A as libhelper.a
+  Note over L: order A: ld main.o libhelper.a
+  L-&gt;&gt;M: read, undefined = helper
+  L-&gt;&gt;A: helper is undefined, pull helper.o
+  Note over L: success
+  Note over L: order B: ld libhelper.a main.o
+  L-&gt;&gt;A: nothing undefined yet, skip every member
+  L-&gt;&gt;M: read, undefined = helper
+  Note over L: error, undefined reference to helper</pre>
+<p>How to fix order problems:</p>
+<ul>
+<li>Put libraries <strong>after</strong> the objects that use them.</li>
+<li>If two archives depend on each other, list one twice, or use <code>--start-group ... --end-group</code>.</li>
+<li>MSVC <code>link.exe</code> and <code>lld-link</code> search libraries repeatedly, so order matters much less on Windows.</li>
+</ul>
+<h2>C++: mangling and COMDAT</h2>
+<p>C++ encodes namespaces, classes and parameter types into symbol names, so overloads get different symbols:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Source</th>
+<th>Itanium ABI (ELF)</th>
+<th>MSVC ABI (COFF)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>int helper(int)</code></td>
+<td><code>_Z6helperi</code></td>
+<td><code>?helper@@YAHH@Z</code></td>
+</tr>
+<tr>
+<td><code>ns::f(double)</code></td>
+<td><code>_ZN2ns1fEd</code></td>
+<td><code>?f@ns@@YAXN@Z</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>These mangled names follow the ABI rules, but they are illustrative: they were not produced by a compiler here. <code>c++filt</code> (or <code>llvm-cxxfilt</code>) and <code>undname</code> turn them back into readable names.</p>
+<p>Inline functions and template instantiations are emitted into <strong>every</strong> object that uses them. The linker keeps one copy using <strong>COMDAT</strong> groups: ELF <code>SHT_GROUP</code> sections, or COFF <code>IMAGE_SCN_LNK_COMDAT</code> sections.</p>
+<pre class="mermaid">flowchart LR
+  A["a.o: COMDAT vector_push"] --&gt; K["linker keeps one copy"]
+  B["b.o: COMDAT vector_push"] --&gt; K
+  C["c.o: COMDAT vector_push"] --&gt; K
+  K --&gt; OUT["executable: one vector_push"]</pre>
+<h2>Common errors and their cause</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Message</th>
+<th>Cause</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>undefined reference to 'helper'</code> (ELF) / <code>LNK2019 unresolved external symbol</code></td>
+<td>no input defines it, or the library comes before its user</td>
+<td>add the object or library, fix the order</td>
+</tr>
+<tr>
+<td><code>multiple definition of 'x'</code> / <code>LNK2005 already defined</code></td>
+<td>two <code>GLOBAL</code> definitions, often a variable defined in a header</td>
+<td><code>extern</code> in the header, one definition in a <code>.c</code></td>
+</tr>
+<tr>
+<td>undefined <code>_Z...</code> but the function exists</td>
+<td>C++ code calling a C function (or the reverse) without <code>extern "C"</code></td>
+<td>add <code>extern "C"</code></td>
+</tr>
+<tr>
+<td>works on Windows, fails on Linux</td>
+<td>archive order (Windows rescans)</td>
+<td>reorder, or use <code>--start-group</code></td>
+</tr>
+</tbody>
+</table></div>
+<h2>Key Points</h2>
+<ul>
+<li>Resolution matches every undefined symbol to one definition. <code>LOCAL</code> symbols never take part.</li>
+<li><code>GLOBAL</code> beats <code>WEAK</code>. Two <code>GLOBAL</code> definitions is an error. An unresolved <code>WEAK</code> reference becomes 0.</li>
+<li>Visibility controls what a shared library exports. <code>HIDDEN</code> makes a library smaller and faster.</li>
+<li>Unix linkers scan each archive once, in order, so put libraries after their users.</li>
+<li>C++ mangles names, and COMDAT keeps one copy of each inline function or template.</li>
+</ul>
+<nav class="pager" aria-label="Page navigation"><a class="prev" href="#coff-pe"><span>Previous</span><b>4 COFF and PE: Windows Objects and Images</b></a><a class="next" href="#relocations"><span>Next</span><b>6 Relocations: How the Holes Are Described and Patched</b></a></nav></section>
+<section class="page" id="relocations" data-id="relocations" data-num="6" hidden><h1>Relocations: How the Holes Are Described and Patched</h1>
+<details class="relsrc"><summary>Relevant source files</summary><ul>
+<li><code>linking-wiki/examples/out/elf-relocs.txt</code>, <code>elf-disasm.txt</code>: <code>main.elf.o</code> (globals without <code>dso_local</code>)</li>
+<li><code>linking-wiki/examples/out/static-relocs.txt</code>, <code>static-disasm.txt</code>: <code>main.static.o</code> (globals marked <code>dso_local</code>)</li>
+<li><code>linking-wiki/examples/out/coff-relocs.txt</code>, <code>coff-disasm.txt</code>: <code>main.coff.obj</code></li>
+</ul></details>
+<p>When the compiler emits an instruction that uses an address it does not know yet, it writes a placeholder and records a <strong>relocation</strong>: "at this offset, write the value of this symbol, computed this way". The linker processes every relocation once it has assigned addresses.</p>
+<h2>Purpose and Scope</h2>
+<p>This page explains the parts of a relocation entry, the common x86-64 relocation types for ELF and COFF, and the arithmetic the linker does. It then compares three real objects built from the same source, which show how a compiler setting changes which relocations you get.</p>
+<h2>Anatomy of a relocation</h2>
+<pre class="mermaid">flowchart LR
+  R["Relocation entry"] --&gt; OFF["r_offset&lt;br/&gt;where in the section to patch"]
+  R --&gt; SYM["symbol&lt;br/&gt;whose address is needed"]
+  R --&gt; TYP["type&lt;br/&gt;how to compute and how many bytes"]
+  R --&gt; ADD["addend&lt;br/&gt;constant to add (ELF RELA)"]
+  OFF --&gt; P["P = address of the patched bytes"]
+  SYM --&gt; S["S = address of the symbol"]
+  ADD --&gt; A["A = addend"]
+  TYP --&gt; F["value = formula(S, A, P, GOT, ...)"]</pre>
+<h2>Real relocations: <code>main.static.o</code> (direct access)</h2>
+<div class="hl"><div><pre><span></span><code>    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
+0000000000000004  0000000400000002 R_X86_64_PC32          0000000000000000 initialized - 4
+0000000000000014  000000060000002a R_X86_64_REX_GOTPCRELX 0000000000000000 shared_counter - 4
+000000000000001c  0000000700000002 R_X86_64_PC32          0000000000000000 zeroed - 4
+0000000000000028  0000000800000004 R_X86_64_PLT32         0000000000000000 helper - 4
+000000000000002f  0000000900000002 R_X86_64_PC32          0000000000000000 msg - 4
+</code></pre></div>
+<p>Matching disassembly from <code>llvm-objdump -d -r</code>, excerpt:</p>
+<div class="hl"><div><pre><span></span><code>       2:      	addl	(%rip), %eax            # 0x8 &lt;local_fn+0x8&gt;
+		0000000000000004:  R_X86_64_PC32	initialized-0x4
+      11:      	movq	(%rip), %rax            # 0x18 &lt;main+0x8&gt;
+		0000000000000014:  R_X86_64_REX_GOTPCRELX	shared_counter-0x4
+      27:      	callq	0x2c &lt;main+0x1c&gt;
+		0000000000000028:  R_X86_64_PLT32	helper-0x4
+</code></pre></div>
+<p>The relocation offset always points at the <strong>4-byte displacement field</strong> inside the instruction, not at the instruction itself. For <code>addl (%rip), %eax</code> at 0x2, the opcode and ModRM bytes take 2 bytes, so the displacement starts at 0x4.</p>
+<h2>Why the addend is -4</h2>
+<p>x86-64 RIP-relative addressing is relative to the <strong>end</strong> of the instruction, which here is the end of the 4-byte field. The relocation is applied at the start of that field, so the formula <code>S + A - P</code> needs <code>A = -4</code> to land on the right byte.</p>
+<pre class="mermaid">flowchart LR
+  subgraph insn["addl disp32(%rip), %eax at 0x2"]
+    OP["opcode + ModRM&lt;br/&gt;0x2 .. 0x3"]
+    D["disp32&lt;br/&gt;0x4 .. 0x7 = P"]
+  end
+  D --&gt; NX["next instruction 0x8&lt;br/&gt;= P + 4, CPU adds disp here"]
+  NX --&gt; CALC["disp = S - (P + 4) = S + (-4) - P"]</pre>
+<h2>Worked example (illustrative addresses)</h2>
+<p>Suppose the linker places <code>.text</code> at <code>0x401000</code> and <code>.data</code> at <code>0x404000</code>. <code>initialized</code> is at <code>.data + 0</code>.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Quantity</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P = <code>.text</code> + 0x4</td>
+<td><code>0x401004</code></td>
+</tr>
+<tr>
+<td>S = <code>initialized</code></td>
+<td><code>0x404000</code></td>
+</tr>
+<tr>
+<td>A</td>
+<td><code>-4</code></td>
+</tr>
+<tr>
+<td><code>S + A - P</code></td>
+<td><code>0x404000 - 4 - 0x401004 = 0x2FF8</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>The linker writes <code>0x00002FF8</code> (little-endian <code>F8 2F 00 00</code>) at file offset P. At run time, <code>0x401008 + 0x2FF8 = 0x404000</code>, which is <code>initialized</code>.</p>
+<pre class="mermaid">sequenceDiagram
+  participant LD as linker
+  participant T as .text bytes
+  LD-&gt;&gt;LD: lay out sections, .text 0x401000, .data 0x404000
+  LD-&gt;&gt;LD: read reloc, offset 0x4, PC32, initialized, addend -4
+  LD-&gt;&gt;LD: compute 0x404000 - 4 - 0x401004 = 0x2FF8
+  LD-&gt;&gt;T: write F8 2F 00 00 at .text + 0x4
+  Note over T: no more hole here</pre>
+<h2>Common x86-64 relocation types</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>ELF type</th>
+<th>Formula</th>
+<th>Used for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>R_X86_64_64</code></td>
+<td><code>S + A</code></td>
+<td>absolute 64-bit pointer in data, e.g. <code>int *p = &amp;x</code></td>
+</tr>
+<tr>
+<td><code>R_X86_64_PC32</code></td>
+<td><code>S + A - P</code></td>
+<td>RIP-relative access to a symbol known to be local</td>
+</tr>
+<tr>
+<td><code>R_X86_64_PLT32</code></td>
+<td><code>L + A - P</code> (L = PLT entry, or S if local)</td>
+<td><code>call</code> to a function</td>
+</tr>
+<tr>
+<td><code>R_X86_64_GOTPCREL</code> / <code>REX_GOTPCRELX</code></td>
+<td><code>G + GOT + A - P</code></td>
+<td>load the symbol's address from the GOT</td>
+</tr>
+<tr>
+<td><code>R_X86_64_RELATIVE</code></td>
+<td><code>B + A</code></td>
+<td>dynamic: rebase a pointer when a PIE or <code>.so</code> loads at base B</td>
+</tr>
+<tr>
+<td><code>R_X86_64_GLOB_DAT</code> / <code>JUMP_SLOT</code></td>
+<td><code>S</code></td>
+<td>dynamic: fill a GOT slot / PLT slot</td>
+</tr>
+</tbody>
+</table></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>COFF type</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>IMAGE_REL_AMD64_REL32</code></td>
+<td>32-bit RIP-relative, the equivalent of <code>PC32</code></td>
+</tr>
+<tr>
+<td><code>IMAGE_REL_AMD64_ADDR64</code></td>
+<td>absolute 64-bit address</td>
+</tr>
+<tr>
+<td><code>IMAGE_REL_AMD64_ADDR32NB</code></td>
+<td>32-bit RVA ("no base"), used by <code>.pdata</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>The <code>X</code> in <code>GOTPCRELX</code> marks the access as <strong>relaxable</strong>: if the linker finds that the symbol is local after all, it may rewrite <code>movq foo@GOTPCREL(%rip), %rax</code> into <code>leaq foo(%rip), %rax</code> and skip the GOT.</p>
+<h2>Same source, three different relocation sets</h2>
+<p>All three are real output for the same <code>main.ll</code>:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Access</th>
+<th>ELF, no <code>dso_local</code></th>
+<th>ELF, <code>dso_local</code></th>
+<th>COFF</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>initialized</code> (defined here)</td>
+<td><code>REX_GOTPCRELX</code></td>
+<td><code>PC32</code></td>
+<td><code>REL32</code></td>
+</tr>
+<tr>
+<td><code>zeroed</code> (defined here)</td>
+<td><code>REX_GOTPCRELX</code></td>
+<td><code>PC32</code></td>
+<td><code>REL32</code></td>
+</tr>
+<tr>
+<td><code>msg</code> (defined here)</td>
+<td><code>REX_GOTPCRELX</code></td>
+<td><code>PC32</code></td>
+<td><code>REL32</code></td>
+</tr>
+<tr>
+<td><code>shared_counter</code> (external)</td>
+<td><code>REX_GOTPCRELX</code></td>
+<td><code>REX_GOTPCRELX</code></td>
+<td><code>REL32</code></td>
+</tr>
+<tr>
+<td><code>helper</code> (external call)</td>
+<td><code>PLT32</code></td>
+<td><code>PLT32</code></td>
+<td><code>REL32</code></td>
+</tr>
+<tr>
+<td><code>local_fn</code> (static call)</td>
+<td>none, already resolved</td>
+<td>none</td>
+<td><code>REL32</code></td>
+</tr>
+</tbody>
+</table></div>
+<pre class="mermaid">flowchart TB
+  Q{"Can the compiler prove&lt;br/&gt;the symbol is in this module?"}
+  Q --&gt;|"yes: dso_local / static / hidden"| DIR["direct PC32&lt;br/&gt;one memory access"]
+  Q --&gt;|"no: could come from a .so"| GOT["via GOT: GOTPCRELX&lt;br/&gt;load address, then access"]
+  W{"Windows COFF?"} --&gt;|"data"| REL["REL32 direct&lt;br/&gt;imports use __imp_ pointers instead"]</pre>
+<p>What the table shows:</p>
+<ul>
+<li><strong>Without <code>dso_local</code>, even this module's own globals go through the GOT.</strong> On ELF, a default-visibility global could be preempted by a definition in another module, so the compiler must be conservative. Clang marks globals <code>dso_local</code> in non-PIC builds and for hidden symbols, which gives the second column.</li>
+<li><strong>COFF uses <code>REL32</code> for everything.</strong> Windows has no symbol preemption, and DLL data is reached through explicit <code>__imp_</code> pointers (<a href="#dynamic-linking">page 7</a>). The compiler can assume a direct reference.</li>
+<li><strong>ELF resolves the call to the static <code>local_fn</code> in the assembler.</strong> It is in the same section, so the offset is already known and no relocation is left. COFF still emits one.</li>
+</ul>
+<h2>Static versus dynamic relocations</h2>
+<pre class="mermaid">flowchart LR
+  OBJ["Relocations in .o&lt;br/&gt;.rela.text"] --&gt;|"link time"| LD["linker applies most of them"]
+  LD --&gt; EXE["executable / .so"]
+  LD --&gt;|"some cannot be resolved yet"| DYN["dynamic relocations&lt;br/&gt;.rela.dyn, .rela.plt"]
+  DYN --&gt;|"load / run time"| LDSO["ld.so applies them"]</pre>
+<p>After linking, only the relocations that depend on <strong>load addresses</strong> or <strong>other shared libraries</strong> remain. They become dynamic relocations, which <a href="#dynamic-linking">page 7</a> covers.</p>
+<h2>Key Points</h2>
+<ul>
+<li>A relocation is (offset, symbol, type, addend). The type picks the formula and the width.</li>
+<li>RIP-relative relocations use <code>A = -4</code>, because x86 measures from the end of the instruction.</li>
+<li>Whether a global is <code>dso_local</code> decides between a direct <code>PC32</code> and a GOT access on ELF.</li>
+<li>COFF/x64 uses <code>REL32</code> for almost everything. There is no preemption on Windows.</li>
+<li>Relocations that depend on load addresses or shared libraries are left for the dynamic loader.</li>
+</ul>
+<nav class="pager" aria-label="Page navigation"><a class="prev" href="#symbols"><span>Previous</span><b>5 Symbols and Resolution: Binding, Visibility and Archive Order</b></a><a class="next" href="#dynamic-linking"><span>Next</span><b>7 Dynamic Linking: GOT, PLT, Lazy Binding and DLL Imports</b></a></nav></section>
+<section class="page" id="dynamic-linking" data-id="dynamic-linking" data-num="7" hidden><h1>Dynamic Linking: GOT, PLT, Lazy Binding and DLL Imports</h1>
+<details class="relsrc"><summary>Relevant source files</summary><ul>
+<li><code>linking-wiki/examples/out/elf-disasm.txt</code>: the GOT loads (<code>R_X86_64_REX_GOTPCRELX</code>) and PLT call (<code>R_X86_64_PLT32</code>) the loader will later serve</li>
+<li><code>linking-wiki/examples/out/coff-disasm.txt</code>: the same calls on Windows</li>
+</ul></details>
+<p>With <strong>dynamic linking</strong>, library code is not copied into the executable. The program records which libraries and symbols it needs, and a <strong>dynamic loader</strong> (<code>ld.so</code> on Linux, the loader in <code>ntdll.dll</code> on Windows) maps the libraries and fills in the addresses when the program starts or on first use.</p>
+<h2>Purpose and Scope</h2>
+<p>This page explains why shared code needs indirection, how ELF's GOT and PLT provide it, how lazy binding works, and how Windows does the same job with the import address table. The relocations in our object are real. <strong>Everything at load and run time on this page is illustrative</strong>, because no linker or loader was run.</p>
+<h2>Why indirection is needed</h2>
+<pre class="mermaid">flowchart LR
+  subgraph p1["process A"]
+    C1["libc .text&lt;br/&gt;shared, read-only"]
+    G1["GOT A&lt;br/&gt;private, writable"]
+  end
+  subgraph p2["process B"]
+    C2["same libc .text pages"]
+    G2["GOT B"]
+  end
+  PH["physical memory: one copy of libc code"]
+  C1 --- PH
+  C2 --- PH</pre>
+<p>The code pages of a shared library are shared by every process, so they <strong>must not be patched</strong> per process. Instead the code reads addresses from a small writable table, the <strong>GOT</strong> (Global Offset Table), and the loader patches only that table. The code is written to work at any address (<strong>position-independent code</strong>, PIC).</p>
+<h2>GOT: reaching data and addresses</h2>
+<p>From our real disassembly (<code>main.elf.o</code>):</p>
+<div class="hl"><div><pre><span></span><code>      11:      	movq	(%rip), %rax            # 0x18 &lt;main+0x8&gt;
+		0000000000000014:  R_X86_64_REX_GOTPCRELX	shared_counter-0x4
+      18:      	incl	(%rax)
+</code></pre></div>
+<pre class="mermaid">flowchart LR
+  I["movq GOT_slot(%rip), %rax"] --&gt; S["GOT slot for shared_counter&lt;br/&gt;filled by ld.so: R_X86_64_GLOB_DAT"]
+  S --&gt; V["shared_counter&lt;br/&gt;in libfoo.so .data"]
+  I2["incl (%rax)"] --&gt; V</pre>
+<p>There are two memory accesses: one to load the address from the GOT, and one to use it. That is the cost of not knowing where the variable lives.</p>
+<h2>PLT: calling functions</h2>
+<p><code>callq helper</code> with <code>R_X86_64_PLT32</code> becomes a call to a small <strong>PLT stub</strong> (Procedure Linkage Table) created by the linker.</p>
+<pre class="mermaid">flowchart LR
+  M["main: call helper@plt"] --&gt; P["PLT stub:&lt;br/&gt;jmp *GOT_helper(%rip)"]
+  P --&gt; G{"GOT_helper holds?"}
+  G --&gt;|"first call: address of the resolver path"| R["ld.so resolver&lt;br/&gt;looks up helper"]
+  R --&gt;|"writes real address into GOT_helper"| G
+  G --&gt;|"later calls: real address"| H["helper in libhelper.so"]</pre>
+<h2>Lazy binding, step by step</h2>
+<pre class="mermaid">sequenceDiagram
+  participant M as main
+  participant P as helper@plt
+  participant G as GOT slot
+  participant R as ld.so resolver
+  participant H as helper
+  M-&gt;&gt;P: call helper@plt
+  P-&gt;&gt;G: jmp through slot
+  G--&gt;&gt;P: slot points back into PLT
+  P-&gt;&gt;R: push relocation index, jump to resolver
+  R-&gt;&gt;R: look up helper in loaded libraries
+  R-&gt;&gt;G: write address of helper into slot
+  R-&gt;&gt;H: jump to helper
+  H--&gt;&gt;M: return
+  Note over M,H: second call: PLT, slot, helper, with no resolver</pre>
+<p>Lazy binding speeds up start-up, because unused functions are never resolved. Many distributions now link with <code>-z now</code> (bind everything at load) plus <strong>RELRO</strong>, so the GOT can be made read-only after start-up. That makes it harder for attackers to overwrite GOT entries.</p>
+<h2>What ld.so does at start-up</h2>
+<pre class="mermaid">flowchart TB
+  K["kernel execve: map executable,&lt;br/&gt;read PT_INTERP"] --&gt; L["map ld.so, jump to it"]
+  L --&gt; N["read .dynamic: DT_NEEDED libraries"]
+  N --&gt; MAP["find and mmap each .so&lt;br/&gt;(DT_RUNPATH, LD_LIBRARY_PATH, ld.so.cache)"]
+  MAP --&gt; REL["apply dynamic relocations&lt;br/&gt;RELATIVE, GLOB_DAT, and JUMP_SLOT if -z now"]
+  REL --&gt; RO["mprotect RELRO region read-only"]
+  RO --&gt; INIT["run .init_array of each library"]
+  INIT --&gt; ENT["jump to the program entry _start"]</pre>
+<h2>Windows: the import address table</h2>
+<p>PE does the same job with a different mechanism. The linker builds an <strong>import table</strong> listing each DLL and the functions needed from it, plus an <strong>IAT</strong> (import address table) of pointer slots. The loader fills every slot when the DLL loads. There is no lazy binding by default.</p>
+<pre class="mermaid">flowchart LR
+  C["main: call helper"] --&gt; T["thunk: jmp *__imp_helper"]
+  T --&gt; IAT["IAT slot __imp_helper&lt;br/&gt;filled by the loader at load time"]
+  IAT --&gt; H["helper in helper.dll"]
+  LIB["helper.lib (import library)&lt;br/&gt;defines helper and __imp_helper"] -.-&gt;|"link time"| T</pre>
+<p>Our real COFF object calls <code>helper</code> with a plain <code>IMAGE_REL_AMD64_REL32</code>. If <code>helper</code> comes from a DLL, the import library supplies a small <code>jmp *__imp_helper</code> thunk for the call to reach. If the declaration is marked <code>__declspec(dllimport)</code>, the compiler emits <code>call *__imp_helper(%rip)</code> directly and skips the thunk.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>ELF</th>
+<th>PE</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Table patched by the loader</td>
+<td>GOT</td>
+<td>IAT</td>
+</tr>
+<tr>
+<td>Call stub</td>
+<td>PLT entry</td>
+<td>import thunk, or none with <code>dllimport</code></td>
+</tr>
+<tr>
+<td>Lazy by default</td>
+<td>yes (unless <code>-z now</code>)</td>
+<td>no (delay-load is opt-in)</td>
+</tr>
+<tr>
+<td>How dependencies are named</td>
+<td><code>DT_NEEDED libfoo.so.1</code></td>
+<td>import table: <code>foo.dll</code></td>
+</tr>
+<tr>
+<td>Symbol preemption</td>
+<td>yes, first definition wins (<code>LD_PRELOAD</code>)</td>
+<td>no, imports name a specific DLL</td>
+</tr>
+</tbody>
+</table></div>
+<h2>Key Points</h2>
+<ul>
+<li>Shared code pages cannot be patched per process, so they reach addresses through writable tables: the GOT on ELF, the IAT on PE.</li>
+<li>Data goes through the GOT. Calls go through a PLT stub, which can resolve lazily on the first call.</li>
+<li><code>ld.so</code> reads <code>PT_INTERP</code>, loads <code>DT_NEEDED</code> libraries, applies dynamic relocations, then calls initialisers.</li>
+<li><code>-z now</code> plus RELRO trades start-up time for a read-only GOT.</li>
+<li>Windows binds imports at load time through the IAT. <code>dllimport</code> avoids the extra thunk.</li>
+</ul>
+<nav class="pager" aria-label="Page navigation"><a class="prev" href="#relocations"><span>Previous</span><b>6 Relocations: How the Holes Are Described and Patched</b></a><a class="next" href="#memory-layout"><span>Next</span><b>8 Memory Layout: Segments, Stack, Heap, ASLR and Linker Scripts</b></a></nav></section>
+<section class="page" id="memory-layout" data-id="memory-layout" data-num="8" hidden><h1>Memory Layout: Segments, Stack, Heap, ASLR and Linker Scripts</h1>
+<details class="relsrc"><summary>Relevant source files</summary><ul>
+<li><code>linking-wiki/examples/out/elf-sections.txt</code>: the sections that get placed into segments</li>
+<li>Related wiki: <a class="src" href="https://mgn-git.github.io/Learning-system-programming-wiki/operating-systems.html" target="_blank" rel="noopener">Operating Systems</a> (virtual memory, paging)</li>
+</ul></details>
+<p>Once the linker has merged sections and the loader has mapped segments, a running program has a <strong>memory layout</strong>: code, read-only data, writable data, heap, shared libraries and stack, each in its own range of virtual addresses with its own permissions.</p>
+<h2>Purpose and Scope</h2>
+<p>This page shows how sections from many objects become segments, how a process's address space is arranged on Linux x86-64 and on Windows x64, what ASLR changes, and how linker scripts and section-placement flags control layout on embedded systems. <strong>All addresses on this page are illustrative.</strong> No linked program was run, so they are typical values, not measured ones.</p>
+<h2>From many objects to one image</h2>
+<pre class="mermaid">flowchart LR
+  subgraph in["Input objects"]
+    A["main.o&lt;br/&gt;.text .data .bss .rodata"]
+    B["helper.o&lt;br/&gt;.text .data .rodata"]
+    C["libc.a: printf.o&lt;br/&gt;.text .rodata"]
+  end
+  subgraph out["Output executable"]
+    T[".text = main + helper + printf"]
+    R[".rodata = main + helper + printf"]
+    D[".data = main + helper"]
+    S[".bss = main"]
+  end
+  A --&gt; T
+  B --&gt; T
+  C --&gt; T
+  A --&gt; R
+  B --&gt; R
+  C --&gt; R
+  A --&gt; D
+  B --&gt; D
+  A --&gt; S</pre>
+<p>Sections with the same name (more exactly, matching the same output-section rule) are concatenated, each input aligned to its own <code>Al</code> value. Then every symbol gets its final address: the output section's address, plus the input section's offset within it, plus the symbol's original <code>Value</code>.</p>
+<h2>Linux x86-64 process layout</h2>
+<pre class="mermaid">flowchart TB
+  K["0xffff800000000000 and up&lt;br/&gt;kernel space, not accessible"]
+  ST["stack, near 0x7ffc...&lt;br/&gt;grows down, RW, guard page below"]
+  MM["mmap area: shared libraries, ld.so,&lt;br/&gt;anonymous mmap, grows down"]
+  GAP["unmapped gap"]
+  HP["heap via brk, grows up"]
+  BSS[".bss, RW, zero-filled, no file backing"]
+  DAT[".data + GOT, RW"]
+  RO[".rodata + .eh_frame, R"]
+  TX[".text + PLT, R+X"]
+  LOW["0x0 .. 0x10000&lt;br/&gt;never mapped, catches NULL dereferences"]
+  K --- ST --- MM --- GAP --- HP --- BSS --- DAT --- RO --- TX --- LOW</pre>
+<p>The bottom of the program image is <code>0x400000</code> for a classic non-PIE executable. For a PIE (the default on modern distributions) it is a random base, usually near <code>0x55...</code>.</p>
+<h2>Segment permissions</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Segment</th>
+<th>Contains</th>
+<th>Permissions</th>
+<th>Backed by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>text</td>
+<td><code>.text</code>, <code>.plt</code></td>
+<td>R+X</td>
+<td>executable file, shared between processes</td>
+</tr>
+<tr>
+<td>rodata</td>
+<td><code>.rodata</code>, <code>.eh_frame</code></td>
+<td>R</td>
+<td>executable file</td>
+</tr>
+<tr>
+<td>data</td>
+<td><code>.data</code>, <code>.got</code>, <code>.got.plt</code></td>
+<td>R+W</td>
+<td>file, copy-on-write</td>
+</tr>
+<tr>
+<td>bss</td>
+<td><code>.bss</code></td>
+<td>R+W</td>
+<td>anonymous zero pages</td>
+</tr>
+<tr>
+<td>heap</td>
+<td><code>malloc</code></td>
+<td>R+W</td>
+<td>anonymous</td>
+</tr>
+<tr>
+<td>stack</td>
+<td>locals, return addresses</td>
+<td>R+W, not X</td>
+<td>anonymous</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>W^X</strong> (write xor execute): no page is both writable and executable. Together with the non-executable stack (<code>PT_GNU_STACK</code>), this blocks the classic "inject code into a buffer and jump to it" attack.</p>
+<h2>How <code>.bss</code> becomes memory</h2>
+<pre class="mermaid">flowchart LR
+  F["file: .data 4 bytes,&lt;br/&gt;.bss size 4, no bytes"] --&gt; L["loader maps the data segment:&lt;br/&gt;p_filesz = data bytes&lt;br/&gt;p_memsz = data + bss"]
+  L --&gt; Z["the extra memsz - filesz bytes&lt;br/&gt;are zero-filled"]
+  Z --&gt; M["zeroed at its address, reads 0"]</pre>
+<p>In an ELF program header, <code>p_memsz &gt; p_filesz</code> is exactly the <code>.bss</code>. Its zeros cost nothing in the file.</p>
+<h2>ASLR</h2>
+<pre class="mermaid">flowchart LR
+  subgraph run1["Run 1"]
+    A1["exe base 0x5555_1000_0000"]
+    B1["libc 0x7f3a_2000_0000"]
+    C1["stack 0x7ffd_8000_0000"]
+  end
+  subgraph run2["Run 2"]
+    A2["exe base 0x5611_7000_0000"]
+    B2["libc 0x7f9c_4000_0000"]
+    C2["stack 0x7ffe_1000_0000"]
+  end</pre>
+<p><strong>Address Space Layout Randomization</strong> loads each piece at a different random base on every run, so an attacker cannot hard-code addresses. It only works for code that can run at any address:</p>
+<ul>
+<li><strong>ELF:</strong> the executable must be a PIE (<code>ET_DYN</code>). Its absolute pointers are fixed up through <code>R_X86_64_RELATIVE</code> dynamic relocations.</li>
+<li><strong>PE:</strong> the image is marked <code>DYNAMIC_BASE</code>. The loader applies <code>.reloc</code> base relocations if it does not load at <code>ImageBase</code>.</li>
+</ul>
+<h2>Windows x64 process layout</h2>
+<pre class="mermaid">flowchart TB
+  KW["0xFFFF8000_00000000 and up: kernel"]
+  UP["user space up to 0x00007FFF_FFFFFFFF"]
+  DL["system DLLs: ntdll, kernel32&lt;br/&gt;randomised once per boot"]
+  EXE["app.exe image&lt;br/&gt;preferred ImageBase 0x140000000, ASLR-shifted"]
+  HP["process heaps, thread stacks,&lt;br/&gt;placed by VirtualAlloc"]
+  NUL["0x0 .. 0x10000 reserved"]
+  KW --- UP --- DL --- EXE --- HP --- NUL</pre>
+<p>Two differences from Linux. Each thread's stack is a reserved region (1 MB by default, set by <code>/STACK</code>), committed page by page through a guard page. And system DLLs share their randomised base across processes until the next reboot.</p>
+<h2>Linker scripts: controlling layout</h2>
+<p>On a desktop OS the default layout is fine. On a microcontroller the code must land in <strong>flash</strong> and the data in <strong>RAM</strong>, at addresses set by the hardware. A linker script (GNU <code>ld</code> and <code>lld</code>) says where:</p>
+<div class="hl"><div><pre><span></span><code>MEMORY {
+  FLASH (rx)  : ORIGIN = 0x08000000, LENGTH = 512K
+  RAM   (rwx) : ORIGIN = 0x20000000, LENGTH = 128K
+}
+SECTIONS {
+  .text : { KEEP(*(.isr_vector)) *(.text*) *(.rodata*) } &gt; FLASH
+  .data : { _sdata = .; *(.data*); _edata = .; } &gt; RAM AT &gt; FLASH
+  .bss  : { _sbss = .;  *(.bss*);  _ebss = .;  } &gt; RAM
+  _estack = ORIGIN(RAM) + LENGTH(RAM);
+}
+</code></pre></div>
+<p>This script is illustrative, in the style of a typical Cortex-M startup script.</p>
+<pre class="mermaid">flowchart LR
+  subgraph flash["FLASH 0x08000000"]
+    V["vector table"]
+    T[".text + .rodata"]
+    DI[".data initial values&lt;br/&gt;LMA = load address"]
+  end
+  subgraph ram["RAM 0x20000000"]
+    DR[".data, VMA = run address"]
+    B[".bss"]
+    S["stack, from _estack downwards"]
+  end
+  DI --&gt;|"startup code copies _sdata.._edata"| DR
+  B --&gt;|"startup code zeroes _sbss.._ebss"| B</pre>
+<p><code>&gt; RAM AT &gt; FLASH</code> gives <code>.data</code> two addresses. The <strong>VMA</strong> (virtual memory address) is where the code expects it to be, and the <strong>LMA</strong> (load memory address) is where its initial bytes are stored. Before <code>main</code>, the reset handler copies the bytes from the LMA to the VMA and zeroes <code>.bss</code>. On a full OS, the loader does that job.</p>
+<h2>Section placement flags</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>-ffunction-sections -fdata-sections</code></td>
+<td>one section per function or variable, so the linker can drop each one separately</td>
+</tr>
+<tr>
+<td><code>--gc-sections</code> (ELF) / <code>/OPT:REF</code> (PE)</td>
+<td>remove sections that nothing references</td>
+</tr>
+<tr>
+<td><code>--icf=all</code> (lld) / <code>/OPT:ICF</code></td>
+<td>merge identical functions into one</td>
+</tr>
+<tr>
+<td><code>-Ttext=0x...</code>, <code>--image-base</code></td>
+<td>move the image</td>
+</tr>
+<tr>
+<td><code>-z relro -z now</code></td>
+<td>read-only GOT after start-up</td>
+</tr>
+</tbody>
+</table></div>
+<h2>Key Points</h2>
+<ul>
+<li>The linker concatenates same-named sections from all inputs. The loader maps them as segments with fixed permissions.</li>
+<li><code>.bss</code> exists only as <code>p_memsz &gt; p_filesz</code>. Its zeros are free.</li>
+<li>W^X and a non-executable stack block simple code-injection attacks. ASLR randomises where everything lives.</li>
+<li>ASLR needs position-independent images: PIE on ELF, <code>DYNAMIC_BASE</code> plus <code>.reloc</code> on PE.</li>
+<li>Embedded linker scripts place code in flash and data in RAM. Startup code copies <code>.data</code> and zeroes <code>.bss</code>.</li>
+</ul>
+<nav class="pager" aria-label="Page navigation"><a class="prev" href="#dynamic-linking"><span>Previous</span><b>7 Dynamic Linking: GOT, PLT, Lazy Binding and DLL Imports</b></a><a class="next" href="#tooling"><span>Next</span><b>9 Tooling, Debugging and Glossary</b></a></nav></section>
+<section class="page" id="tooling" data-id="tooling" data-num="9" hidden><h1>Tooling, Debugging and Glossary</h1>
+<details class="relsrc"><summary>Relevant source files</summary><ul>
+<li><code>linking-wiki/examples/gen.ps1</code>: every command used to make the real listings in this wiki</li>
+</ul></details>
+<p>You rarely need to read raw bytes. A handful of tools answer almost every linking question: what a file defines, what it needs, where its sections are, and which relocations are left.</p>
+<h2>Purpose and Scope</h2>
+<p>This page maps questions to tools for ELF and COFF/PE, shows how to debug the usual link failures, and ends with a glossary. The commands under "Real" were run for this wiki. The others are standard usage, not run here.</p>
+<h2>Which tool answers which question</h2>
+<pre class="mermaid">flowchart LR
+  Q1["What sections and sizes?"] --&gt; T1["llvm-readelf -S&lt;br/&gt;llvm-readobj --sections&lt;br/&gt;dumpbin /headers"]
+  Q2["What does it define or need?"] --&gt; T2["llvm-readelf -s, llvm-nm&lt;br/&gt;llvm-readobj --symbols&lt;br/&gt;dumpbin /symbols"]
+  Q3["Which holes are left?"] --&gt; T3["llvm-readelf -r&lt;br/&gt;llvm-readobj --relocations&lt;br/&gt;dumpbin /relocations"]
+  Q4["Code with relocations inline?"] --&gt; T4["llvm-objdump -d -r"]
+  Q5["Which libraries at run time?"] --&gt; T5["ldd, llvm-readelf -d&lt;br/&gt;dumpbin /dependents"]
+  Q6["Why was this member linked?"] --&gt; T6["ld -Map / -Wl,--trace-symbol&lt;br/&gt;link /VERBOSE"]</pre>
+<h2>Real commands used in this wiki</h2>
+<div class="hl"><div><pre><span></span><code>llc -mtriple=x86_64-unknown-linux-gnu -filetype=obj main.ll -o main.elf.o
+llc -mtriple=x86_64-pc-windows-msvc   -filetype=obj main.ll -o main.coff.obj
+llvm-readelf --file-header --sections --symbols --relocations main.elf.o
+llvm-readobj --file-headers --sections --symbols --relocations main.coff.obj
+llvm-objdump -d -r --no-show-raw-insn main.elf.o
+</code></pre></div>
+<h2>Debugging an undefined symbol</h2>
+<pre class="mermaid">flowchart TB
+  E["undefined reference to foo"] --&gt; A{"Is foo defined in any input?&lt;br/&gt;llvm-nm *.o *.a | grep foo"}
+  A --&gt;|"no"| F1["add the missing object or library"]
+  A --&gt;|"only as a mangled name"| F2["C/C++ mismatch: add extern C"]
+  A --&gt;|"yes, in an archive"| B{"Does the archive come after&lt;br/&gt;the object that needs foo?"}
+  B --&gt;|"no"| F3["reorder, or use --start-group"]
+  B --&gt;|"yes"| C{"Is foo HIDDEN or LOCAL&lt;br/&gt;in a shared library?"}
+  C --&gt;|"yes"| F4["export it: visibility default / __declspec(dllexport)"]
+  C --&gt;|"no"| F5["check the target and ABI match:&lt;br/&gt;32 vs 64 bit, MSVC vs MinGW"]</pre>
+<h2>Useful linker options</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Goal</th>
+<th>GNU ld / lld (ELF)</th>
+<th>link.exe / lld-link (PE)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Write a map of addresses</td>
+<td><code>-Map=out.map</code></td>
+<td><code>/MAP</code></td>
+</tr>
+<tr>
+<td>Show why symbols resolve</td>
+<td><code>--trace-symbol=foo</code>, <code>--why-extract=-</code> (lld)</td>
+<td><code>/VERBOSE</code></td>
+</tr>
+<tr>
+<td>Drop unused sections</td>
+<td><code>--gc-sections</code></td>
+<td><code>/OPT:REF</code></td>
+</tr>
+<tr>
+<td>Build a shared library</td>
+<td><code>-shared -fPIC</code></td>
+<td><code>/DLL</code></td>
+</tr>
+<tr>
+<td>Position-independent executable</td>
+<td><code>-pie</code></td>
+<td><code>/DYNAMICBASE</code> (default)</td>
+</tr>
+<tr>
+<td>Bind everything at load</td>
+<td><code>-z now</code></td>
+<td>default</td>
+</tr>
+</tbody>
+</table></div>
+<h2>Glossary</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Term</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Object file</strong></td>
+<td>Compiled output of one source file: sections, symbols, relocations</td>
+</tr>
+<tr>
+<td><strong>Section</strong></td>
+<td>Named block of bytes with permissions (<code>.text</code>, <code>.data</code>, ...)</td>
+</tr>
+<tr>
+<td><strong>Segment</strong></td>
+<td>ELF program header: a range the loader maps with one set of permissions</td>
+</tr>
+<tr>
+<td><strong>Symbol</strong></td>
+<td>A named address: defined in a section, or undefined (needed)</td>
+</tr>
+<tr>
+<td><strong>Relocation</strong></td>
+<td>A recorded hole: offset, symbol, type, addend</td>
+</tr>
+<tr>
+<td><strong>Addend</strong></td>
+<td>Constant added in the relocation formula (often -4 for x86-64 PC-relative)</td>
+</tr>
+<tr>
+<td><strong>GOT</strong></td>
+<td>Global Offset Table: writable table of addresses, patched by the loader</td>
+</tr>
+<tr>
+<td><strong>PLT</strong></td>
+<td>Procedure Linkage Table: call stubs that jump through the GOT</td>
+</tr>
+<tr>
+<td><strong>IAT</strong></td>
+<td>Import Address Table: the PE equivalent of the GOT for imports</td>
+</tr>
+<tr>
+<td><strong>RVA</strong></td>
+<td>Relative Virtual Address: an offset from a PE image's load base</td>
+</tr>
+<tr>
+<td><strong>PIC / PIE</strong></td>
+<td>Position-independent code / executable: runs at any address</td>
+</tr>
+<tr>
+<td><strong>ASLR</strong></td>
+<td>Random load addresses on every run</td>
+</tr>
+<tr>
+<td><strong>COMDAT</strong></td>
+<td>Section group the linker keeps only one copy of</td>
+</tr>
+<tr>
+<td><strong>dso_local</strong></td>
+<td>LLVM IR mark that a symbol is certainly in this module, allowing direct access</td>
+</tr>
+<tr>
+<td><strong>LMA / VMA</strong></td>
+<td>Load and run addresses of a section, which differ for <code>.data</code> on embedded systems</td>
+</tr>
+<tr>
+<td><strong>RELRO</strong></td>
+<td>Region made read-only after relocations are applied</td>
+</tr>
+</tbody>
+</table></div>
+<h2>Key Points</h2>
+<ul>
+<li><code>llvm-readelf</code>, <code>llvm-readobj</code> and <code>llvm-objdump</code> read both ELF and COFF. <code>dumpbin</code> is the Windows-native equivalent.</li>
+<li>Most undefined-symbol errors are a missing input, a C/C++ name mismatch, archive order, or visibility.</li>
+<li>A linker map file shows where every section and symbol ended up.</li>
+</ul>
+<nav class="pager" aria-label="Page navigation"><a class="prev" href="#memory-layout"><span>Previous</span><b>8 Memory Layout: Segments, Stack, Heap, ASLR and Linker Scripts</b></a></nav></section>
+    </main>
+    <aside class="toc" id="toc" aria-label="On this page"><h2>On this page</h2><ul id="toc-list"></ul></aside>
+  </div>
+</div>
+<div class="foot">
+  Object-file listings are real output of <code>llc</code>, <code>llvm-readelf</code>, <code>llvm-readobj</code> and <code>llvm-objdump</code> (LLVM 24.0.0git) for <code>linking-wiki/examples/main.ll</code>.
+  No linker was available, so linked-executable, loader and memory-map examples are illustrative and marked as such. Written in the DeepWiki page format; not hosted by or affiliated with DeepWiki.
+</div>
+<script>
+(function () {
+  var NAV = [{"id": "overview", "num": "1", "title": "Linking: Overview and Big Picture"}, {"id": "object-files", "num": "2", "title": "Object Files: Sections, Symbols and Archives"}, {"id": "elf", "num": "3", "title": "ELF: Header, Sections, Segments and Symbols"}, {"id": "coff-pe", "num": "4", "title": "COFF and PE: Windows Objects and Images"}, {"id": "symbols", "num": "5", "title": "Symbols and Resolution: Binding, Visibility and Archive Order"}, {"id": "relocations", "num": "6", "title": "Relocations: How the Holes Are Described and Patched"}, {"id": "dynamic-linking", "num": "7", "title": "Dynamic Linking: GOT, PLT, Lazy Binding and DLL Imports"}, {"id": "memory-layout", "num": "8", "title": "Memory Layout: Segments, Stack, Heap, ASLR and Linker Scripts"}, {"id": "tooling", "num": "9", "title": "Tooling, Debugging and Glossary"}];
+  var tree = document.getElementById("tree");
+  var sections = Array.prototype.slice.call(document.querySelectorAll("section.page"));
+  var byId = {};
+  sections.forEach(function (s) { byId[s.dataset.id] = s; });
+  NAV.forEach(function (n) {
+    var li = document.createElement("li");
+    li.className = "top-lvl";
+    var a = document.createElement("a");
+    a.href = "#" + n.id;
+    a.dataset.id = n.id;
+    a.innerHTML = '<span class="n"></span><span class="t"></span>';
+    a.querySelector(".n").textContent = n.num;
+    a.querySelector(".t").textContent = n.title;
+    li.appendChild(a);
+    tree.appendChild(li);
+  });
+  var tocList = document.getElementById("toc-list");
+  var spyTargets = [];
+  function buildToc(sec) {
+    tocList.innerHTML = "";
+    spyTargets = [];
+    Array.prototype.forEach.call(sec.querySelectorAll("h2, h3"), function (h) {
+      var li = document.createElement("li");
+      li.className = h.tagName === "H3" ? "l3" : "l2";
+      var a = document.createElement("a");
+      a.href = "#" + sec.dataset.id;
+      a.textContent = h.textContent;
+      a.addEventListener("click", function (e) {
+        e.preventDefault();
+        h.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+      });
+      li.appendChild(a);
+      tocList.appendChild(li);
+      spyTargets.push({ el: h, a: a });
+    });
+  }
+  function spy() {
+    var cur = null;
+    spyTargets.forEach(function (t) { if (t.el.getBoundingClientRect().top <= 90) cur = t; });
+    spyTargets.forEach(function (t) { t.a.classList.toggle("on", t === cur); });
+  }
+  function checkDiagrams() {
+    var active = document.querySelector("section.page:not([hidden])");
+    if (!active) return;
+    Array.prototype.forEach.call(active.querySelectorAll("pre.mermaid"), function (p) {
+      p.classList.toggle("mermaid-raw", !p.querySelector("svg"));
+    });
+  }
+  var timer = null;
+  function show(id) {
+    if (!byId[id]) id = NAV[0].id;
+    sections.forEach(function (s) { s.hidden = s.dataset.id !== id; });
+    Array.prototype.forEach.call(tree.querySelectorAll("a"), function (a) {
+      if (a.dataset.id === id) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+    });
+    buildToc(byId[id]);
+    document.body.classList.remove("nav-open");
+    document.getElementById("menu-btn").setAttribute("aria-expanded", "false");
+    window.scrollTo(0, 0);
+    spy();
+    clearTimeout(timer);
+    timer = setTimeout(checkDiagrams, 2500);
+  }
+  window.addEventListener("hashchange", function () { show(location.hash.slice(1)); });
+  window.addEventListener("scroll", spy, { passive: true });
+  document.getElementById("menu-btn").addEventListener("click", function () {
+    var open = document.body.classList.toggle("nav-open");
+    this.setAttribute("aria-expanded", open ? "true" : "false");
+  });
+  document.addEventListener("click", function (e) {
+    if (document.body.classList.contains("nav-open") && !e.target.closest("#side") && !e.target.closest("#menu-btn")) {
+      document.body.classList.remove("nav-open");
+    }
+  });
+  document.getElementById("filter").addEventListener("input", function () {
+    var q = this.value.trim().toLowerCase();
+    Array.prototype.forEach.call(tree.children, function (li) {
+      li.hidden = q && li.textContent.toLowerCase().indexOf(q) === -1;
+    });
+  });
+  show(location.hash.slice(1));
+})();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js"></script>
+<script>
+(function () {
+  if (!window.mermaid) return;
+  var dark = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches;
+  mermaid.initialize({ startOnLoad: false, theme: dark ? "dark" : "neutral", securityLevel: "loose" });
+  function run() {
+    var a = document.querySelector("section.page:not([hidden])");
+    if (!a) return;
+    var n = Array.prototype.filter.call(a.querySelectorAll("pre.mermaid"), function (p) { return !p.querySelector("svg") && !p.getAttribute("data-processed"); });
+    if (n.length) mermaid.run({ nodes: n }).catch(function (e) { console.error(e); });
+  }
+  window.addEventListener("hashchange", function () { setTimeout(run, 50); });
+  setTimeout(run, 50);
+})();
+</script>
+<!-- mermaid-zoom:start -->
+<style>
+.mz-wrap{position:relative}
+.mz-btn{position:absolute;top:8px;right:8px;z-index:2;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;padding:0;border:1px solid var(--line,#d0d7de);border-radius:7px;background:var(--surface,#fff);color:var(--muted,#57606a);cursor:pointer;opacity:.8}
+.mz-wrap:hover .mz-btn,.mz-btn:focus-visible{opacity:1;color:var(--accent,#2563d6);border-color:var(--accent,#2563d6)}
+.mz-ov{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:var(--bg,#f7f8fa);color:var(--fg,#1f2328)}
+.mz-ov[hidden]{display:none!important}
+.mz-bar{display:flex;align-items:center;gap:6px;padding:8px 12px;border-bottom:1px solid var(--line,#d0d7de);background:var(--surface,#fff);font:13px/1.2 system-ui,-apple-system,"Segoe UI",sans-serif}
+.mz-bar button{min-width:34px;height:30px;padding:0 10px;border:1px solid var(--line,#d0d7de);border-radius:7px;background:var(--surface-2,#f6f8fa);color:inherit;font:inherit;cursor:pointer}
+.mz-bar button:hover{border-color:var(--accent,#2563d6)}
+.mz-pct{min-width:50px;text-align:center;font-variant-numeric:tabular-nums}
+.mz-hint{flex:1;min-width:0;padding-left:8px;color:var(--muted,#57606a);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mz-stage{position:relative;flex:1;overflow:hidden;cursor:grab;touch-action:none}
+.mz-stage.mz-drag{cursor:grabbing}
+.mz-holder{position:absolute;top:0;left:0;transform-origin:0 0}
+.mz-holder svg{display:block;max-width:none!important}
+html.mz-lock,html.mz-lock body{overflow:hidden}
+@media print{.mz-btn{display:none}}
+</style>
+<script>
+(function () {
+  if (window.__mermaidZoom) return;
+  window.__mermaidZoom = true;
+  var ICON = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>';
+  var ov, stage, holder, pct, lastFocus, scale = 1, tx = 0, ty = 0, vw = 1, vh = 1;
+
+  function decorate() {
+    var list = document.querySelectorAll("pre.mermaid, div.mermaid");
+    for (var i = 0; i < list.length; i++) {
+      var p = list[i];
+      if (!p.querySelector("svg")) continue;
+      var w = p.parentNode;
+      if (!w.classList.contains("mz-wrap")) {
+        w = document.createElement("div");
+        w.className = "mz-wrap";
+        p.parentNode.insertBefore(w, p);
+        w.appendChild(p);
+      }
+      if (!w.querySelector(".mz-btn")) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "mz-btn";
+        b.title = "Enlarge diagram";
+        b.setAttribute("aria-label", "Enlarge diagram");
+        b.innerHTML = ICON;
+        b.addEventListener("click", openFor(p));
+        w.appendChild(b);
+      }
+    }
+  }
+  function openFor(p) { return function () { open(p); }; }
+
+  function build() {
+    ov = document.createElement("div");
+    ov.className = "mz-ov";
+    ov.hidden = true;
+    ov.setAttribute("role", "dialog");
+    ov.setAttribute("aria-modal", "true");
+    ov.setAttribute("aria-label", "Diagram viewer");
+    ov.innerHTML = '<div class="mz-bar">' +
+      '<button type="button" data-a="out" title="Zoom out" aria-label="Zoom out">&minus;</button>' +
+      '<span class="mz-pct">100%</span>' +
+      '<button type="button" data-a="in" title="Zoom in" aria-label="Zoom in">+</button>' +
+      '<button type="button" data-a="fit" title="Fit to screen (0)">Fit</button>' +
+      '<button type="button" data-a="one" title="Actual size (1)">1:1</button>' +
+      '<span class="mz-hint">Scroll to zoom, drag to pan, Esc to close</span>' +
+      '<button type="button" data-a="close" title="Close (Esc)" aria-label="Close">&times;</button></div>' +
+      '<div class="mz-stage"><div class="mz-holder"></div></div>';
+    document.body.appendChild(ov);
+    stage = ov.querySelector(".mz-stage");
+    holder = ov.querySelector(".mz-holder");
+    pct = ov.querySelector(".mz-pct");
+    ov.querySelector(".mz-bar").addEventListener("click", function (e) {
+      var b = e.target.closest("button");
+      if (!b) return;
+      var a = b.getAttribute("data-a");
+      if (a === "close") close();
+      else if (a === "in") zoomBy(1.25);
+      else if (a === "out") zoomBy(0.8);
+      else if (a === "fit") fit();
+      else if (a === "one") actual();
+    });
+    stage.addEventListener("wheel", function (e) {
+      e.preventDefault();
+      var r = stage.getBoundingClientRect();
+      zoomBy(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - r.left, e.clientY - r.top);
+    }, { passive: false });
+    var drag = null;
+    stage.addEventListener("pointerdown", function (e) {
+      drag = { x: e.clientX, y: e.clientY, tx: tx, ty: ty };
+      stage.setPointerCapture(e.pointerId);
+      stage.classList.add("mz-drag");
+    });
+    stage.addEventListener("pointermove", function (e) {
+      if (!drag) return;
+      tx = drag.tx + e.clientX - drag.x;
+      ty = drag.ty + e.clientY - drag.y;
+      apply();
+    });
+    function stop() { drag = null; stage.classList.remove("mz-drag"); }
+    stage.addEventListener("pointerup", stop);
+    stage.addEventListener("pointercancel", stop);
+    stage.addEventListener("dblclick", function () { fit(); });
+    document.addEventListener("keydown", function (e) {
+      if (ov.hidden) return;
+      if (e.key === "Escape") { e.preventDefault(); close(); }
+      else if (e.key === "+" || e.key === "=") zoomBy(1.25);
+      else if (e.key === "-") zoomBy(0.8);
+      else if (e.key === "0") fit();
+      else if (e.key === "1") actual();
+    });
+    window.addEventListener("resize", function () { if (!ov.hidden) fit(); });
+  }
+
+  function apply() {
+    holder.style.transform = "translate(" + tx + "px," + ty + "px) scale(" + scale + ")";
+    pct.textContent = Math.round(scale * 100) + "%";
+  }
+  function zoomBy(f, cx, cy) {
+    var r = stage.getBoundingClientRect();
+    if (cx === undefined) { cx = r.width / 2; cy = r.height / 2; }
+    var n = Math.min(20, Math.max(0.05, scale * f));
+    tx = cx - (cx - tx) * (n / scale);
+    ty = cy - (cy - ty) * (n / scale);
+    scale = n;
+    apply();
+  }
+  function fit() {
+    var r = stage.getBoundingClientRect();
+    scale = Math.max(0.05, Math.min((r.width - 48) / vw, (r.height - 48) / vh, 6));
+    tx = (r.width - vw * scale) / 2;
+    ty = (r.height - vh * scale) / 2;
+    apply();
+  }
+  function actual() {
+    var r = stage.getBoundingClientRect();
+    scale = 1;
+    tx = (r.width - vw) / 2;
+    ty = Math.max(24, (r.height - vh) / 2);
+    apply();
+  }
+  function open(p) {
+    var svg = p.querySelector("svg");
+    if (!svg) return;
+    if (!ov) build();
+    var vb = svg.viewBox && svg.viewBox.baseVal;
+    var box = svg.getBoundingClientRect();
+    vw = (vb && vb.width) || box.width || 800;
+    vh = (vb && vb.height) || box.height || 600;
+    var c = svg.cloneNode(true);
+    c.style.maxWidth = "none";
+    c.style.width = vw + "px";
+    c.style.height = vh + "px";
+    c.setAttribute("width", vw);
+    c.setAttribute("height", vh);
+    holder.innerHTML = "";
+    holder.appendChild(c);
+    lastFocus = document.activeElement;
+    ov.hidden = false;
+    document.documentElement.classList.add("mz-lock");
+    fit();
+    ov.querySelector('[data-a="close"]').focus();
+  }
+  function close() {
+    ov.hidden = true;
+    holder.innerHTML = "";
+    document.documentElement.classList.remove("mz-lock");
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+  }
+
+  var queued = false;
+  function schedule() {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(function () { queued = false; decorate(); });
+  }
+  new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
+  schedule();
+})();
+</script>
+<!-- mermaid-zoom:end -->
+</body>
+</html>
