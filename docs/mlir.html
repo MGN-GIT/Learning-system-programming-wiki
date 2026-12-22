@@ -166,7 +166,7 @@ details.relsrc li { margin: 2px 0; }
 <header class="top">
   <button class="menu-btn" id="menu-btn" type="button" aria-label="Open page list" aria-expanded="false">&#9776;</button>
   <a class="brand" href="#overview">MLIR Tutorial for Beginners</a>
-  <span class="repo" title="Pass and class names checked against this commit of llvm/llvm-project">llvm/llvm-project &middot; a217175</span>
+  <span class="repo" title="Pass, flag, op and C++ API names checked against this commit of llvm/llvm-project">llvm/llvm-project &middot; 8af3a6feb8f9</span>
   <span class="spacer"></span>
   <a href="index.html">All guides</a>
 </header>
@@ -244,7 +244,14 @@ details.relsrc li { margin: 2px 0; }
 </tbody>
 </table></div>
 <blockquote>
-<p><strong>Note on examples.</strong> <code>mlir-opt</code> is not built in the local checkout, so every MLIR snippet here is <strong>hand-written and was not run</strong>. Pass names and C++ class names were checked against the LLVM source at commit <code>a2171756</code>. If an example fails for you, the source of truth is <code>mlir-opt --help</code> on your build.</p>
+<p><strong>Note on examples.</strong> <code>mlir-opt</code> is not built in the local checkout, so every MLIR, TableGen and C++ snippet here is <strong>hand-written and was not run or compiled</strong>. Each one is labelled. They were <strong>checked against the MLIR source</strong> at llvm/llvm-project commit <code>8af3a6feb8f9</code>:</p>
+<ul>
+<li>all 14 pass names exist in a <code>Passes.td</code>, and all 11 <code>mlir-opt</code> / <code>mlir-translate</code> flags are registered in the source</li>
+<li>all 37 op names used are found in <code>mlir/test/**/*.mlir</code></li>
+<li>C++ APIs (<code>applyPatternsGreedily</code>, <code>OpConversionPattern</code>, <code>OpAdaptor</code>, <code>modifyOpInPlace</code>, ...) exist in the headers</li>
+<li>pipelines and expected output were compared with MLIR's own tests (<code>convert-to-cfg.mlir</code>, the <code>Linalg/CPU</code> integration tests)</li>
+</ul>
+<p>That review fixed real errors: a pass-order mistake (page 5), a TableGen op that <code>mlir-tblgen</code> would reject (page 7), an undefined conversion pattern (page 8) and a missing bufferization option (page 9). Source links on some pages still point at the older commit <code>a2171756</code>. If an example fails for you, the source of truth is <code>mlir-opt --help</code> on your build.</p>
 </blockquote>
 <h2>The problem MLIR solves</h2>
 <p>Before MLIR, every machine-learning framework and every hardware vendor wrote its own IR, with its own parser, printer, optimiser and verifier. They all solved the same problems again and again.</p>
@@ -648,7 +655,7 @@ mlir-opt input.mlir --pass-pipeline="builtin.module(func.func(canonicalize,cse))
   M --&gt; F2["func.func @b&lt;br/&gt;canonicalize, cse"]
   M --&gt; F3["func.func @c&lt;br/&gt;canonicalize, cse"]</pre>
 <h2>canonicalize: simplify</h2>
-<p><em>Hand-written before and after, not run.</em></p>
+<p><em>Hand-written before and after, not run. The fold <code>x + 0 -&gt; x</code> is one of <code>arith.addi</code>'s folders in <code>mlir/lib/Dialect/Arith/IR/ArithOps.cpp</code>.</em></p>
 <div class="hl"><div><pre><span></span><code>// before
 func.func @f(%x: i32) -&gt; i32 {
   %c0 = arith.constant 0 : i32
@@ -705,7 +712,7 @@ func.func @f(%x: i32) -&gt; i32 {
 </tr>
 </tbody>
 </table></div>
-<p>These flags are from memory, so check them with <code>mlir-opt --help</code> on your build.</p>
+<p><em>Checked against source, not run.</em> Each flag above is registered in <code>mlir/lib</code> or <code>mlir/tools</code>. <code>--mlir-print-ir-after-failure</code> is also useful: it prints the IR only for the pass that failed.</p>
 <h2>Key Points</h2>
 <ul>
 <li><code>mlir-opt file.mlir --pass1 --pass2</code> runs passes in order and prints the result.</li>
@@ -717,6 +724,8 @@ func.func @f(%x: i32) -&gt; i32 {
 <section class="page" id="lowering" data-id="lowering" data-num="5" hidden><h1>Lowering to LLVM IR, Step by Step</h1>
 <details class="relsrc"><summary>Relevant source files</summary><ul>
 <li><code>mlir/include/mlir/Conversion/Passes.td</code> (all <code>convert-*</code> passes)</li>
+<li><code>mlir/test/Conversion/SCFToControlFlow/convert-to-cfg.mlir</code> (expected <code>convert-scf-to-cf</code> output)</li>
+<li><code>mlir/test/Integration/Dialect/Linalg/CPU/matmul-vs-matvec.mlir</code> (a full CPU lowering pipeline used by MLIR's own tests)</li>
 </ul></details>
 <p><strong>Lowering</strong> means rewriting ops from a high-level dialect into ops of a lower one. To run MLIR code on a CPU, everything is eventually lowered to the <code>llvm</code> dialect and then translated to LLVM IR.</p>
 <h2>Purpose and Scope</h2>
@@ -726,29 +735,50 @@ func.func @f(%x: i32) -&gt; i32 {
   A["func + scf + memref + arith"] --&gt;|"convert-scf-to-cf"| B["func + cf + memref + arith&lt;br/&gt;loops became branches"]
   B --&gt;|"convert-arith-to-llvm"| C["arith became llvm.fmul, llvm.mlir.constant"]
   C --&gt;|"finalize-memref-to-llvm"| D["memref became pointers + llvm.load/store"]
-  D --&gt;|"convert-cf-to-llvm, convert-func-to-llvm"| E["everything is in the llvm dialect"]
+  D --&gt;|"convert-func-to-llvm, convert-cf-to-llvm"| E["everything is in the llvm dialect"]
   E --&gt;|"reconcile-unrealized-casts"| F["temporary casts removed"]
   F --&gt;|"mlir-translate --mlir-to-llvmir"| G["LLVM IR .ll file"]</pre>
 <p>The pipeline:</p>
 <div class="hl"><div><pre><span></span><code>mlir-opt double.mlir \
   --convert-scf-to-cf --convert-arith-to-llvm --finalize-memref-to-llvm \
-  --convert-cf-to-llvm --convert-func-to-llvm --reconcile-unrealized-casts \
+  --convert-func-to-llvm --convert-cf-to-llvm --reconcile-unrealized-casts \
   | mlir-translate --mlir-to-llvmir -o double.ll
 </code></pre></div>
-<p>The pass names were checked in <code>Passes.td</code>. The <code>mlir-translate</code> flag is from memory. There is also a one-shot <code>--convert-to-llvm</code> pass that runs most of these together.</p>
+<p><em>Checked against source, not run.</em> Every pass name is defined in <code>Passes.td</code>, and <code>--mlir-to-llvmir</code> is registered by <code>mlir-translate</code>. The order matches the RUN lines of MLIR's own CPU integration tests, for example <code>Integration/Dialect/Linalg/CPU/matmul-vs-matvec.mlir</code>.</p>
+<p>Those tests also add two passes that <code>@double</code> does not need:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Pass</th>
+<th>Needed when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--expand-strided-metadata</code></td>
+<td>the code uses <code>memref.subview</code> or other ops that change strides or offsets. Run it before <code>finalize-memref-to-llvm</code></td>
+</tr>
+<tr>
+<td><code>--lower-affine</code></td>
+<td>the code uses <code>affine.for</code>, <code>affine.load</code> or affine maps. Run it before the <code>*-to-llvm</code> passes</td>
+</tr>
+</tbody>
+</table></div>
+<p>There is also a one-shot <code>--convert-to-llvm</code> pass that runs most of the <code>*-to-llvm</code> conversions together.</p>
 <h2>What the loop looks like after convert-scf-to-cf</h2>
-<p><em>Hand-written, not run.</em></p>
+<p><em>Hand-written, not run. The shape matches the CHECK lines in <code>convert-to-cfg.mlir</code>.</em></p>
 <div class="hl"><div><pre><span></span><code>  cf.br ^bb1(%c0 : index)
-^bb1(%i: index):
+^bb1(%i: index):  // 2 preds: ^bb0, ^bb2
   %cond = arith.cmpi slt, %i, %c8 : index
   cf.cond_br %cond, ^bb2, ^bb3
-^bb2:
+^bb2:  // pred: ^bb1
   // load, mulf, store
-  %next = arith.addi %i, %c1 : index
+  %next = arith.addi %i, %c1 overflow&lt;nsw&gt; : index
   cf.br ^bb1(%next : index)
-^bb3:
+^bb3:  // pred: ^bb1
   return
 </code></pre></div>
+<p>Two details are easy to miss. The pass marks the counter increment <code>overflow&lt;nsw&gt;</code> ("no signed wrap"), because a well-formed <code>scf.for</code> never overflows its induction variable. That flag survives into LLVM IR as <code>add nsw</code>, which helps LLVM's loop optimisations. The <code>// 2 preds</code> comments are printed by <code>mlir-opt</code> itself, to list each block's predecessors.</p>
 <pre class="mermaid">flowchart LR
   E0["entry"] --&gt; H["^bb1 header&lt;br/&gt;i &lt; 8 ?"]
   H --&gt;|"yes"| BD["^bb2 body&lt;br/&gt;i = i + 1"]
@@ -812,12 +842,14 @@ func.func @f(%x: i32) -&gt; i32 {
     X2 --&gt; AD
   end
   b --&gt;|"MulByTwoToAdd"| a</pre>
+<p>Why check only <code>getRhs()</code>? <code>arith.muli</code> has the <code>Commutative</code> trait, and the trait's folder (<code>OpTrait::impl::foldCommutative</code> in <code>mlir/lib/IR/Operation.cpp</code>) moves constant operands to the right-hand side. So after folding, <code>2 * x</code> is already <code>x * 2</code>, and one check covers both. A pattern that runs before any folding should check both sides.</p>
 <p>Two rules matter most:</p>
 <ul>
 <li>Return <code>failure()</code> <strong>without changing anything</strong> when the op does not match.</li>
 <li>Change IR <strong>only through the rewriter</strong>, so the driver knows what changed.</li>
 </ul>
 <h2>Running it from a pass</h2>
+<p><em>Hand-written, not compiled. <code>applyPatternsGreedily(Operation *, ...)</code> is declared in <code>GreedyPatternRewriteDriver.h</code>. The older name <code>applyPatternsAndFoldGreedily</code> is no longer in the tree.</em></p>
 <div class="hl"><div><pre><span></span><code><span class="kt">void</span><span class="w"> </span><span class="nf">runOnOperation</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="n">RewritePatternSet</span><span class="w"> </span><span class="n">patterns</span><span class="p">(</span><span class="o">&amp;</span><span class="n">getContext</span><span class="p">());</span>
 <span class="w">  </span><span class="n">patterns</span><span class="p">.</span><span class="n">add</span><span class="o">&lt;</span><span class="n">MulByTwoToAdd</span><span class="o">&gt;</span><span class="p">(</span><span class="o">&amp;</span><span class="n">getContext</span><span class="p">());</span>
@@ -838,6 +870,8 @@ func.func @f(%x: i32) -&gt; i32 {
 <li><code>mlir/include/mlir/IR/OpBase.td</code>, <code>mlir/include/mlir/IR/DialectBase.td</code></li>
 <li>A real example: <code>mlir/include/mlir/Dialect/Arith/IR/ArithOps.td</code></li>
 <li>The full walkthrough: <code>mlir/docs/Tutorials/Toy/Ch-2.md</code></li>
+<li><code>mlir/include/mlir/Interfaces/SideEffectInterfaces.td</code> (<code>Pure</code>), <code>mlir/include/mlir/Interfaces/InferTypeOpInterface.td</code> (<code>SameOperandsAndResultType</code>)</li>
+<li><code>mlir/tools/mlir-tblgen/OpFormatGen.cpp</code> (where <code>assemblyFormat</code> is checked)</li>
 </ul></details>
 <p>You do not write the C++ classes for a new op by hand. You describe the op in <strong>ODS</strong> (Operation Definition Specification), a TableGen file, and <code>mlir-tblgen</code> generates the C++: the class, accessors, builders, verifier, parser and printer.</p>
 <h2>Purpose and Scope</h2>
@@ -850,13 +884,18 @@ func.func @f(%x: i32) -&gt; i32 {
   O --&gt; CPP
   CPP --&gt; LIB["libCalc + registration in your mlir-opt"]</pre>
 <h2>The definition</h2>
-<p><em>Hand-written, not run.</em></p>
-<div class="hl"><div><pre><span></span><code>def Calc_Dialect : Dialect {
+<p><em>Hand-written, not run with <code>mlir-tblgen</code>. Trait names and include paths were checked against the source.</em></p>
+<div class="hl"><div><pre><span></span><code>include "mlir/IR/OpBase.td"
+include "mlir/Interfaces/SideEffectInterfaces.td"
+include "mlir/Interfaces/InferTypeOpInterface.td"
+
+def Calc_Dialect : Dialect {
   let name = "calc";
   let cppNamespace = "::calc";
 }
 
-def Calc_SquareOp : Op&lt;Calc_Dialect, "square", [Pure]&gt; {
+def Calc_SquareOp : Op&lt;Calc_Dialect, "square",
+                       [Pure, SameOperandsAndResultType]&gt; {
   let summary = "multiply a value by itself";
   let arguments = (ins AnyInteger:$input);
   let results = (outs AnyInteger:$result);
@@ -872,8 +911,16 @@ def Calc_SquareOp : Op&lt;Calc_Dialect, "square", [Pure]&gt; {
 </thead>
 <tbody>
 <tr>
-<td><code>Op&lt;Calc_Dialect, "square", [Pure]&gt;</code></td>
-<td>op named <code>calc.square</code>, with no side effects</td>
+<td><code>Op&lt;Calc_Dialect, "square", [...]&gt;</code></td>
+<td>op named <code>calc.square</code></td>
+</tr>
+<tr>
+<td><code>Pure</code></td>
+<td>no side effects, so unused results can be deleted and the op can be hoisted</td>
+</tr>
+<tr>
+<td><code>SameOperandsAndResultType</code></td>
+<td>the result has the same type as the operand. This is what lets the format print only one type</td>
 </tr>
 <tr>
 <td><code>arguments</code></td>
@@ -892,6 +939,34 @@ def Calc_SquareOp : Op&lt;Calc_Dialect, "square", [Pure]&gt; {
 <p>With that, this parses, verifies and prints:</p>
 <div class="hl"><div><pre><span></span><code>%y = calc.square %x : i32
 </code></pre></div>
+<h3>Why <code>SameOperandsAndResultType</code> is required</h3>
+<p>The format prints <code>type($input)</code> but never <code>type($result)</code>. When parsing, the generated parser has to know the result type from somewhere. Without the trait, <code>mlir-tblgen</code> rejects the definition with an error ending in:</p>
+<div class="hl"><div><pre><span></span><code>... is not buildable and a buildable type cannot be inferred
+</code></pre></div>
+<p>(This message is quoted from <code>OpFormatGen.cpp</code>; it was not produced by a local run.) There are three ways to fix it:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Fix</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>add <code>SameOperandsAndResultType</code> (used here)</td>
+<td>result type = operand type</td>
+</tr>
+<tr>
+<td>add <code>AllTypesMatch&lt;["input", "result"]&gt;</code></td>
+<td>same, but names the values explicitly</td>
+</tr>
+<tr>
+<td>print both types: <code>`:` type($input) `-&gt;` type($result)</code></td>
+<td>syntax becomes <code>calc.square %x : i32 -&gt; i32</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>An earlier version of this page left the trait out, so the definition would not have built.</p>
 <h2>What gets generated</h2>
 <pre class="mermaid">classDiagram
   class SquareOp {
@@ -909,13 +984,15 @@ def Calc_SquareOp : Op&lt;Calc_Dialect, "square", [Pure]&gt; {
 <ul>
 <li>Describe ops in ODS. <code>mlir-tblgen</code> writes the C++.</li>
 <li><code>arguments</code>, <code>results</code> and <code>assemblyFormat</code> give you accessors, a verifier and a syntax for free.</li>
-<li>Traits such as <code>Pure</code> tell passes what an op may do.</li>
+<li>Traits such as <code>Pure</code> tell passes what an op may do. Traits such as <code>SameOperandsAndResultType</code> also let the format omit types.</li>
+<li>Every type the parser needs must be printed or inferable, or <code>mlir-tblgen</code> rejects the op.</li>
 <li>A new dialect becomes useful once you add patterns that lower it to existing dialects.</li>
 </ul>
 <nav class="pager" aria-label="Page navigation"><a class="prev" href="#patterns"><span>Previous</span><b>6 Your First Rewrite Pattern</b></a><a class="next" href="#conversion"><span>Next</span><b>8 Dialect Conversion: Changing Types and Dialects Safely</b></a></nav></section>
 <section class="page" id="conversion" data-id="conversion" data-num="8" hidden><h1>Dialect Conversion: Changing Types and Dialects Safely</h1>
 <details class="relsrc"><summary>Relevant source files</summary><ul>
-<li><code>mlir/include/mlir/Transforms/DialectConversion.h</code> (<code>TypeConverter</code>, <code>ConversionTarget</code>, <code>ConversionPattern</code>, <code>applyPartialConversion</code>, <code>applyFullConversion</code>)</li>
+<li><code>mlir/include/mlir/Transforms/DialectConversion.h</code> (<code>TypeConverter</code>, <code>ConversionTarget</code>, <code>OpConversionPattern</code>, <code>applyPartialConversion</code>, <code>applyFullConversion</code>)</li>
+<li><code>mlir/lib/Transforms/Utils/DialectConversion.cpp</code> (the driver and its error messages)</li>
 </ul></details>
 <p>Greedy patterns (<a href="#patterns">page 6</a>) work when types stay the same. Lowering often <strong>changes types</strong> too, for example a memref becomes a struct of pointers. The <strong>dialect conversion</strong> framework handles that, and checks that nothing illegal is left at the end.</p>
 <h2>Purpose and Scope</h2>
@@ -952,9 +1029,25 @@ def Calc_SquareOp : Op&lt;Calc_Dialect, "square", [Pure]&gt; {
   L --&gt;|"yes"| K["keep"]
   L --&gt;|"no"| P{"a pattern converts it?"}
   P --&gt;|"yes"| C["rewrite, converting operand types&lt;br/&gt;with the TypeConverter"]
-  P --&gt;|"no"| F["conversion fails:&lt;br/&gt;failed to legalize operation"]</pre>
+  P --&gt;|"no"| F["conversion fails:&lt;br/&gt;failed to legalize operation 'calc.square'"]</pre>
+<h2>A conversion pattern</h2>
+<p>Inside a conversion, patterns derive from <code>OpConversionPattern</code>, not the <code>OpRewritePattern</code> of <a href="#patterns">page 6</a>. The difference is the extra <code>adaptor</code> argument. It holds the op's operands <strong>after</strong> type conversion, while <code>op</code> still shows the original operands. Always build new ops from the adaptor.</p>
+<p><em>Hand-written, not compiled. Class and method names were checked in <code>DialectConversion.h</code>.</em></p>
+<div class="hl"><div><pre><span></span><code><span class="k">struct</span><span class="w"> </span><span class="nc">SquareToMul</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="k">public</span><span class="w"> </span><span class="n">OpConversionPattern</span><span class="o">&lt;</span><span class="n">calc</span><span class="o">::</span><span class="n">SquareOp</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">using</span><span class="w"> </span><span class="n">OpConversionPattern</span><span class="o">::</span><span class="n">OpConversionPattern</span><span class="p">;</span>
+
+<span class="w">  </span><span class="n">LogicalResult</span>
+<span class="w">  </span><span class="nf">matchAndRewrite</span><span class="p">(</span><span class="n">calc</span><span class="o">::</span><span class="n">SquareOp</span><span class="w"> </span><span class="n">op</span><span class="p">,</span><span class="w"> </span><span class="n">OpAdaptor</span><span class="w"> </span><span class="n">adaptor</span><span class="p">,</span>
+<span class="w">                  </span><span class="n">ConversionPatternRewriter</span><span class="w"> </span><span class="o">&amp;</span><span class="n">rewriter</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">override</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">Value</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">adaptor</span><span class="p">.</span><span class="n">getInput</span><span class="p">();</span><span class="w">          </span><span class="c1">// already-converted operand</span>
+<span class="w">    </span><span class="n">rewriter</span><span class="p">.</span><span class="n">replaceOpWithNewOp</span><span class="o">&lt;</span><span class="n">arith</span><span class="o">::</span><span class="n">MulIOp</span><span class="o">&gt;</span><span class="p">(</span><span class="n">op</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">,</span><span class="w"> </span><span class="n">x</span><span class="p">);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">success</span><span class="p">();</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">};</span>
+</code></pre></div>
+<p><code>OpAdaptor</code> is <code>calc::SquareOp::Adaptor</code>, generated by ODS, so it has the same <code>getInput()</code> accessor as the op itself.</p>
 <h2>Skeleton</h2>
-<p><em>Hand-written, not run.</em></p>
+<p><em>Hand-written, not compiled.</em></p>
 <div class="hl"><div><pre><span></span><code><span class="n">ConversionTarget</span><span class="w"> </span><span class="nf">target</span><span class="p">(</span><span class="n">getContext</span><span class="p">());</span>
 <span class="n">target</span><span class="p">.</span><span class="n">addLegalDialect</span><span class="o">&lt;</span><span class="n">arith</span><span class="o">::</span><span class="n">ArithDialect</span><span class="o">&gt;</span><span class="p">();</span>
 <span class="n">target</span><span class="p">.</span><span class="n">addIllegalDialect</span><span class="o">&lt;</span><span class="n">calc</span><span class="o">::</span><span class="n">CalcDialect</span><span class="o">&gt;</span><span class="p">();</span>
@@ -969,19 +1062,21 @@ def Calc_SquareOp : Op&lt;Calc_Dialect, "square", [Pure]&gt; {
 <ul>
 <li>Use dialect conversion when types change or when you must guarantee nothing illegal remains.</li>
 <li><code>ConversionTarget</code> says what is legal, <code>TypeConverter</code> maps types, and patterns do the rewriting.</li>
-<li><code>failed to legalize operation</code> means no pattern handled that op.</li>
+<li>Conversion patterns derive from <code>OpConversionPattern</code> and read operands from the <code>adaptor</code>, which holds the type-converted values.</li>
+<li><code>failed to legalize operation 'dialect.op'</code> names the op that no pattern handled. <code>failed to legalize unresolved materialization</code> means the <code>TypeConverter</code> could not bridge an old type to a new one.</li>
 </ul>
 <nav class="pager" aria-label="Page navigation"><a class="prev" href="#ods"><span>Previous</span><b>7 Defining Your Own Dialect with ODS</b></a><a class="next" href="#tensors"><span>Next</span><b>9 Tensors, linalg and Bufferization</b></a></nav></section>
 <section class="page" id="tensors" data-id="tensors" data-num="9" hidden><h1>Tensors, linalg and Bufferization</h1>
 <details class="relsrc"><summary>Relevant source files</summary><ul>
 <li><code>mlir/include/mlir/Dialect/Linalg/IR/LinalgStructuredOps.td</code></li>
-<li><code>mlir/include/mlir/Dialect/Bufferization/Transforms/Passes.td</code> (<code>one-shot-bufferize</code>, <code>eliminate-empty-tensors</code>)</li>
+<li><code>mlir/include/mlir/Dialect/Bufferization/Transforms/Passes.td</code> (<code>one-shot-bufferize</code> and its <code>bufferize-function-boundaries</code> option, <code>eliminate-empty-tensors</code>)</li>
+<li><code>mlir/include/mlir/Dialect/Linalg/Passes.td</code> (<code>convert-linalg-to-loops</code>)</li>
 </ul></details>
 <p>Machine-learning compilers start from whole-array operations such as "matrix multiply". In MLIR these are <code>linalg</code> ops on <strong>tensors</strong>. Before code generation, <strong>bufferization</strong> turns tensors into memrefs, and the ops are lowered to loops.</p>
 <h2>Purpose and Scope</h2>
 <p>This page follows a matrix multiply from tensors to loops.</p>
 <h2>A matmul on tensors</h2>
-<p><em>Hand-written, not run.</em></p>
+<p><em>Hand-written, not run. The <code>linalg.matmul ins(...) outs(...)</code> form matches the tests in <code>mlir/test/Dialect/Linalg</code>.</em></p>
 <div class="hl"><div><pre><span></span><code>func.func @mm(%a: tensor&lt;4x8xf32&gt;, %b: tensor&lt;8x16xf32&gt;,
               %init: tensor&lt;4x16xf32&gt;) -&gt; tensor&lt;4x16xf32&gt; {
   %c = linalg.matmul ins(%a, %b : tensor&lt;4x8xf32&gt;, tensor&lt;8x16xf32&gt;)
@@ -996,6 +1091,13 @@ def Calc_SquareOp : Op&lt;Calc_Dialect, "square", [Pure]&gt; {
   B --&gt;|"one-shot-bufferize"| C["linalg.matmul on memrefs&lt;br/&gt;writes into a buffer"]
   C --&gt;|"convert-linalg-to-loops"| D["three nested scf.for loops&lt;br/&gt;with memref.load / arith.mulf / addf / store"]
   D --&gt;|"page 5 pipeline"| E["LLVM IR"]</pre>
+<h2>Bufferizing a whole function</h2>
+<p><code>@mm</code> takes tensors as arguments and returns a tensor. By default <code>one-shot-bufferize</code> does <strong>not</strong> touch function signatures, so those tensors would stay. To turn the arguments and result into memrefs as well, pass the option that MLIR's own tests use:</p>
+<div class="hl"><div><pre><span></span><code>mlir-opt mm.mlir \
+  --one-shot-bufferize="bufferize-function-boundaries" \
+  --convert-linalg-to-loops
+</code></pre></div>
+<p><em>Checked against source, not run.</em> Both pass names and the option are defined in <code>Passes.td</code>. The option string is copied from the RUN line of <code>mlir/test/Dialect/Bufferization/Transforms/one-shot-bufferize.mlir</code>. <code>Passes.td</code> describes the option as experimental.</p>
 <h2>What bufferization decides</h2>
 <pre class="mermaid">flowchart LR
   T["each tensor value"] --&gt; Q{"can it reuse an existing buffer&lt;br/&gt;without changing other readers?"}
@@ -1011,6 +1113,7 @@ def Calc_SquareOp : Op&lt;Calc_Dialect, "square", [Pure]&gt; {
 <ul>
 <li><code>linalg</code> describes whole-array computations. Tensors make them easy to transform.</li>
 <li>Bufferization (<code>one-shot-bufferize</code>) turns tensors into memrefs, in place when it can.</li>
+<li>Function arguments and results are only bufferized with <code>one-shot-bufferize="bufferize-function-boundaries"</code>.</li>
 <li><code>convert-linalg-to-loops</code> produces plain <code>scf.for</code> loops, which then follow the normal path to LLVM.</li>
 </ul>
 <nav class="pager" aria-label="Page navigation"><a class="prev" href="#conversion"><span>Previous</span><b>8 Dialect Conversion: Changing Types and Dialects Safely</b></a><a class="next" href="#debugging"><span>Next</span><b>10 Debugging, Testing and Next Steps</b></a></nav></section>
@@ -1025,14 +1128,14 @@ def Calc_SquareOp : Op&lt;Calc_Dialect, "square", [Pure]&gt; {
 <h2>When something goes wrong</h2>
 <pre class="mermaid">flowchart TB
   E["error or wrong output"] --&gt; V{"verifier error?&lt;br/&gt;op ... requires ..."}
-  V --&gt;|"yes"| V1["the pass printed just before it broke the IR:&lt;br/&gt;rerun with --mlir-print-ir-after-all"]
+  V --&gt;|"yes"| V1["find the pass that broke the IR:&lt;br/&gt;rerun with --mlir-print-ir-after-failure"]
   V --&gt;|"no"| L{"failed to legalize?"}
   L --&gt;|"yes"| L1["no pattern converts that op:&lt;br/&gt;add one, or mark it legal"]
   L --&gt;|"no"| W{"output just looks wrong?"}
   W --&gt;|"yes"| W1["bisect: run the pipeline one pass at a time&lt;br/&gt;and diff the IR"]</pre>
 <h2>Writing a test</h2>
 <p>MLIR tests are <code>.mlir</code> files run by <code>lit</code>, and checked with <code>FileCheck</code>:</p>
-<p><em>Hand-written, not run.</em></p>
+<p><em>Hand-written, not run with <code>lit</code>. It follows the style of the tests in <code>mlir/test/Dialect/Arith</code>.</em></p>
 <div class="hl"><div><pre><span></span><code>// RUN: mlir-opt %s --canonicalize | FileCheck %s
 
 // CHECK-LABEL: func @f
@@ -1043,6 +1146,7 @@ func.func @f(%x: i32) -&gt; i32 {
   return %y : i32
 }
 </code></pre></div>
+<p><code>CHECK-LABEL</code> matches the printed signature <code>func.func @f(%arg0: i32) -&gt; i32 {</code>. The printer renames function arguments to <code>%arg0</code>, <code>%arg1</code>, and so on, which is why the check says <code>%arg0</code> and not <code>%x</code>. <code>CHECK-NEXT</code> then requires that the very next line is the <code>return</code>, which proves the <code>addi</code> was folded away.</p>
 <h2>A learning path</h2>
 <pre class="mermaid">flowchart LR
   A["this tutorial"] --&gt; B["mlir/examples/toy&lt;br/&gt;Ch1 to Ch7"]
@@ -1051,7 +1155,7 @@ func.func @f(%x: i32) -&gt; i32 {
   D --&gt; E["study a real stack:&lt;br/&gt;IREE, torch-mlir, Triton"]</pre>
 <h2>Key Points</h2>
 <ul>
-<li>Use <code>--mlir-print-ir-after-all</code> to find the pass that broke the IR.</li>
+<li>Use <code>--mlir-print-ir-after-failure</code> to see the IR at the pass that failed, and <code>--mlir-print-ir-after-all</code> to watch the whole pipeline.</li>
 <li><code>failed to legalize</code> means a missing conversion pattern.</li>
 <li>Test with <code>lit</code> and <code>FileCheck</code>, like the files in <code>mlir/test</code>.</li>
 <li>The in-tree Toy tutorial is the best next step.</li>
@@ -1062,7 +1166,7 @@ func.func @f(%x: i32) -&gt; i32 {
 <li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/mlir/include/mlir/IR/Operation.h#L83-L86" target="_blank" rel="noopener">mlir/include/mlir/IR/Operation.h</a></li>
 <li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/mlir/include/mlir/IR/PatternMatch.h#L312-L314" target="_blank" rel="noopener">mlir/include/mlir/IR/PatternMatch.h</a></li>
 <li><a class="src" href="https://github.com/llvm/llvm-project/blob/a2171756dd5d690faf30bafe63810d1dc6cdb342/mlir/include/mlir/Transforms/DialectConversion.h#L1078-L1080" target="_blank" rel="noopener">mlir/include/mlir/Transforms/DialectConversion.h</a></li>
-<li>Related: <a href="../amd-ai-wiki/amd-ai-wiki.html#tools-behavioral-qa">AMD interview prep: Tools, behavioral and Q&amp;A</a>, <a href="../os-wiki/os-wiki.html#interview-qa">OS interview wiki: Interview Q&amp;A</a></li>
+<li>Related wikis: <a class="src" href="https://mgn-git.github.io/Learning-system-programming-wiki/operating-systems.html" target="_blank" rel="noopener">Operating Systems</a>, <a class="src" href="https://mgn-git.github.io/Learning-system-programming-wiki/llvm-backend-guide.html" target="_blank" rel="noopener">LLVM Backend guide</a></li>
 </ul></details>
 <p>These are the questions that come up most often in ML-compiler and MLIR interviews, grouped from basic to advanced, each with a short model answer you can say out loud in under a minute. Each group links to the page with the detail.</p>
 <h2>Purpose and Scope</h2>
@@ -1080,43 +1184,43 @@ func.func @f(%x: i32) -&gt; i32 {
 <p><strong>3. What does "progressive lowering" mean and why does it matter?</strong> Lowering one abstraction at a time: graph → <code>linalg</code> on tensors → bufferized <code>memref</code> → loops and vectors → <code>llvm</code>. Each optimization runs at the level where it is easiest and legal, and you never lower before you have used the information.</p>
 <p><strong>4. Does MLIR replace LLVM?</strong> No. MLIR usually ends at the <code>llvm</code> dialect and <code>mlir-translate</code> produces LLVM IR, which the normal LLVM backend compiles. MLIR handles the levels above LLVM IR.</p>
 <p><strong>5. What is a dialect?</strong> A namespace of ops, types, attributes and interfaces at one level of abstraction, for example <code>arith</code>, <code>scf</code>, <code>linalg</code>, <code>gpu</code>, <code>llvm</code>. Dialects can be mixed in one module.</p>
-<h2>IR structure (IR structure)</h2>
+<h2>IR structure (<a href="#reading-ir">Reading MLIR</a>)</h2>
 <p><strong>6. Describe the IR structure.</strong> Operations contain regions, regions contain blocks, blocks contain operations. This nesting is recursive. Ops have operands, results, attributes and properties, regions, successors and a location. Values are SSA.</p>
 <p><strong>7. How does MLIR represent phi nodes?</strong> As block arguments. A branch passes values to the successor's arguments, for example <code>cf.br ^bb1(%v : i32)</code>.</p>
 <p><strong>8. Traits vs interfaces?</strong> A trait is a static property such as <code>Pure</code>, <code>Terminator</code> or <code>IsolatedFromAbove</code>. An interface is an abstract API such as <code>LoopLikeOpInterface</code> or <code>TilingInterface</code> that ops implement so generic passes can work on them. Interfaces avoid writing a separate pass for every dialect.</p>
 <p><strong>9. What does <code>IsolatedFromAbove</code> give you?</strong> The op's regions cannot use values defined outside it, so the pass manager can process such ops, functions in particular, in parallel safely.</p>
 <p><strong>10. Tensor vs memref?</strong> A tensor is an immutable value with no address and no aliasing. A memref is a mutable buffer with a layout (strides and offset) and a memory space. Transformations are done on tensors, and bufferization then turns them into memrefs.</p>
 <p><strong>11. What is the generic op syntax and when do you use it?</strong> <code>"dialect.op"(%a) &lt;{props}&gt; {attrs} : (types) -&gt; type</code>. Every op supports it. Use it, with <code>--mlir-print-op-generic</code>, to see an op's real structure when the custom syntax hides it.</p>
-<h2>ODS (ODS and TableGen)</h2>
+<h2>ODS (<a href="#ods">Defining a dialect</a>)</h2>
 <p><strong>12. How do you define a new op?</strong> In ODS/TableGen: <code>def MyOp : MyDialect_Op&lt;"name", [traits]&gt;</code> with <code>arguments</code>, <code>results</code>, optional <code>regions</code>, and an <code>assemblyFormat</code>, <code>hasVerifier</code>, <code>hasFolder</code>, <code>hasCanonicalizer</code> as needed. <code>mlir-tblgen -gen-op-decls/-gen-op-defs</code> generates the C++ class.</p>
 <p><strong>13. Fold vs canonicalization pattern?</strong> <code>fold</code> may return only an existing value or a constant attribute, or update the op in place. It cannot create ops. Canonicalization patterns can create and erase ops. Both must be target-independent simplifications toward one canonical form.</p>
 <p><strong>14. What is DRR?</strong> Declarative Rewrite Rules: <code>Pat&lt;(src dag), (result dag)&gt;</code> in TableGen, used for simple tree rewrites. Complex logic goes in C++ <code>OpRewritePattern</code>s. PDLL is the newer pattern language.</p>
-<h2>Passes and patterns (Passes and patterns)</h2>
+<h2>Passes and patterns (<a href="#mlir-opt">mlir-opt</a>, <a href="#patterns">Rewrite patterns</a>)</h2>
 <p><strong>15. How do you write a rewrite pattern?</strong> Subclass <code>OpRewritePattern&lt;SomeOp&gt;</code> and implement <code>matchAndRewrite(op, rewriter)</code>. Check conditions and return <code>failure()</code> <em>without modifying anything</em> if it does not apply. Otherwise rewrite only through the rewriter (<code>replaceOpWithNewOp</code>, <code>eraseOp</code>, <code>modifyOpInPlace</code>) and return <code>success()</code>.</p>
 <p><strong>16. Why must IR changes go through the rewriter?</strong> The driver tracks every change through rewriter notifications to keep its worklist up to date, and in dialect conversion to be able to roll changes back. Direct mutation leads to stale worklists, missed rewrites or crashes.</p>
 <p><strong>17. How does the greedy pattern driver work?</strong> It keeps a worklist of ops. For each op it tries folding and then patterns in benefit order, erases dead ops, and re-adds modified ops and their users, until nothing changes or an iteration limit is reached. <code>canonicalize</code> is this driver run with every op's canonicalization patterns.</p>
 <p><strong>18. What is pass anchoring?</strong> The op type a pass runs on, for example <code>func.func</code> or <code>builtin.module</code>. A pass may only modify that op and what is nested inside it. Nesting is explicit in pipelines: <code>builtin.module(func.func(cse))</code>.</p>
 <p><strong>19. What happens if two patterns undo each other?</strong> The greedy driver oscillates, hits its iteration limit and reports that it did not converge. Fix it by making the patterns agree on one canonical direction.</p>
-<h2>Dialect conversion (Dialect conversion)</h2>
+<h2>Dialect conversion (<a href="#conversion">Dialect conversion</a>)</h2>
 <p><strong>20. How does lowering between dialects work?</strong> With dialect conversion: a <code>ConversionTarget</code> (which ops and dialects are legal), <code>ConversionPattern</code>s (how to rewrite illegal ops), and a <code>TypeConverter</code> (how types map), run with <code>applyPartialConversion</code> or <code>applyFullConversion</code>.</p>
-<p><strong>21. Partial vs full conversion?</strong> Partial leaves ops it does not know about untouched and fails only if illegal ops remain. Full requires every op to be legal at the end. Both roll back on failure.</p>
+<p><strong>21. Partial vs full conversion?</strong> Partial leaves ops it does not know about untouched and fails only if illegal ops remain. Full requires every op to be legal at the end. By default both can roll back pattern applications on failure. <code>ConversionConfig::allowPatternRollback</code> (default <code>true</code>) can turn this off for speed, which some passes expose as an <code>allow-pattern-rollback=0</code> option.</p>
 <p><strong>22. What is <code>OpAdaptor</code>?</strong> It gives a conversion pattern the operands <em>after</em> type conversion. Use <code>adaptor.getX()</code>, not <code>op.getX()</code>.</p>
 <p><strong>23. What is <code>unrealized_conversion_cast</code> and what does a leftover one mean?</strong> A temporary cast the framework inserts to bridge converted and unconverted values. <code>reconcile-unrealized-casts</code> removes pairs that cancel. A leftover one means some producer or user was never converted, so a pattern or pass is missing.</p>
 <p><strong>24. What does a memref lower to in LLVM?</strong> A descriptor struct containing the allocated pointer, aligned pointer, offset, sizes[] and strides[]. An element address is aligned + offset + Σ indexᵢ·strideᵢ.</p>
-<h2>Lowering and bufferization (Lowering pipeline, Bufferization)</h2>
+<h2>Lowering and bufferization (<a href="#lowering">Lowering</a>, <a href="#tensors">Tensors and bufferization</a>)</h2>
 <p><strong>25. Walk a matmul from tensors to machine code.</strong> <code>linalg.matmul</code> on tensors, then tile/fuse/vectorize. Then <code>one-shot-bufferize</code> produces <code>linalg</code> on memrefs, <code>convert-linalg-to-loops</code> (or vectorization) produces <code>scf</code> loops, <code>convert-scf-to-cf</code> produces a CFG, <code>convert-to-llvm</code> and <code>reconcile-unrealized-casts</code> produce the <code>llvm</code> dialect, <code>mlir-translate --mlir-to-llvmir</code> produces LLVM IR, and <code>llc</code> produces machine code.</p>
 <p><strong>26. What is bufferization?</strong> Converting tensor values into memref buffers, deciding which updates can reuse a buffer in place and which need an allocation and a copy.</p>
 <p><strong>27. How does One-Shot Bufferize decide in-place vs copy?</strong> It analyses each writable operand for a read-after-write conflict, meaning the original value is still read after the would-be in-place write. If there is no conflict, it bufferizes in place. If there is one, it allocates and copies.</p>
 <p><strong>28. What is destination-passing style and why does it help?</strong> Ops take an <code>outs</code> destination operand and return a result tied to it. The tie tells the bufferizer the result may reuse the destination's buffer, so chains like <code>empty → fill → matmul</code> end up in one allocation.</p>
 <p><strong>29. Why bufferize late?</strong> On tensors there is no aliasing, so fusion, tiling, CSE and reordering are easy and obviously legal. On memrefs every transformation needs alias and memory-effect reasoning.</p>
-<h2>Codegen (Codegen transforms)</h2>
+<h2>Codegen (<a href="#tensors">Tensors and linalg</a>)</h2>
 <p><strong>30. Why tile?</strong> To fit working sets in caches or on-chip memory and reuse each loaded element many times, which raises arithmetic intensity. Tiling also exposes parallel tiles that can be spread across cores or threads.</p>
 <p><strong>31. What is <code>TilingInterface</code>?</strong> An interface that exposes an op's iteration domain, iterator types and a "compute this tile" method, so one generic tiling and tile-and-fuse driver works for every op that implements it, including <code>linalg</code> ops and custom ops.</p>
 <p><strong>32. What is tile-and-fuse?</strong> Tile the final consumer, then compute the needed producer slices inside the same tile loop, so intermediate tensors stay in fast memory and never reach DRAM.</p>
 <p><strong>33. <code>scf.for</code> vs <code>scf.forall</code>?</strong> <code>scf.forall</code> is parallel with disjoint per-iteration writes, and maps to threads, blocks or cores. <code>scf.for</code> is sequential with loop-carried <code>iter_args</code>, which suits reductions.</p>
 <p><strong>34. How does vectorization work in MLIR?</strong> <code>linalg</code> ops are rewritten to <code>vector.transfer_read</code> + vector arithmetic or <code>vector.contract</code> + <code>vector.transfer_write</code>. Vector lowering then unrolls to native widths, maps contractions to FMAs or intrinsics, and <code>convert-vector-to-llvm</code> emits LLVM vectors.</p>
 <p><strong>35. What is the transform dialect?</strong> IR that scripts transformations on handles to payload ops, for example match a matmul, tile it 32×32 with <code>forall</code>, fuse the fill into it, vectorize. It separates the schedule from the algorithm, as in Halide/TVM, and runs with <code>--transform-interpreter</code>.</p>
-<h2>Ecosystem (ML compilers)</h2>
+<h2>Ecosystem</h2>
 <p><strong>36. Name MLIR-based ML compilers and what they do.</strong> torch-mlir (PyTorch → <code>torch</code> dialect → <code>linalg</code>/<code>tosa</code>), StableHLO (portable JAX/TF op set), TOSA (small, precisely specified NPU-friendly op set), IREE (end-to-end compiler: dispatch regions + per-target codegen + HAL runtime), Triton (tile-level GPU kernel DSL, generated by TorchInductor), onnx-mlir, and vendor NPU stacks such as MLIR-AIE.</p>
 <p><strong>37. Why do vendors like TOSA or StableHLO as input?</strong> They are small, versioned and precisely specified, so a vendor supports a few dozen ops instead of thousands of changing framework ops.</p>
 <h2>Design scenarios</h2>
@@ -1135,7 +1239,7 @@ func.func @f(%x: i32) -&gt; i32 {
   </div>
 </div>
 <div class="foot">
-  MLIR snippets are hand-written and were not run: <code>mlir-opt</code> was not built locally. Pass names and C++ class names were checked against llvm/llvm-project commit <code>a2171756dd5d690faf30bafe63810d1dc6cdb342</code>.
+  MLIR, TableGen and C++ snippets are hand-written and were not run or compiled: <code>mlir-opt</code> was not built locally. Pass names, flags, op names and C++ APIs were checked against llvm/llvm-project commit <code>8af3a6feb8f9fdf08fbfb45df7bebfbc2533bb76</code>, and pipelines were compared with MLIR&#8217;s own tests.
   Written in the DeepWiki page format; not hosted by or affiliated with DeepWiki.
 </div>
 <script>
