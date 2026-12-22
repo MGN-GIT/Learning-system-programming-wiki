@@ -241,6 +241,30 @@ details.relsrc li { margin: 2px 0; }
 <td>11</td>
 <td><a href="#interview-qa">Interview questions</a>, for review</td>
 </tr>
+<tr>
+<td></td>
+<td><strong>Part II: MLIR development</strong> (intermediate; each page ends with a hands-on project)</td>
+</tr>
+<tr>
+<td>12</td>
+<td><a href="#internals">MLIR internals</a>: context, <code>Operation</code>, values, regions, symbols (Project 1: IR statistics pass)</td>
+</tr>
+<tr>
+<td>13</td>
+<td><a href="#pass-infra">Pass infrastructure</a>: <code>Passes.td</code>, nesting, analyses, instrumentation (Project 2: constant folding)</td>
+</tr>
+<tr>
+<td>14</td>
+<td><a href="#rewriting">Advanced rewriting</a>: benefits, fold vs canonicalize, DRR, PDLL (Project 4: strength reduction)</td>
+</tr>
+<tr>
+<td>15</td>
+<td><a href="#ods-internals">Interfaces, traits and ODS internals</a>: verifiers, folders, custom types (Project 3: the <code>calc</code> dialect)</td>
+</tr>
+<tr>
+<td>16</td>
+<td><a href="#advanced-conversion">Advanced dialect conversion</a>: type converters, materializations, signatures (Projects 5 and 6)</td>
+</tr>
 </tbody>
 </table></div>
 <blockquote>
@@ -1233,7 +1257,1051 @@ func.func @f(%x: i32) -&gt; i32 {
 <li>Know cold: IR structure, tensor vs memref, <code>linalg</code> indexing maps and iterator types, patterns plus rewriter rules, conversion target/patterns/type converter, One-Shot bufferization and DPS, tiling and tile-and-fuse, vectorization, the transform dialect.</li>
 <li>Have one end-to-end pipeline and one NPU-backend design memorized.</li>
 </ul>
-<nav class="pager" aria-label="Page navigation"><a class="prev" href="#debugging"><span>Previous</span><b>10 Debugging, Testing and Next Steps</b></a></nav></section>
+<nav class="pager" aria-label="Page navigation"><a class="prev" href="#debugging"><span>Previous</span><b>10 Debugging, Testing and Next Steps</b></a><a class="next" href="#internals"><span>Next</span><b>12 MLIR Internals: How the IR Is Stored</b></a></nav></section>
+<section class="page" id="internals" data-id="internals" data-num="12" hidden><h1>MLIR Internals: How the IR Is Stored</h1>
+<details class="relsrc"><summary>Relevant source files</summary><ul>
+<li><code>mlir/include/mlir/IR/MLIRContext.h</code> (<code>MLIRContext</code>)</li>
+<li><code>mlir/include/mlir/Support/StorageUniquer.h</code> (<code>StorageUniquer</code>)</li>
+<li><code>mlir/include/mlir/IR/Operation.h</code> (<code>Operation</code>), <code>mlir/include/mlir/IR/OpDefinition.h</code> (<code>OpState</code>, <code>Op&lt;&gt;</code>)</li>
+<li><code>mlir/include/mlir/IR/Value.h</code> (<code>Value</code>, <code>OpResult</code>, <code>BlockArgument</code>, <code>OpOperand</code>)</li>
+<li><code>mlir/include/mlir/IR/Region.h</code>, <code>mlir/include/mlir/IR/Block.h</code></li>
+<li><code>mlir/include/mlir/IR/TypeSupport.h</code> (<code>TypeStorage</code>), <code>mlir/include/mlir/IR/AttributeSupport.h</code> (<code>AttributeStorage</code>)</li>
+<li><code>mlir/include/mlir/IR/SymbolTable.h</code>, <code>mlir/include/mlir/IR/Diagnostics.h</code>, <code>mlir/include/mlir/IR/WalkResult.h</code> (<code>WalkResult</code>), <code>mlir/include/mlir/Support/TypeID.h</code></li>
+</ul></details>
+<p><a href="#reading-ir">Page 2</a> showed how MLIR <strong>looks</strong> as text. This page shows how it is <strong>stored</strong> in memory as C++ objects, which is what you work with when you write a pass. It is the first page of Part II, "MLIR development".</p>
+<blockquote>
+<p><strong>Level: intermediate.</strong> You should know C++ classes and pointers, and have read pages 2 and 6. <em>All C++ on this page is hand-written and was not compiled. Every class and method name was checked in the headers listed above, at llvm/llvm-project commit <code>8af3a6feb8f9</code>.</em></p>
+</blockquote>
+<h2>Purpose and Scope</h2>
+<p>This page covers:
+- <code>MLIRContext</code>, the owner of everything that is shared
+- <code>Operation</code>, and the thin <code>Op</code> classes such as <code>arith::AddIOp</code> that wrap it
+- <code>Value</code>, <code>OpResult</code>, <code>BlockArgument</code> and use lists
+- <code>Region</code> and <code>Block</code>
+- Why types and attributes are compared by pointer (<code>StorageUniquer</code>)
+- Symbols, locations and diagnostics
+- <strong>Project 1:</strong> walk a module and print statistics about it</p>
+<h2>The object graph</h2>
+<pre class="mermaid">flowchart TB
+  CTX["MLIRContext&lt;br/&gt;owns dialects, types, attributes"] -.-&gt;|"uniques"| TY["Type / Attribute&lt;br/&gt;pointer to immutable storage"]
+  MOD["Operation: builtin.module"] --&gt; R1["Region"]
+  R1 --&gt; B1["Block"]
+  B1 --&gt; F["Operation: func.func"]
+  F --&gt; R2["Region"]
+  R2 --&gt; B2["Block&lt;br/&gt;arguments are BlockArguments"]
+  B2 --&gt; O1["Operation: arith.addi"]
+  O1 --&gt; RES["OpResult"]
+  RES --&gt;|"use list"| U["OpOperand of a later op"]
+  O1 -.-&gt;|"result type"| TY</pre>
+<p>There are two kinds of object:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Examples</th>
+<th>Owned by</th>
+<th>Lifetime</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>IR objects</strong></td>
+<td><code>Operation</code>, <code>Region</code>, <code>Block</code>, <code>OpOperand</code></td>
+<td>their parent: an op owns its regions, a region owns its blocks, a block owns its ops</td>
+<td>until erased</td>
+</tr>
+<tr>
+<td><strong>Uniqued objects</strong></td>
+<td><code>Type</code>, <code>Attribute</code>, <code>Location</code></td>
+<td>the <code>MLIRContext</code></td>
+<td>as long as the context</td>
+</tr>
+</tbody>
+</table></div>
+<h2>MLIRContext</h2>
+<p>The context holds the loaded dialects and every uniqued type and attribute. Everything else needs one.</p>
+<div class="hl"><div><pre><span></span><code><span class="n">MLIRContext</span><span class="w"> </span><span class="n">ctx</span><span class="p">;</span>
+<span class="n">ctx</span><span class="p">.</span><span class="n">loadDialect</span><span class="o">&lt;</span><span class="n">func</span><span class="o">::</span><span class="n">FuncDialect</span><span class="p">,</span><span class="w"> </span><span class="n">arith</span><span class="o">::</span><span class="n">ArithDialect</span><span class="o">&gt;</span><span class="p">();</span>
+<span class="n">Type</span><span class="w"> </span><span class="n">i32</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">IntegerType</span><span class="o">::</span><span class="n">get</span><span class="p">(</span><span class="o">&amp;</span><span class="n">ctx</span><span class="p">,</span><span class="w"> </span><span class="mi">32</span><span class="p">);</span><span class="w">   </span><span class="c1">// uniqued in ctx</span>
+</code></pre></div>
+<p>Two <code>IntegerType::get(&amp;ctx, 32)</code> calls return the <strong>same</strong> pointer. That is why <code>t1 == t2</code> on types is a pointer comparison, and why it is very cheap.</p>
+<pre class="mermaid">flowchart LR
+  G1["IntegerType::get(ctx, 32)"] --&gt; SU["StorageUniquer&lt;br/&gt;hash the key, look it up"]
+  G2["IntegerType::get(ctx, 32)"] --&gt; SU
+  SU --&gt; ST["one IntegerTypeStorage&lt;br/&gt;width = 32"]</pre>
+<p>Each type has a storage class that derives from <code>TypeStorage</code>, and each attribute one that derives from <code>AttributeStorage</code>. The storage holds the key (here the width) and is never mutated. When you define a custom type in ODS (<a href="#ods-internals">page 15</a>), <code>mlir-tblgen</code> writes the storage class for you.</p>
+<h2>Operation and Op</h2>
+<p>There is only <strong>one</strong> C++ class for every op in every dialect: <code>Operation</code>. It holds the name, operands, results, attributes, properties, regions, successors and location.</p>
+<p>Classes like <code>arith::AddIOp</code> are thin, typed <strong>views</strong> over an <code>Operation *</code>. They hold only that pointer (they derive from <code>OpState</code>), so they are passed by value.</p>
+<pre class="mermaid">classDiagram
+  class Operation {
+    +getName()
+    +getOperands()
+    +getResults()
+    +getRegions()
+    +getLoc()
+    +erase()
+  }
+  class OpState {
+    -Operation* state
+    +getOperation()
+  }
+  class AddIOp {
+    +getLhs() Value
+    +getRhs() Value
+    +getResult() Value
+  }
+  OpState &lt;|-- AddIOp
+  OpState --&gt; Operation</pre>
+<p>Converting between the two:</p>
+<div class="hl"><div><pre><span></span><code><span class="n">Operation</span><span class="w"> </span><span class="o">*</span><span class="n">op</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">...;</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">auto</span><span class="w"> </span><span class="n">add</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">dyn_cast</span><span class="o">&lt;</span><span class="n">arith</span><span class="o">::</span><span class="n">AddIOp</span><span class="o">&gt;</span><span class="p">(</span><span class="n">op</span><span class="p">))</span><span class="w"> </span><span class="p">{</span><span class="w">   </span><span class="c1">// typed view, or null</span>
+<span class="w">  </span><span class="n">Value</span><span class="w"> </span><span class="n">lhs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">add</span><span class="p">.</span><span class="n">getLhs</span><span class="p">();</span><span class="w">                     </span><span class="c1">// generated accessor</span>
+<span class="w">  </span><span class="n">Operation</span><span class="w"> </span><span class="o">*</span><span class="n">same</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">add</span><span class="p">.</span><span class="n">getOperation</span><span class="p">();</span><span class="w">         </span><span class="c1">// back to the raw op</span>
+<span class="p">}</span>
+</code></pre></div>
+<p><code>dyn_cast</code>, <code>isa</code> and <code>cast</code> work on <code>Operation *</code>, <code>Type</code>, <code>Attribute</code> and <code>Value</code> in the same way as in LLVM.</p>
+<h2>Values and use lists</h2>
+<p>A <code>Value</code> is either an <code>OpResult</code> (produced by an op) or a <code>BlockArgument</code> (an argument of a block, like <code>%arg0</code> or a loop counter).</p>
+<pre class="mermaid">flowchart LR
+  subgraph def["definition"]
+    A["%a = arith.constant 1&lt;br/&gt;OpResult 0"]
+  end
+  subgraph uses["uses"]
+    U1["arith.addi %a, %x&lt;br/&gt;OpOperand 0"]
+    U2["arith.muli %a, %a&lt;br/&gt;OpOperand 0 and 1"]
+  end
+  A --&gt;|"use list"| U1
+  A --&gt;|"use list"| U2</pre>
+<p>Every operand slot is an <code>OpOperand</code>, linked into the use list of the value it reads. This makes common queries cheap:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>You want</th>
+<th>Call</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>the op that defines <code>v</code> (null for a block argument)</td>
+<td><code>v.getDefiningOp()</code></td>
+</tr>
+<tr>
+<td>every user of <code>v</code></td>
+<td><code>v.getUsers()</code></td>
+</tr>
+<tr>
+<td>replace every use of <code>old</code> with <code>new</code></td>
+<td><code>old.replaceAllUsesWith(new)</code></td>
+</tr>
+<tr>
+<td>check whether <code>v</code> is unused</td>
+<td><code>v.use_empty()</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Inside a pattern, use the rewriter (<code>rewriter.replaceAllUsesWith</code>) instead of calling these directly (<a href="#patterns">page 6</a>).</p>
+<h2>Regions and blocks</h2>
+<p>A <code>Region</code> is a list of <code>Block</code>s. A <code>Block</code> is a list of <code>Operation</code>s plus its <code>BlockArgument</code>s. The last op of a block is normally a <strong>terminator</strong> (<code>func.return</code>, <code>scf.yield</code>, <code>cf.br</code>).</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>SSA dominance</strong></td>
+<td>a value can be used only where its definition dominates the use</td>
+</tr>
+<tr>
+<td><strong>IsolatedFromAbove</strong></td>
+<td>ops inside the region cannot use values defined outside it (<code>func.func</code> has this trait)</td>
+</tr>
+<tr>
+<td><strong>Graph regions</strong></td>
+<td>some ops (for example <code>builtin.module</code>) have regions where order does not matter</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>IsolatedFromAbove</code> is what lets the pass manager run on different functions at the same time (<a href="#pass-infra">page 13</a>).</p>
+<h2>Symbols</h2>
+<p>Functions and globals are referred to by <strong>name</strong>, not by SSA value: <code>func.call @helper</code>. The op that defines <code>@helper</code> is a <strong>symbol</strong>, and the enclosing op with the <code>SymbolTable</code> trait (usually <code>builtin.module</code>) is where the name lives.</p>
+<div class="hl"><div><pre><span></span><code><span class="k">auto</span><span class="w"> </span><span class="n">callee</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">SymbolTable</span><span class="o">::</span><span class="n">lookupNearestSymbolFrom</span><span class="o">&lt;</span><span class="n">func</span><span class="o">::</span><span class="n">FuncOp</span><span class="o">&gt;</span><span class="p">(</span>
+<span class="w">    </span><span class="n">callOp</span><span class="p">,</span><span class="w"> </span><span class="n">callOp</span><span class="p">.</span><span class="n">getCalleeAttr</span><span class="p">());</span>
+</code></pre></div>
+<p>Because calls use names, you can delete or rename a function without walking SSA use lists. Calls use the <code>SymbolTable</code> instead.</p>
+<h2>Locations and diagnostics</h2>
+<p>Every op has a <code>Location</code>, such as a file, line and column, a name, or a fused list of several locations. Diagnostics are attached to it:</p>
+<div class="hl"><div><pre><span></span><code><span class="k">return</span><span class="w"> </span><span class="n">op</span><span class="o">-&gt;</span><span class="n">emitOpError</span><span class="p">(</span><span class="s">"expects a positive width, got "</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">width</span><span class="p">;</span>
+</code></pre></div>
+<p><code>emitOpError</code> returns an <code>InFlightDiagnostic</code>. The message is printed when it goes out of scope, and it converts to <code>failure()</code>, so the line above both reports and fails. <code>mlir-opt --verify-diagnostics</code> matches these messages against <code>// expected-error</code> comments in tests (<a href="#debugging">page 10</a>).</p>
+<h2>Walking the IR</h2>
+<p><code>Operation::walk</code> visits every nested op. The callback's parameter type filters what is visited, and a <code>WalkResult</code> can stop or skip the walk:</p>
+<div class="hl"><div><pre><span></span><code><span class="k">module</span><span class="o">-&gt;</span><span class="n">walk</span><span class="p">([</span><span class="o">&amp;</span><span class="p">](</span><span class="n">arith</span><span class="o">::</span><span class="n">AddIOp</span><span class="w"> </span><span class="n">add</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="cm">/* every arith.addi */</span><span class="w"> </span><span class="p">});</span>
+
+<span class="k">module</span><span class="o">-&gt;</span><span class="n">walk</span><span class="p">([</span><span class="o">&amp;</span><span class="p">](</span><span class="n">Operation</span><span class="w"> </span><span class="o">*</span><span class="n">op</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">isa</span><span class="o">&lt;</span><span class="n">func</span><span class="o">::</span><span class="n">FuncOp</span><span class="o">&gt;</span><span class="p">(</span><span class="n">op</span><span class="p">)</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">op</span><span class="o">-&gt;</span><span class="n">getNumRegions</span><span class="p">()</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">WalkResult</span><span class="o">::</span><span class="n">skip</span><span class="p">();</span><span class="w">          </span><span class="c1">// do not visit children</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">op</span><span class="o">-&gt;</span><span class="n">hasAttr</span><span class="p">(</span><span class="s">"stop"</span><span class="p">))</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">WalkResult</span><span class="o">::</span><span class="n">interrupt</span><span class="p">();</span><span class="w">     </span><span class="c1">// stop the whole walk</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">WalkResult</span><span class="o">::</span><span class="n">advance</span><span class="p">();</span>
+<span class="p">});</span>
+</code></pre></div>
+<p>Walks are post-order by default: an op's children are visited before the op itself.</p>
+<p>Never erase the op you are currently visiting inside a plain walk unless you know the walk order allows it. Collect the ops first and erase them afterwards, or use a pattern (<a href="#patterns">page 6</a>).</p>
+<h2>Project 1: an IR statistics pass</h2>
+<p><strong>Problem.</strong> Write a pass <code>print-ir-stats</code> that counts, for each function, the number of ops per dialect, the number of blocks, and the deepest region nesting. Then it reports the counts as remarks.</p>
+<p><strong>Background.</strong> This page plus <a href="#patterns">page 6</a> for the pass skeleton. <a href="#pass-infra">Page 13</a> explains the pass boilerplate in full.</p>
+<p><strong>Input</strong> (illustrative):</p>
+<div class="hl"><div><pre><span></span><code>func.func @f(%n: index) -&gt; i32 {
+  %c0 = arith.constant 0 : index
+  %c1 = arith.constant 1 : index
+  %z = arith.constant 0 : i32
+  %r = scf.for %i = %c0 to %n step %c1 iter_args(%a = %z) -&gt; (i32) {
+    %v = arith.index_cast %i : index to i32
+    %s = arith.addi %a, %v : i32
+    scf.yield %s : i32
+  }
+  return %r : i32
+}
+</code></pre></div>
+<p><strong>Expected output</strong> (illustrative, hand-counted):</p>
+<div class="hl"><div><pre><span></span><code>remark: @f: arith=5 func=1 scf=2, blocks=2, max region depth=2
+</code></pre></div>
+<p>Dialects are printed in alphabetical order, so the output is the same on every run.</p>
+<p>The counts: arith has 3 constants, 1 <code>index_cast</code> and 1 <code>addi</code>. scf has <code>for</code> and <code>yield</code>. func has <code>return</code>; the walk is run on the function's body, so <code>func.func</code> itself is not counted.</p>
+<p><strong>Implementation</strong> (not compiled):</p>
+<div class="hl"><div><pre><span></span><code><span class="k">struct</span><span class="w"> </span><span class="nc">IRStatsPass</span>
+<span class="w">    </span><span class="o">:</span><span class="w"> </span><span class="n">PassWrapper</span><span class="o">&lt;</span><span class="n">IRStatsPass</span><span class="p">,</span><span class="w"> </span><span class="n">OperationPass</span><span class="o">&lt;</span><span class="n">func</span><span class="o">::</span><span class="n">FuncOp</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="n">MLIR_DEFINE_EXPLICIT_INTERNAL_INLINE_TYPE_ID</span><span class="p">(</span><span class="n">IRStatsPass</span><span class="p">)</span>
+<span class="w">  </span><span class="n">StringRef</span><span class="w"> </span><span class="n">getArgument</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">final</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="s">"print-ir-stats"</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="n">runOnOperation</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">func</span><span class="o">::</span><span class="n">FuncOp</span><span class="w"> </span><span class="n">fn</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">getOperation</span><span class="p">();</span>
+<span class="w">    </span><span class="c1">// std::map keeps keys sorted. llvm::StringMap iterates in an</span>
+<span class="w">    </span><span class="c1">// unspecified order, which would make the remark (and the test) flaky.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">map</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="p">,</span><span class="w"> </span><span class="kt">unsigned</span><span class="o">&gt;</span><span class="w"> </span><span class="n">perDialect</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">unsigned</span><span class="w"> </span><span class="n">blocks</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">maxDepth</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+
+<span class="w">    </span><span class="n">fn</span><span class="p">.</span><span class="n">getBody</span><span class="p">().</span><span class="n">walk</span><span class="p">([</span><span class="o">&amp;</span><span class="p">](</span><span class="n">Operation</span><span class="w"> </span><span class="o">*</span><span class="n">op</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="n">perDialect</span><span class="p">[</span><span class="n">op</span><span class="o">-&gt;</span><span class="n">getName</span><span class="p">().</span><span class="n">getDialectNamespace</span><span class="p">().</span><span class="n">str</span><span class="p">()]</span><span class="o">++</span><span class="p">;</span>
+<span class="w">      </span><span class="kt">unsigned</span><span class="w"> </span><span class="n">depth</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">      </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">Operation</span><span class="w"> </span><span class="o">*</span><span class="n">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">op</span><span class="o">-&gt;</span><span class="n">getParentOp</span><span class="p">();</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">fn</span><span class="p">;</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">p</span><span class="o">-&gt;</span><span class="n">getParentOp</span><span class="p">())</span>
+<span class="w">        </span><span class="o">++</span><span class="n">depth</span><span class="p">;</span>
+<span class="w">      </span><span class="n">maxDepth</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">max</span><span class="p">(</span><span class="n">maxDepth</span><span class="p">,</span><span class="w"> </span><span class="n">depth</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
+<span class="w">    </span><span class="p">});</span>
+<span class="w">    </span><span class="n">fn</span><span class="p">.</span><span class="n">getBody</span><span class="p">().</span><span class="n">walk</span><span class="p">([</span><span class="o">&amp;</span><span class="p">](</span><span class="n">Block</span><span class="w"> </span><span class="o">*</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">++</span><span class="n">blocks</span><span class="p">;</span><span class="w"> </span><span class="p">});</span>
+
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">msg</span><span class="p">;</span>
+<span class="w">    </span><span class="n">llvm</span><span class="o">::</span><span class="n">raw_string_ostream</span><span class="w"> </span><span class="nf">os</span><span class="p">(</span><span class="n">msg</span><span class="p">);</span>
+<span class="w">    </span><span class="n">os</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">"@"</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">fn</span><span class="p">.</span><span class="n">getSymName</span><span class="p">()</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">":"</span><span class="p">;</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="k">auto</span><span class="w"> </span><span class="o">&amp;</span><span class="p">[</span><span class="n">name</span><span class="p">,</span><span class="w"> </span><span class="n">count</span><span class="p">]</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">perDialect</span><span class="p">)</span><span class="w"> </span><span class="n">os</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">" "</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">name</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">"="</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">count</span><span class="p">;</span>
+<span class="w">    </span><span class="n">os</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">", blocks="</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">blocks</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">", max region depth="</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">maxDepth</span><span class="p">;</span>
+<span class="w">    </span><span class="n">fn</span><span class="p">.</span><span class="n">emitRemark</span><span class="p">(</span><span class="n">os</span><span class="p">.</span><span class="n">str</span><span class="p">());</span>
+<span class="w">    </span><span class="n">markAllAnalysesPreserved</span><span class="p">();</span><span class="w">          </span><span class="c1">// we changed nothing</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">};</span>
+</code></pre></div>
+<p><strong>Build.</strong> Add the file to an out-of-tree project based on <code>mlir/examples/standalone</code>, register the pass with <code>PassRegistration&lt;IRStatsPass&gt;()</code> in its <code>*-opt</code> tool, and build with CMake.</p>
+<p><strong>Test.</strong> Write <code>stats.mlir</code> with <code>// RUN: standalone-opt %s --print-ir-stats --verify-diagnostics</code>, and put <code>// expected-remark {{arith=5 func=1 scf=2}}</code> on the line above <code>func.func</code>.</p>
+<p><strong>Common errors.</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Cause</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>crash in <code>walk</code></td>
+<td>you erased ops during the walk</td>
+</tr>
+<tr>
+<td><code>arith</code> count includes ops from other functions</td>
+<td>you anchored the pass on <code>ModuleOp</code> and did not reset the map</td>
+</tr>
+<tr>
+<td>link error about <code>TypeID</code></td>
+<td>missing <code>MLIR_DEFINE_EXPLICIT_INTERNAL_INLINE_TYPE_ID</code></td>
+</tr>
+<tr>
+<td>the test passes on one machine and fails on another</td>
+<td>you iterated an unordered map such as <code>llvm::StringMap</code> or <code>DenseMap</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Challenges.</strong> Also report the number of <code>BlockArgument</code>s. Report values with no uses. Emit one remark per op type sorted by count.</p>
+<h2>Key Points</h2>
+<ul>
+<li><code>MLIRContext</code> owns dialects and every uniqued type, attribute and location. Types compare by pointer.</li>
+<li>There is one <code>Operation</code> class. <code>arith::AddIOp</code> and friends are typed views (<code>OpState</code>) over an <code>Operation *</code>.</li>
+<li>A <code>Value</code> is an <code>OpResult</code> or a <code>BlockArgument</code>. Operand slots (<code>OpOperand</code>) form use lists, which makes <code>getUsers()</code> and <code>replaceAllUsesWith</code> cheap.</li>
+<li>Ops own regions, regions own blocks, blocks own ops. <code>IsolatedFromAbove</code> makes parallel processing safe.</li>
+<li>Functions are referenced by <strong>symbol name</strong> through a <code>SymbolTable</code>, not by SSA value.</li>
+<li><code>emitOpError</code> reports and fails in one step. <code>walk</code> with a typed callback visits only matching ops.</li>
+</ul>
+<nav class="pager" aria-label="Page navigation"><a class="prev" href="#interview-qa"><span>Previous</span><b>11 MLIR Interview Questions and Model Answers</b></a><a class="next" href="#pass-infra"><span>Next</span><b>13 Pass Infrastructure in Depth</b></a></nav></section>
+<section class="page" id="pass-infra" data-id="pass-infra" data-num="13" hidden><h1>Pass Infrastructure in Depth</h1>
+<details class="relsrc"><summary>Relevant source files</summary><ul>
+<li><code>mlir/include/mlir/Pass/Pass.h</code> (<code>Pass</code>, <code>OperationPass</code>, <code>PassWrapper</code>, <code>getDependentDialects</code>, <code>markAllAnalysesPreserved</code>)</li>
+<li><code>mlir/include/mlir/Pass/PassBase.td</code> and every dialect's <code>Passes.td</code> (declarative pass definitions)</li>
+<li><code>mlir/include/mlir/Pass/PassManager.h</code> (<code>PassManager</code>, <code>OpPassManager</code>, <code>addNestedPass</code>)</li>
+<li><code>mlir/include/mlir/Pass/AnalysisManager.h</code> (<code>AnalysisManager</code>)</li>
+<li><code>mlir/include/mlir/Pass/PassInstrumentation.h</code> (<code>runBeforePass</code>, <code>runAfterPass</code>)</li>
+<li><code>mlir/include/mlir/Pass/PassRegistry.h</code> (<code>PassRegistration</code>)</li>
+<li><code>mlir/lib/Transforms/CSE.cpp</code>: a real pass using <code>#define GEN_PASS_DEF_CSEPASS</code></li>
+</ul></details>
+<p><a href="#mlir-opt">Page 4</a> ran passes from the command line. This page shows how a pass is defined, scheduled, given analyses and observed.</p>
+<blockquote>
+<p><strong>Level: intermediate.</strong> <em>All C++ and TableGen here is hand-written and was not compiled. Class, macro and flag names were checked at llvm/llvm-project commit <code>8af3a6feb8f9</code>.</em></p>
+</blockquote>
+<h2>Purpose and Scope</h2>
+<p>This page covers:
+- The two ways to define a pass: <code>PassWrapper</code> in C++, or declaratively in <code>Passes.td</code>
+- Anchoring: which op a pass runs on
+- Nested pipelines and multi-threading
+- Analyses and how they are invalidated
+- Pass instrumentation, timing and statistics
+- <strong>Project 2:</strong> a constant-folding pass</p>
+<h2>Anatomy of a pass</h2>
+<pre class="mermaid">flowchart LR
+  REG["registration&lt;br/&gt;PassRegistration or Passes.td"] --&gt; PM["PassManager&lt;br/&gt;builds the pipeline"]
+  PM --&gt; RUN["runOnOperation&lt;br/&gt;on each anchored op"]
+  RUN --&gt; AN["getAnalysis of T&lt;br/&gt;cached per op"]
+  RUN --&gt; OUT["markAllAnalysesPreserved&lt;br/&gt;or signalPassFailure"]</pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Piece</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>getArgument()</code></td>
+<td>the command-line name, such as <code>print-ir-stats</code></td>
+</tr>
+<tr>
+<td><code>getDependentDialects()</code></td>
+<td>dialects the pass <strong>creates</strong> ops from, so they are loaded before multi-threading starts</td>
+</tr>
+<tr>
+<td><code>runOnOperation()</code></td>
+<td>the work, done on <code>getOperation()</code></td>
+</tr>
+<tr>
+<td><code>signalPassFailure()</code></td>
+<td>stop the pipeline with an error</td>
+</tr>
+</tbody>
+</table></div>
+<p>The second row is a classic first bug. If a pass creates <code>arith</code> ops while the input never mentioned <code>arith</code>, the dialect is not loaded, and creating the op asserts or fails.</p>
+<h2>Declarative passes in Passes.td</h2>
+<p>Real MLIR passes are declared in TableGen. <code>mlir-tblgen</code> then generates a base class with the options, the name and the dependent dialects. This is the pattern <code>CSE.cpp</code> uses (<code>#define GEN_PASS_DEF_CSEPASS</code>).</p>
+<div class="hl"><div><pre><span></span><code>def FoldConstantsPass : Pass&lt;"fold-constants", "func::FuncOp"&gt; {
+  let summary = "fold ops whose operands are all constants";
+  let dependentDialects = ["arith::ArithDialect"];
+  let options = [
+    Option&lt;"maxIterations", "max-iterations", "int64_t", "10",
+           "upper bound on greedy rewrite iterations"&gt;,
+  ];
+}
+</code></pre></div>
+<div class="hl"><div><pre><span></span><code><span class="cp">#define GEN_PASS_DEF_FOLDCONSTANTSPASS</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"MyPasses.h.inc"</span>
+
+<span class="k">struct</span><span class="w"> </span><span class="nc">FoldConstantsPass</span>
+<span class="w">    </span><span class="o">:</span><span class="w"> </span><span class="n">impl</span><span class="o">::</span><span class="n">FoldConstantsPassBase</span><span class="o">&lt;</span><span class="n">FoldConstantsPass</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">using</span><span class="w"> </span><span class="n">FoldConstantsPassBase</span><span class="o">::</span><span class="n">FoldConstantsPassBase</span><span class="p">;</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">runOnOperation</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="cm">/* uses this-&gt;maxIterations */</span><span class="w"> </span><span class="p">}</span>
+<span class="p">};</span>
+</code></pre></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th><code>PassWrapper</code> (C++ only)</th>
+<th><code>Passes.td</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>boilerplate</td>
+<td>written by hand</td>
+<td>generated</td>
+</tr>
+<tr>
+<td>options</td>
+<td>hand-written <code>Option&lt;&gt;</code> members</td>
+<td>declared once, also documented</td>
+</tr>
+<tr>
+<td>used by</td>
+<td>small experiments, tests</td>
+<td>all in-tree passes</td>
+</tr>
+</tbody>
+</table></div>
+<h2>Anchoring and nesting</h2>
+<p>Every pass is anchored on an op type. A pass may modify only its anchor op and what is nested inside it, never siblings or parents.</p>
+<pre class="mermaid">flowchart TB
+  M["builtin.module&lt;br/&gt;module passes: inliner, symbol-dce"] --&gt; F1["func.func @a&lt;br/&gt;function passes: cse, canonicalize"]
+  M --&gt; F2["func.func @b&lt;br/&gt;same passes, in parallel"]
+  F1 --&gt; L1["scf.for&lt;br/&gt;nested passes possible"]</pre>
+<p>In C++, the same nesting is built with <code>addNestedPass</code>:</p>
+<div class="hl"><div><pre><span></span><code><span class="n">PassManager</span><span class="w"> </span><span class="nf">pm</span><span class="p">(</span><span class="o">&amp;</span><span class="n">ctx</span><span class="p">);</span>
+<span class="n">pm</span><span class="p">.</span><span class="n">addNestedPass</span><span class="o">&lt;</span><span class="n">func</span><span class="o">::</span><span class="n">FuncOp</span><span class="o">&gt;</span><span class="p">(</span><span class="n">createCSEPass</span><span class="p">());</span>
+<span class="n">pm</span><span class="p">.</span><span class="n">addNestedPass</span><span class="o">&lt;</span><span class="n">func</span><span class="o">::</span><span class="n">FuncOp</span><span class="o">&gt;</span><span class="p">(</span><span class="n">createCanonicalizerPass</span><span class="p">());</span>
+<span class="n">pm</span><span class="p">.</span><span class="n">addPass</span><span class="p">(</span><span class="n">createSymbolDCEPass</span><span class="p">());</span><span class="w">              </span><span class="c1">// anchored on the module; create* is generated from SymbolDCEPass in Passes.td</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">failed</span><span class="p">(</span><span class="n">pm</span><span class="p">.</span><span class="n">run</span><span class="p">(</span><span class="k">module</span><span class="p">)))</span><span class="w"> </span><span class="cm">/* report */</span><span class="p">;</span>
+</code></pre></div>
+<p>Function passes run on different functions <strong>in parallel</strong>. That is safe because <code>func.func</code> is <code>IsolatedFromAbove</code> (<a href="#internals">page 12</a>): one function cannot touch another's values. <code>--mlir-disable-threading</code> turns this off when you debug.</p>
+<h2>Analyses</h2>
+<p>An analysis is any class with a constructor taking <code>Operation *</code> (optionally plus <code>AnalysisManager &amp;</code>). The manager builds it on first request and caches it:</p>
+<div class="hl"><div><pre><span></span><code><span class="k">auto</span><span class="w"> </span><span class="o">&amp;</span><span class="n">dom</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">getAnalysis</span><span class="o">&lt;</span><span class="n">DominanceInfo</span><span class="o">&gt;</span><span class="p">();</span>
+</code></pre></div>
+<pre class="mermaid">stateDiagram-v2
+  [*] --&gt; Missing
+  Missing --&gt; Cached: getAnalysis
+  Cached --&gt; Cached: getAnalysis again
+  Cached --&gt; Missing: pass ends without preserving it
+  Cached --&gt; Cached: markAnalysesPreserved</pre>
+<p>After a pass, every cached analysis is <strong>invalidated</strong> unless the pass said otherwise. A pass that changes nothing calls <code>markAllAnalysesPreserved()</code>. A pass that only changes some things can preserve specific analyses with <code>markAnalysesPreserved&lt;DominanceInfo&gt;()</code>.</p>
+<h2>Instrumentation, timing and statistics</h2>
+<p>A <code>PassInstrumentation</code> gets callbacks such as <code>runBeforePass</code> and <code>runAfterPass</code> around every pass. The flags on <a href="#mlir-opt">page 4</a> are built on it:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>What it reports</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--mlir-timing</code></td>
+<td>time per pass</td>
+</tr>
+<tr>
+<td><code>--mlir-pass-statistics</code></td>
+<td>counters declared with <code>Statistic</code> in each pass</td>
+</tr>
+<tr>
+<td><code>--mlir-print-ir-before=&lt;pass&gt;</code> / <code>--mlir-print-ir-after-all</code></td>
+<td>IR around passes</td>
+</tr>
+<tr>
+<td><code>--mlir-disable-threading</code></td>
+<td>run everything on one thread</td>
+</tr>
+</tbody>
+</table></div>
+<p><em>All four flags were found in <code>mlir/lib</code> (<code>Timing.cpp</code>, <code>PassManagerOptions.cpp</code>, <code>MLIRContext.cpp</code>).</em></p>
+<h2>Project 2: a constant-folding pass</h2>
+<p><strong>Problem.</strong> Write <code>fold-constants</code>, a function pass that folds every op whose operands are constants, until nothing changes. It should match the example below.</p>
+<p><strong>Background.</strong> <a href="#patterns">Page 6</a> (the greedy driver), this page, and <code>fold</code> from <a href="#ods-internals">page 15</a>.</p>
+<p><strong>Input</strong> (illustrative):</p>
+<div class="hl"><div><pre><span></span><code>func.func @test() -&gt; i32 {
+  %a = arith.constant 10 : i32
+  %b = arith.constant 20 : i32
+  %c = arith.addi %a, %b : i32
+  return %c : i32
+}
+</code></pre></div>
+<p><strong>Expected output</strong> (illustrative; the printed SSA name and formatting can vary):</p>
+<div class="hl"><div><pre><span></span><code>func.func @test() -&gt; i32 {
+  %c30_i32 = arith.constant 30 : i32
+  return %c30_i32 : i32
+}
+</code></pre></div>
+<p><code>arith.addi</code>'s <code>fold</code> hook computes <code>30</code>. The driver materialises it as a new <code>arith.constant</code>, and erases <code>%a</code> and <code>%b</code> once they have no uses.</p>
+<p><strong>Implementation</strong> (not compiled). The greedy driver folds ops even when the pattern set is empty, so the pass is short:</p>
+<div class="hl"><div><pre><span></span><code><span class="k">struct</span><span class="w"> </span><span class="nc">FoldConstantsPass</span>
+<span class="w">    </span><span class="o">:</span><span class="w"> </span><span class="n">impl</span><span class="o">::</span><span class="n">FoldConstantsPassBase</span><span class="o">&lt;</span><span class="n">FoldConstantsPass</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">using</span><span class="w"> </span><span class="n">FoldConstantsPassBase</span><span class="o">::</span><span class="n">FoldConstantsPassBase</span><span class="p">;</span>
+
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">runOnOperation</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">GreedyRewriteConfig</span><span class="w"> </span><span class="n">config</span><span class="p">;</span>
+<span class="w">    </span><span class="n">config</span><span class="p">.</span><span class="n">setMaxIterations</span><span class="p">(</span><span class="n">maxIterations</span><span class="p">);</span>
+<span class="w">    </span><span class="n">RewritePatternSet</span><span class="w"> </span><span class="n">noPatterns</span><span class="p">(</span><span class="o">&amp;</span><span class="n">getContext</span><span class="p">());</span><span class="w">   </span><span class="c1">// folding only</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">failed</span><span class="p">(</span><span class="n">applyPatternsGreedily</span><span class="p">(</span><span class="n">getOperation</span><span class="p">(),</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">move</span><span class="p">(</span><span class="n">noPatterns</span><span class="p">),</span>
+<span class="w">                                     </span><span class="n">config</span><span class="p">)))</span>
+<span class="w">      </span><span class="n">signalPassFailure</span><span class="p">();</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">};</span>
+</code></pre></div>
+<p><em><code>GreedyRewriteConfig</code> and <code>setMaxIterations</code> were found in <code>GreedyPatternRewriteDriver.h</code>.</em></p>
+<p><strong>Build.</strong> Put the <code>Passes.td</code> entry in your project. Add <code>mlir_tablegen(MyPasses.h.inc -gen-pass-decls -name MyPasses)</code> to CMake. Register the pass in your <code>*-opt</code> main.</p>
+<p><strong>Test.</strong></p>
+<div class="hl"><div><pre><span></span><code>// RUN: my-opt %s --fold-constants | FileCheck %s
+// CHECK-LABEL: func @test
+// CHECK-NEXT:    %[[C:.*]] = arith.constant 30 : i32
+// CHECK-NEXT:    return %[[C]] : i32
+</code></pre></div>
+<p><code>%[[C:.*]]</code> captures whatever name the printer chose, so the test does not depend on <code>%c30_i32</code>.</p>
+<p><strong>Common errors.</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Cause</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>applyPatternsGreedily</code> returns failure</td>
+<td>it did not reach a fixed point: <code>max-iterations</code> too small, or two patterns undo each other</td>
+</tr>
+<tr>
+<td>crash creating <code>arith.constant</code> in a new file</td>
+<td><code>arith</code> missing from <code>dependentDialects</code></td>
+</tr>
+<tr>
+<td><code>--fold-constants</code> unknown</td>
+<td>pass not registered in the tool's <code>main</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Challenges.</strong> Add a <code>Statistic</code> that counts folded ops and check it with <code>--mlir-pass-statistics</code>. Make the pass work on any op with <code>OperationPass&lt;&gt;</code>, then restrict it with a pipeline.</p>
+<h2>Key Points</h2>
+<ul>
+<li>Define real passes in <code>Passes.td</code>. <code>mlir-tblgen</code> generates the base class, options and registration glue (<code>GEN_PASS_DEF_*</code>).</li>
+<li>A pass is anchored on one op type and may only change that op and its contents.</li>
+<li><code>getDependentDialects</code> (or <code>dependentDialects</code>) must list every dialect the pass creates ops from.</li>
+<li>Function passes run in parallel because functions are <code>IsolatedFromAbove</code>.</li>
+<li>Analyses are cached per op and invalidated after each pass unless preserved.</li>
+<li>Instrumentation powers <code>--mlir-timing</code>, <code>--mlir-pass-statistics</code> and the IR-printing flags.</li>
+</ul>
+<nav class="pager" aria-label="Page navigation"><a class="prev" href="#internals"><span>Previous</span><b>12 MLIR Internals: How the IR Is Stored</b></a><a class="next" href="#rewriting"><span>Next</span><b>14 Advanced Pattern Rewriting</b></a></nav></section>
+<section class="page" id="rewriting" data-id="rewriting" data-num="14" hidden><h1>Advanced Pattern Rewriting</h1>
+<details class="relsrc"><summary>Relevant source files</summary><ul>
+<li><code>mlir/include/mlir/IR/PatternMatch.h</code> (<code>RewritePattern</code>, <code>PatternBenefit</code>, <code>RewritePatternSet</code>, <code>PatternRewriter</code>)</li>
+<li><code>mlir/include/mlir/Transforms/GreedyPatternRewriteDriver.h</code> (<code>applyPatternsGreedily</code>, <code>GreedyRewriteConfig</code>)</li>
+<li><code>mlir/include/mlir/IR/PatternBase.td</code> (<code>Pat</code>, DRR)</li>
+<li><code>mlir/lib/Dialect/Arith/IR/ArithCanonicalization.td</code> (real DRR patterns)</li>
+<li><code>mlir/tools/mlir-pdll/</code> and <code>mlir/test/mlir-pdll/</code> (PDLL)</li>
+</ul></details>
+<p><a href="#patterns">Page 6</a> wrote one pattern. This page explains how the driver chooses between many patterns, how folding differs from canonicalization, and the two declarative ways to write patterns.</p>
+<blockquote>
+<p><strong>Level: intermediate.</strong> <em>Code is hand-written and was not compiled or run, except where it is quoted from the LLVM source. Names were checked at llvm/llvm-project commit <code>8af3a6feb8f9</code>.</em></p>
+</blockquote>
+<h2>Purpose and Scope</h2>
+<ul>
+<li>How the greedy driver orders work: worklist, folding first, then patterns by <strong>benefit</strong></li>
+<li>Folding vs canonicalization patterns</li>
+<li>DRR (TableGen patterns) and PDLL</li>
+<li>Convergence and the iteration limit</li>
+<li>Debugging rewrites with <code>--debug-only=greedy-rewriter</code></li>
+<li><strong>Project 4:</strong> a strength-reduction pattern set, in C++ and in DRR</li>
+</ul>
+<h2>What the greedy driver does for each op</h2>
+<pre class="mermaid">flowchart TB
+  P["pop op from worklist"] --&gt; D{"trivially dead?"}
+  D --&gt;|"yes"| E["erase it, add its operands' producers"]
+  D --&gt;|"no"| F{"op.fold succeeds?"}
+  F --&gt;|"yes"| R1["replace results, maybe materialize a constant"]
+  F --&gt;|"no"| M["try patterns rooted at this op,&lt;br/&gt;highest benefit first"]
+  M --&gt;|"one succeeds"| R2["add new and changed ops&lt;br/&gt;and their users to the worklist"]
+  M --&gt;|"none"| N["next op"]
+  R1 --&gt; N
+  R2 --&gt; N
+  E --&gt; N</pre>
+<p>The driver repeats until the worklist is empty (a fixed point) or until <code>GreedyRewriteConfig</code>'s iteration limit is hit. In that case <code>applyPatternsGreedily</code> returns a failed <code>LogicalResult</code>: the rewrite did not converge.</p>
+<h2>Benefit: choosing between patterns</h2>
+<p>Every pattern has a <code>PatternBenefit</code>, by default 1. When several patterns match the same root op, the driver tries the highest benefit first:</p>
+<div class="hl"><div><pre><span></span><code><span class="n">patterns</span><span class="p">.</span><span class="n">add</span><span class="o">&lt;</span><span class="n">GeneralCase</span><span class="o">&gt;</span><span class="p">(</span><span class="n">ctx</span><span class="p">);</span><span class="w">                    </span><span class="c1">// benefit 1</span>
+<span class="n">patterns</span><span class="p">.</span><span class="n">add</span><span class="o">&lt;</span><span class="n">SpecialCase</span><span class="o">&gt;</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span><span class="w"> </span><span class="cm">/*benefit=*/</span><span class="mi">10</span><span class="p">);</span><span class="w">    </span><span class="c1">// tried first</span>
+</code></pre></div>
+<p>Give the more specific or more profitable rewrite the higher benefit, so the general one is only the fallback.</p>
+<h2>Fold vs canonicalization patterns</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th><code>fold</code></th>
+<th>canonicalization pattern</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>declared with</td>
+<td><code>let hasFolder = 1</code></td>
+<td><code>let hasCanonicalizer = 1</code></td>
+</tr>
+<tr>
+<td>may create new ops</td>
+<td><strong>no</strong> (only return an existing value or a constant attribute, or update the op in place)</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>called by</td>
+<td>the greedy driver, <code>OpBuilder::createOrFold</code>, dialect conversion</td>
+<td><code>--canonicalize</code></td>
+</tr>
+<tr>
+<td>example</td>
+<td><code>addi(x, 0) -&gt; x</code></td>
+<td><code>addi(x, muli(y, -1)) -&gt; subi(x, y)</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>When <code>fold</code> returns an attribute, the dialect's <code>materializeConstant</code> hook turns it into a constant op. This is how <code>arith.addi 10, 20</code> becomes <code>arith.constant 30</code> (<a href="#pass-infra">page 13</a>, Project 2).</p>
+<p><strong>Canonicalization rules.</strong> A canonicalization must be target-independent, must not lose information, and all patterns together must converge. "Strength reduction for one CPU" is <em>not</em> a canonicalization. Put it in its own pass.</p>
+<h2>DRR: patterns in TableGen</h2>
+<p>Simple tree-to-tree rewrites can be written declaratively with <code>Pat&lt;source, result&gt;</code>. This is a <strong>real pattern quoted from</strong> <code>mlir/lib/Dialect/Arith/IR/ArithCanonicalization.td</code>:</p>
+<div class="hl"><div><pre><span></span><code>// addi(x, muli(y, -1)) -&gt; subi(x, y)
+</code></pre></div>
+<p>The <code>.td</code> source for it uses <code>Arith_MulIOp $y, (ConstantLikeMatcher AnyAttr:$c0), $ovf1</code>. Note that every <code>arith</code> integer op in DRR also carries its overflow-flags operand (<code>$ovf1</code>), which a hand-written DRR pattern must match too. <code>mlir-tblgen -gen-rewriters</code> turns the file into C++ <code>RewritePattern</code> classes.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Use DRR when</th>
+<th>Use C++ when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>the match is a small expression tree</td>
+<td>you need loops, analyses or arbitrary conditions</td>
+</tr>
+<tr>
+<td>conditions are simple constraints</td>
+<td>you build regions or many ops</td>
+</tr>
+<tr>
+<td>you want the rule to read like algebra</td>
+<td>the error messages from DRR get in the way</td>
+</tr>
+</tbody>
+</table></div>
+<h2>PDLL</h2>
+<p><strong>PDLL</strong> is a newer, dedicated pattern language, compiled by <code>mlir-pdll</code> (in <code>mlir/tools/mlir-pdll</code>). It sits between DRR and C++: declarative like DRR, but with real variables, constraints and native C++ calls. Patterns can be compiled to C++ or interpreted at run time through the <code>pdl</code> dialect. The best way to learn it is from the tests in <code>mlir/test/mlir-pdll/</code>. This page does not show PDLL syntax, because no PDLL file was compiled to check it.</p>
+<h2>Convergence</h2>
+<pre class="mermaid">flowchart LR
+  A["a + b"] --&gt;|"pattern 1: sort operands"| B["b + a"]
+  B --&gt;|"pattern 2: sort the other way"| A</pre>
+<p>Two patterns that undo each other loop until the iteration limit. The fix is one agreed <strong>canonical form</strong> (for example, constants always on the right; <a href="#patterns">page 6</a>). <code>GreedyRewriteConfig::setMaxIterations</code> only hides the problem.</p>
+<h2>Debugging rewrites</h2>
+<p>In a build with assertions enabled:</p>
+<div class="hl"><div><pre><span></span><code>mlir-opt in.mlir --canonicalize --debug-only=greedy-rewriter
+mlir-opt in.mlir --convert-to-llvm --debug-only=dialect-conversion
+</code></pre></div>
+<p><em>Both debug types are defined in the source: <code>greedy-rewriter</code> in <code>GreedyPatternRewriteDriver.cpp</code>, <code>dialect-conversion</code> in <code>DialectConversion.cpp</code>.</em> The log shows each op processed, each pattern tried, and why it failed. Make your own failures readable with <code>rewriter.notifyMatchFailure(op, "rhs is not a constant")</code>.</p>
+<h2>Project 4: strength reduction</h2>
+<p><strong>Problem.</strong> Write a pass <code>strength-reduce</code> with two patterns: <code>x * 2^k -&gt; x &lt;&lt; k</code>, and, as a special case with a higher benefit, <code>x * 2 -&gt; x + x</code>.</p>
+<p><strong>Input</strong> (illustrative):</p>
+<div class="hl"><div><pre><span></span><code>func.func @f(%x: i32) -&gt; (i32, i32) {
+  %c2 = arith.constant 2 : i32
+  %c8 = arith.constant 8 : i32
+  %a = arith.muli %x, %c2 : i32
+  %b = arith.muli %x, %c8 : i32
+  return %a, %b : i32, i32
+}
+</code></pre></div>
+<p><strong>Expected output</strong> (illustrative):</p>
+<div class="hl"><div><pre><span></span><code>func.func @f(%x: i32) -&gt; (i32, i32) {
+  %c3_i32 = arith.constant 3 : i32
+  %0 = arith.addi %x, %x : i32
+  %1 = arith.shli %x, %c3_i32 : i32
+  return %0, %1 : i32, i32
+}
+</code></pre></div>
+<p><strong>Implementation</strong> (not compiled):</p>
+<div class="hl"><div><pre><span></span><code><span class="k">struct</span><span class="w"> </span><span class="nc">MulPow2ToShl</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">OpRewritePattern</span><span class="o">&lt;</span><span class="n">arith</span><span class="o">::</span><span class="n">MulIOp</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">using</span><span class="w"> </span><span class="n">OpRewritePattern</span><span class="o">::</span><span class="n">OpRewritePattern</span><span class="p">;</span>
+<span class="w">  </span><span class="n">LogicalResult</span><span class="w"> </span><span class="nf">matchAndRewrite</span><span class="p">(</span><span class="n">arith</span><span class="o">::</span><span class="n">MulIOp</span><span class="w"> </span><span class="n">op</span><span class="p">,</span>
+<span class="w">                                </span><span class="n">PatternRewriter</span><span class="w"> </span><span class="o">&amp;</span><span class="n">rewriter</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">override</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">APInt</span><span class="w"> </span><span class="n">c</span><span class="p">;</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">matchPattern</span><span class="p">(</span><span class="n">op</span><span class="p">.</span><span class="n">getRhs</span><span class="p">(),</span><span class="w"> </span><span class="n">m_ConstantInt</span><span class="p">(</span><span class="o">&amp;</span><span class="n">c</span><span class="p">))</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="o">!</span><span class="n">c</span><span class="p">.</span><span class="n">isPowerOf2</span><span class="p">())</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="n">rewriter</span><span class="p">.</span><span class="n">notifyMatchFailure</span><span class="p">(</span><span class="n">op</span><span class="p">,</span><span class="w"> </span><span class="s">"rhs is not a power of two"</span><span class="p">);</span>
+<span class="w">    </span><span class="n">Value</span><span class="w"> </span><span class="n">k</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">arith</span><span class="o">::</span><span class="n">ConstantOp</span><span class="o">::</span><span class="n">create</span><span class="p">(</span>
+<span class="w">        </span><span class="n">rewriter</span><span class="p">,</span><span class="w"> </span><span class="n">op</span><span class="p">.</span><span class="n">getLoc</span><span class="p">(),</span>
+<span class="w">        </span><span class="n">rewriter</span><span class="p">.</span><span class="n">getIntegerAttr</span><span class="p">(</span><span class="n">op</span><span class="p">.</span><span class="n">getType</span><span class="p">(),</span><span class="w"> </span><span class="n">c</span><span class="p">.</span><span class="n">logBase2</span><span class="p">()));</span>
+<span class="w">    </span><span class="n">rewriter</span><span class="p">.</span><span class="n">replaceOpWithNewOp</span><span class="o">&lt;</span><span class="n">arith</span><span class="o">::</span><span class="n">ShLIOp</span><span class="o">&gt;</span><span class="p">(</span><span class="n">op</span><span class="p">,</span><span class="w"> </span><span class="n">op</span><span class="p">.</span><span class="n">getLhs</span><span class="p">(),</span><span class="w"> </span><span class="n">k</span><span class="p">);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">success</span><span class="p">();</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">};</span>
+
+<span class="c1">// in runOnOperation():</span>
+<span class="n">patterns</span><span class="p">.</span><span class="n">add</span><span class="o">&lt;</span><span class="n">MulPow2ToShl</span><span class="o">&gt;</span><span class="p">(</span><span class="n">ctx</span><span class="p">);</span><span class="w">                    </span><span class="c1">// benefit 1</span>
+<span class="n">patterns</span><span class="p">.</span><span class="n">add</span><span class="o">&lt;</span><span class="n">MulByTwoToAdd</span><span class="o">&gt;</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span><span class="w"> </span><span class="cm">/*benefit=*/</span><span class="mi">2</span><span class="p">);</span><span class="w">    </span><span class="c1">// page 6, tried first for * 2</span>
+</code></pre></div>
+<p><strong>Test.</strong> <code>// RUN: my-opt %s --strength-reduce | FileCheck %s</code>, with <code>CHECK: arith.addi %{{.*}}, %{{.*}}</code> and <code>CHECK: arith.shli</code>.</p>
+<p><strong>Common errors.</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Cause</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>* 2</code> became <code>&lt;&lt; 1</code></td>
+<td><code>MulByTwoToAdd</code> was registered with the same benefit</td>
+</tr>
+<tr>
+<td>shift of a vector or <code>index</code> breaks</td>
+<td>the attribute type must match <code>op.getType()</code>. Check <code>isa&lt;IntegerType&gt;</code> first</td>
+</tr>
+<tr>
+<td><code>applyPatternsGreedily</code> returns failure</td>
+<td>another pattern turns <code>shli</code> back into <code>muli</code>, so no fixed point is reached</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Challenges.</strong> Write the <code>* 2</code> rule in DRR. Handle a constant on the left-hand side without relying on canonicalization. Preserve the <code>overflow</code> flags.</p>
+<h2>Key Points</h2>
+<ul>
+<li>The greedy driver erases dead ops, tries <code>fold</code>, then patterns in <strong>benefit</strong> order, until a fixed point or the iteration limit.</li>
+<li><code>fold</code> never creates ops. Canonicalization patterns can. Both must be target-independent and converge.</li>
+<li>DRR (<code>Pat&lt;&gt;</code>) suits small tree rewrites. C++ suits everything else. PDLL is the modern declarative option.</li>
+<li>Debug with <code>--debug-only=greedy-rewriter</code> and explain failures with <code>notifyMatchFailure</code>.</li>
+</ul>
+<nav class="pager" aria-label="Page navigation"><a class="prev" href="#pass-infra"><span>Previous</span><b>13 Pass Infrastructure in Depth</b></a><a class="next" href="#ods-internals"><span>Next</span><b>15 Interfaces, Traits and ODS Internals</b></a></nav></section>
+<section class="page" id="ods-internals" data-id="ods-internals" data-num="15" hidden><h1>Interfaces, Traits and ODS Internals</h1>
+<details class="relsrc"><summary>Relevant source files</summary><ul>
+<li><code>mlir/include/mlir/IR/OpBase.td</code>, <code>mlir/include/mlir/IR/Interfaces.td</code> (<code>OpInterface</code>, <code>InterfaceMethod</code>)</li>
+<li><code>mlir/include/mlir/IR/AttrTypeBase.td</code> (<code>TypeDef</code>, <code>AttrDef</code>, <code>hasCustomAssemblyFormat</code>)</li>
+<li><code>mlir/include/mlir/IR/OpImplementation.h</code> (<code>OpAsmParser</code>, <code>OpAsmPrinter</code>)</li>
+<li><code>mlir/include/mlir/Interfaces/*.td</code> (real interfaces: <code>SideEffectInterfaces</code>, <code>ControlFlowInterfaces</code>, <code>LoopLikeInterface</code>, ...)</li>
+<li><code>mlir/include/mlir/Transforms/InliningUtils.h</code> (<code>DialectInlinerInterface</code>)</li>
+</ul></details>
+<p><a href="#ods">Page 7</a> defined one op. This page shows the rest of ODS: verifiers, folders, custom syntax, custom types, and <strong>interfaces</strong>, the feature that lets generic passes work on ops they have never seen.</p>
+<blockquote>
+<p><strong>Level: intermediate to advanced.</strong> <em>TableGen and C++ are hand-written and were not run through <code>mlir-tblgen</code> or compiled. Keyword and class names were checked at llvm/llvm-project commit <code>8af3a6feb8f9</code>.</em></p>
+</blockquote>
+<h2>Purpose and Scope</h2>
+<ul>
+<li>Traits vs interfaces</li>
+<li>Op and dialect interfaces, and how to define and implement one</li>
+<li><code>hasVerifier</code>, <code>hasFolder</code>, <code>hasCanonicalizer</code>, <code>extraClassDeclaration</code></li>
+<li>Custom parsers and printers</li>
+<li>Custom types with <code>TypeDef</code></li>
+<li>What <code>mlir-tblgen</code> generates</li>
+<li><strong>Project 3:</strong> a complete <code>calc</code> dialect</li>
+</ul>
+<h2>Traits vs interfaces</h2>
+<pre class="mermaid">flowchart LR
+  subgraph trait["Trait: a static fact"]
+    T1["Pure"]
+    T2["Commutative"]
+    T3["IsolatedFromAbove"]
+  end
+  subgraph iface["Interface: a virtual API"]
+    I1["LoopLikeOpInterface&lt;br/&gt;getLoopRegions()"]
+    I2["MemoryEffectOpInterface&lt;br/&gt;getEffects()"]
+    I3["TilingInterface&lt;br/&gt;getTiledImplementation()"]
+  end
+  P["generic pass"] --&gt;|"hasTrait of T"| trait
+  P --&gt;|"dyn_cast to Interface"| iface</pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>Trait</th>
+<th>Interface</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>answers</td>
+<td>yes/no, or a fixed rule</td>
+<td>a question with an op-specific answer</td>
+</tr>
+<tr>
+<td>checked with</td>
+<td><code>op-&gt;hasTrait&lt;OpTrait::IsTerminator&gt;()</code></td>
+<td><code>dyn_cast&lt;LoopLikeOpInterface&gt;(op)</code></td>
+</tr>
+<tr>
+<td>examples</td>
+<td><code>Pure</code>, <code>Commutative</code>, <code>SameOperandsAndResultType</code></td>
+<td><code>CallOpInterface</code>, <code>BranchOpInterface</code>, <code>InferTypeOpInterface</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><code>Pure</code> is in fact a list of two interface-backed traits: <code>AlwaysSpeculatable</code> and <code>NoMemoryEffect</code> (<code>SideEffectInterfaces.td</code>).</p>
+<h2>Defining an op interface</h2>
+<div class="hl"><div><pre><span></span><code>def HasCostInterface : OpInterface&lt;"HasCost"&gt; {
+  let cppNamespace = "::calc";
+  let methods = [
+    InterfaceMethod&lt;"estimated cycles for this op",
+                    "unsigned", "getCost", (ins)&gt;,
+  ];
+}
+</code></pre></div>
+<p>An op opts in by listing <code>DeclareOpInterfaceMethods&lt;HasCostInterface&gt;</code> in its traits and writing <code>unsigned SquareOp::getCost() { return 3; }</code>. A pass can then sum costs over <strong>any</strong> op that implements the interface, without knowing the op:</p>
+<div class="hl"><div><pre><span></span><code><span class="kt">unsigned</span><span class="w"> </span><span class="n">total</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="n">fn</span><span class="p">.</span><span class="n">walk</span><span class="p">([</span><span class="o">&amp;</span><span class="p">](</span><span class="n">calc</span><span class="o">::</span><span class="n">HasCost</span><span class="w"> </span><span class="n">op</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">total</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">op</span><span class="p">.</span><span class="n">getCost</span><span class="p">();</span><span class="w"> </span><span class="p">});</span>
+</code></pre></div>
+<p><strong>Dialect interfaces</strong> do the same for a whole dialect. For example, <code>DialectInlinerInterface</code> tells the inliner which of a dialect's ops may be inlined.</p>
+<h2>Optional hooks on an op</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>ODS field</th>
+<th>You write</th>
+<th>Used by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>let hasVerifier = 1;</code></td>
+<td><code>LogicalResult verify()</code></td>
+<td>the verifier after parsing and after every pass</td>
+</tr>
+<tr>
+<td><code>let hasFolder = 1;</code></td>
+<td><code>OpFoldResult fold(FoldAdaptor)</code></td>
+<td>the greedy driver, <code>createOrFold</code> (<a href="#rewriting">page 14</a>)</td>
+</tr>
+<tr>
+<td><code>let hasCanonicalizer = 1;</code></td>
+<td><code>static void getCanonicalizationPatterns(...)</code></td>
+<td><code>--canonicalize</code></td>
+</tr>
+<tr>
+<td><code>let hasCustomAssemblyFormat = 1;</code></td>
+<td><code>parse</code> and <code>print</code></td>
+<td>the parser and printer</td>
+</tr>
+<tr>
+<td><code>let extraClassDeclaration = [{ ... }];</code></td>
+<td>extra C++ members</td>
+<td>your own code</td>
+</tr>
+</tbody>
+</table></div>
+<p>A verifier example:</p>
+<div class="hl"><div><pre><span></span><code><span class="n">LogicalResult</span><span class="w"> </span><span class="nf">calc::ShiftOp::verify</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">getAmount</span><span class="p">()</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="n">getType</span><span class="p">().</span><span class="n">getIntOrFloatBitWidth</span><span class="p">())</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">emitOpError</span><span class="p">(</span><span class="s">"shift amount "</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">getAmount</span><span class="p">()</span>
+<span class="w">           </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="s">" is not smaller than the bit width"</span><span class="p">;</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">success</span><span class="p">();</span>
+<span class="p">}</span>
+</code></pre></div>
+<h2>Custom syntax</h2>
+<p><code>assemblyFormat</code> (<a href="#ods">page 7</a>) covers most ops. When it cannot express your syntax, set <code>hasCustomAssemblyFormat</code> and write <code>parse(OpAsmParser &amp;, OperationState &amp;)</code> and <code>print(OpAsmPrinter &amp;)</code> by hand. Keep the two exact inverses: <code>print</code> followed by <code>parse</code> must give back the same op. Tests check this with <code>mlir-opt</code> round-trips.</p>
+<h2>Custom types</h2>
+<div class="hl"><div><pre><span></span><code>def Calc_FixedType : TypeDef&lt;Calc_Dialect, "Fixed"&gt; {
+  let mnemonic = "fixed";
+  let parameters = (ins "unsigned":$intBits, "unsigned":$fracBits);
+  let assemblyFormat = "`&lt;` $intBits `,` $fracBits `&gt;`";
+}
+</code></pre></div>
+<p>This gives a type written <code>!calc.fixed&lt;8, 8&gt;</code>. <code>mlir-tblgen</code> generates its <code>TypeStorage</code> subclass, keyed on the two parameters, so equal types are one uniqued pointer (<a href="#internals">page 12</a>).</p>
+<h2>What mlir-tblgen generates</h2>
+<pre class="mermaid">flowchart LR
+  TD["CalcOps.td"] --&gt;|"-gen-op-decls"| H["CalcOps.h.inc&lt;br/&gt;class SquareOp, Adaptor"]
+  TD --&gt;|"-gen-op-defs"| C["CalcOps.cpp.inc&lt;br/&gt;accessors, builders, parser,&lt;br/&gt;printer, verifyInvariants"]
+  TD --&gt;|"-gen-typedef-decls/defs"| T["CalcTypes.*.inc"]
+  TD --&gt;|"-gen-op-interface-decls/defs"| I["CalcInterfaces.*.inc"]</pre>
+<p>The generated <code>verifyInvariants</code> checks types and traits <strong>before</strong> your <code>verify()</code> runs, so your verifier only checks what ODS cannot express.</p>
+<h2>Project 3: the calc dialect</h2>
+<p><strong>Problem.</strong> Build a <code>calc</code> dialect with:
+- three ops: <code>calc.square</code> (<a href="#ods">page 7</a>), <code>calc.shift</code> (with an integer attribute <code>amount</code>), and <code>calc.const</code>
+- a custom type <code>!calc.fixed&lt;i, f&gt;</code>
+- a verifier on <code>calc.shift</code>
+- a folder on <code>calc.square</code> that folds a constant operand
+- the <code>HasCost</code> interface on all three ops</p>
+<p><strong>Input</strong> (illustrative):</p>
+<div class="hl"><div><pre><span></span><code>func.func @f(%x: i32) -&gt; i32 {
+  %c = calc.const 3 : i32
+  %s = calc.square %c : i32
+  %r = calc.shift %x {amount = 2 : i32} : i32
+  return %r : i32
+}
+</code></pre></div>
+<p><strong>Expected</strong> after <code>--canonicalize</code>: <code>calc.square %c</code> folds to a constant 9. Because it then has no users, it is deleted, together with <code>%c</code>. A test with <code>amount = 40</code> on an <code>i32</code> must fail with <code>'calc.shift' op shift amount 40 is not smaller than the bit width</code>.</p>
+<p><strong>Build.</strong> Start from <code>mlir/examples/standalone</code> (a full out-of-tree dialect with CMake, a <code>-opt</code> tool and lit tests). Rename it to <code>calc</code> and add the definitions above.</p>
+<p><strong>Test.</strong> One round-trip test (<code>my-opt %s | my-opt | FileCheck %s</code>), one fold test, and one <code>--verify-diagnostics</code> test with <code>// expected-error {{shift amount 40}}</code>.</p>
+<p><strong>Common errors.</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Cause</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>is not buildable and a buildable type cannot be inferred</code></td>
+<td>result type neither printed nor inferable (<a href="#ods">page 7</a>)</td>
+</tr>
+<tr>
+<td><code>undefined reference to ...::getCost</code></td>
+<td>interface listed with <code>DeclareOpInterfaceMethods</code> but not implemented</td>
+</tr>
+<tr>
+<td>fold never runs</td>
+<td><code>hasFolder</code> missing, or <code>fold</code> returns null for a constant input</td>
+</tr>
+<tr>
+<td><code>materializeConstant</code> assertion</td>
+<td>dialect lacks <code>hasConstantMaterializer = 1</code> but a fold returned an attribute</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Challenges.</strong> Add <code>calc.add</code> with the <code>Commutative</code> trait and check that constants move to the right. Make <code>!calc.fixed</code> usable as an operand type of <code>calc.square</code>.</p>
+<h2>Key Points</h2>
+<ul>
+<li><strong>Traits</strong> are static facts. <strong>Interfaces</strong> are virtual APIs that let generic passes handle unknown ops.</li>
+<li><code>hasVerifier</code>, <code>hasFolder</code>, <code>hasCanonicalizer</code> and <code>hasCustomAssemblyFormat</code> switch on C++ hooks you then implement.</li>
+<li><code>TypeDef</code> and <code>AttrDef</code> define custom uniqued types and attributes with generated storage.</li>
+<li><code>verifyInvariants</code> (generated) runs before your <code>verify()</code>.</li>
+<li><code>mlir/examples/standalone</code> is the template for a real out-of-tree dialect.</li>
+</ul>
+<nav class="pager" aria-label="Page navigation"><a class="prev" href="#rewriting"><span>Previous</span><b>14 Advanced Pattern Rewriting</b></a><a class="next" href="#advanced-conversion"><span>Next</span><b>16 Advanced Dialect Conversion</b></a></nav></section>
+<section class="page" id="advanced-conversion" data-id="advanced-conversion" data-num="16" hidden><h1>Advanced Dialect Conversion</h1>
+<details class="relsrc"><summary>Relevant source files</summary><ul>
+<li><code>mlir/include/mlir/Transforms/DialectConversion.h</code> (<code>TypeConverter</code>, <code>ConversionTarget</code>, <code>ConversionPatternRewriter</code>, <code>SignatureConversion</code>, <code>OneToNOpAdaptor</code>, <code>populateFunctionOpInterfaceTypeConversionPattern</code>)</li>
+<li><code>mlir/include/mlir/Conversion/LLVMCommon/TypeConverter.h</code> (<code>LLVMTypeConverter</code>)</li>
+<li><code>mlir/include/mlir/Conversion/ArithToLLVM/ArithToLLVM.h</code> (<code>populateArithToLLVMConversionPatterns</code>)</li>
+<li><code>mlir/lib/Transforms/Utils/DialectConversion.cpp</code> (the driver)</li>
+</ul></details>
+<p><a href="#conversion">Page 8</a> introduced the three pieces of a conversion. This page covers what happens when <strong>types</strong> change: the type converter, materializations, block-signature conversion, dynamic legality, and one-to-many conversion.</p>
+<blockquote>
+<p><strong>Level: advanced.</strong> <em>C++ is hand-written and was not compiled. Class and function names were checked at llvm/llvm-project commit <code>8af3a6feb8f9</code>.</em></p>
+</blockquote>
+<h2>Purpose and Scope</h2>
+<ul>
+<li><code>TypeConverter</code>: conversions and materializations</li>
+<li>Converting function signatures and block arguments</li>
+<li>Dynamic legality</li>
+<li>One-to-many type conversion</li>
+<li>Multi-stage lowering and reusing upstream patterns</li>
+<li><strong>Project 5:</strong> lower <code>calc</code> to <code>arith</code></li>
+<li><strong>Project 6:</strong> a custom type conversion (<code>!calc.fixed</code> to <code>i32</code>)</li>
+</ul>
+<h2>The TypeConverter</h2>
+<div class="hl"><div><pre><span></span><code><span class="n">TypeConverter</span><span class="w"> </span><span class="n">tc</span><span class="p">;</span>
+<span class="n">tc</span><span class="p">.</span><span class="n">addConversion</span><span class="p">([](</span><span class="n">Type</span><span class="w"> </span><span class="n">t</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">t</span><span class="p">;</span><span class="w"> </span><span class="p">});</span><span class="w">             </span><span class="c1">// default: keep the type</span>
+<span class="n">tc</span><span class="p">.</span><span class="n">addConversion</span><span class="p">([](</span><span class="n">calc</span><span class="o">::</span><span class="n">FixedType</span><span class="w"> </span><span class="n">t</span><span class="p">)</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">Type</span><span class="w"> </span><span class="p">{</span><span class="w">        </span><span class="c1">// !calc.fixed&lt;i,f&gt; -&gt; i(i+f)</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">IntegerType</span><span class="o">::</span><span class="n">get</span><span class="p">(</span><span class="n">t</span><span class="p">.</span><span class="n">getContext</span><span class="p">(),</span><span class="w"> </span><span class="n">t</span><span class="p">.</span><span class="n">getIntBits</span><span class="p">()</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">t</span><span class="p">.</span><span class="n">getFracBits</span><span class="p">());</span>
+<span class="p">});</span>
+</code></pre></div>
+<p>Conversions are tried <strong>most recently added first</strong>. That is why the identity rule is added first: it is the fallback.</p>
+<h2>Materializations: bridging old and new types</h2>
+<p>During conversion, some users of a value are already converted and some are not. The driver then needs a cast between the old and new type:</p>
+<pre class="mermaid">flowchart LR
+  A["producer converted&lt;br/&gt;result is i16"] --&gt; M["materialization&lt;br/&gt;i16 to !calc.fixed"]
+  M --&gt; B["user not yet converted&lt;br/&gt;expects !calc.fixed"]</pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Hook</th>
+<th>Converts</th>
+<th>Typical body</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>addSourceMaterialization</code></td>
+<td>new type back to the old type</td>
+<td>build an <code>unrealized_conversion_cast</code> or a real cast op</td>
+</tr>
+<tr>
+<td><code>addTargetMaterialization</code></td>
+<td>old type to the new type</td>
+<td>the same, in the other direction</td>
+</tr>
+</tbody>
+</table></div>
+<p>If no materialization succeeds and a cast is still needed at the end, the driver fails with <code>failed to legalize unresolved materialization</code> (<a href="#conversion">page 8</a>). Leftover <code>unrealized_conversion_cast</code> ops are what <code>reconcile-unrealized-casts</code> removes at the end of a pipeline (<a href="#lowering">page 5</a>).</p>
+<h2>Converting signatures and block arguments</h2>
+<p>Op patterns convert op results. <strong>Block arguments</strong>, including function arguments, need extra work:</p>
+<div class="hl"><div><pre><span></span><code><span class="c1">// convert func.func signatures, calls and returns</span>
+<span class="n">populateFunctionOpInterfaceTypeConversionPattern</span><span class="o">&lt;</span><span class="n">func</span><span class="o">::</span><span class="n">FuncOp</span><span class="o">&gt;</span><span class="p">(</span><span class="n">patterns</span><span class="p">,</span><span class="w"> </span><span class="n">tc</span><span class="p">);</span>
+
+<span class="c1">// inside your own pattern for an op with regions:</span>
+<span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">failed</span><span class="p">(</span><span class="n">rewriter</span><span class="p">.</span><span class="n">convertRegionTypes</span><span class="p">(</span><span class="o">&amp;</span><span class="n">op</span><span class="p">.</span><span class="n">getBody</span><span class="p">(),</span><span class="w"> </span><span class="o">*</span><span class="n">getTypeConverter</span><span class="p">())))</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">failure</span><span class="p">();</span>
+</code></pre></div>
+<p><code>SignatureConversion</code> describes how each old argument maps to new ones. <code>applySignatureConversion</code> applies it to one block.</p>
+<h2>Dynamic legality</h2>
+<p>Sometimes legality depends on the op's types, not just its name:</p>
+<div class="hl"><div><pre><span></span><code><span class="n">target</span><span class="p">.</span><span class="n">addDynamicallyLegalOp</span><span class="o">&lt;</span><span class="n">func</span><span class="o">::</span><span class="n">FuncOp</span><span class="o">&gt;</span><span class="p">([</span><span class="o">&amp;</span><span class="p">](</span><span class="n">func</span><span class="o">::</span><span class="n">FuncOp</span><span class="w"> </span><span class="n">f</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">tc</span><span class="p">.</span><span class="n">isSignatureLegal</span><span class="p">(</span><span class="n">f</span><span class="p">.</span><span class="n">getFunctionType</span><span class="p">());</span><span class="w">     </span><span class="c1">// legal once no !calc types remain</span>
+<span class="p">});</span>
+<span class="n">target</span><span class="p">.</span><span class="n">markUnknownOpDynamicallyLegal</span><span class="p">([</span><span class="o">&amp;</span><span class="p">](</span><span class="n">Operation</span><span class="w"> </span><span class="o">*</span><span class="n">op</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">tc</span><span class="p">.</span><span class="n">isLegal</span><span class="p">(</span><span class="n">op</span><span class="p">);</span><span class="w">                               </span><span class="c1">// every operand and result type legal</span>
+<span class="p">});</span>
+</code></pre></div>
+<h2>One-to-many conversion</h2>
+<p>A type can become <strong>several</strong> values, for example a complex number into two floats. Patterns then receive a <code>OneToNOpAdaptor</code>, in which each original operand is a range of values. They replace results with <code>rewriter.replaceOpWithMultiple</code>. Use this only when needed. Most lowerings are one-to-one.</p>
+<h2>Multi-stage lowering</h2>
+<pre class="mermaid">flowchart LR
+  C["calc"] --&gt;|"Project 5: calc to arith"| A["arith + func"]
+  A --&gt;|"upstream: populateArithToLLVMConversionPatterns"| L["llvm dialect"]
+  L --&gt;|"mlir-translate"| IR["LLVM IR"]</pre>
+<p>Do not write one giant <code>calc</code>-to-LLVM pass. Lower <code>calc</code> to existing dialects, then reuse upstream patterns such as <code>populateArithToLLVMConversionPatterns</code> with an <code>LLVMTypeConverter</code>. You get the LLVM lowering for free and can test each stage on its own.</p>
+<h2>Project 5: lower calc to arith</h2>
+<p><strong>Problem.</strong> Write <code>convert-calc-to-arith</code> using <code>SquareToMul</code> (<a href="#conversion">page 8</a>) plus <code>ShiftToShl</code> and <code>ConstToConstant</code>. Mark <code>calc</code> illegal and run a partial conversion.</p>
+<p><strong>Input / expected output</strong> (illustrative):</p>
+<div class="hl"><div><pre><span></span><code>%r = calc.shift %x {amount = 2 : i32} : i32
+// becomes
+%c2_i32 = arith.constant 2 : i32
+%r = arith.shli %x, %c2_i32 : i32
+</code></pre></div>
+<p><strong>Test.</strong> <code>CHECK-NOT: calc.</code> and <code>CHECK: arith.shli</code>. Then a second RUN line pipes the result through <code>--convert-to-llvm --reconcile-unrealized-casts</code> to prove the stages compose.</p>
+<p><strong>Common errors.</strong> A missing pattern gives <code>failed to legalize operation 'calc.const'</code>. Building with <code>op.getInput()</code> instead of <code>adaptor.getInput()</code> works until types start to change (Project 6), then breaks.</p>
+<h2>Project 6: a custom type conversion</h2>
+<p><strong>Problem.</strong> Extend Project 5 so that <code>!calc.fixed&lt;i,f&gt;</code> values become <code>i(i+f)</code> integers, including function arguments and results.</p>
+<p><strong>Steps.</strong>
+1. The <code>TypeConverter</code> above, plus source and target materializations that build <code>unrealized_conversion_cast</code>.
+2. <code>populateFunctionOpInterfaceTypeConversionPattern&lt;func::FuncOp&gt;</code> for signatures, plus the same for <code>func.call</code> and <code>func.return</code>.
+3. <code>addDynamicallyLegalOp&lt;func::FuncOp&gt;</code> using <code>isSignatureLegal</code>.
+4. Every pattern reads operands from <code>adaptor</code>.</p>
+<p><strong>Input / expected output</strong> (illustrative):</p>
+<div class="hl"><div><pre><span></span><code>func.func @f(%a: !calc.fixed&lt;8, 8&gt;) -&gt; !calc.fixed&lt;8, 8&gt; {
+  return %a : !calc.fixed&lt;8, 8&gt;
+}
+// becomes
+func.func @f(%a: i16) -&gt; i16 {
+  return %a : i16
+}
+</code></pre></div>
+<p><strong>Common errors.</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Cause</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>failed to legalize unresolved materialization</code></td>
+<td>no materialization for the type pair</td>
+</tr>
+<tr>
+<td>function body converted but signature not</td>
+<td>missing <code>populateFunctionOpInterfaceTypeConversionPattern</code></td>
+</tr>
+<tr>
+<td><code>func.func</code> stays illegal forever</td>
+<td>dynamic legality checks the wrong thing, for example result types only</td>
+</tr>
+<tr>
+<td>leftover <code>unrealized_conversion_cast</code></td>
+<td>some producer or user is still unconverted; add the missing pattern</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Challenges.</strong> Convert <code>!calc.fixed</code> into <strong>two</strong> values (integer and fraction) with one-to-many conversion. Debug a deliberate failure with <code>--debug-only=dialect-conversion</code> (<a href="#rewriting">page 14</a>).</p>
+<h2>Key Points</h2>
+<ul>
+<li>A <code>TypeConverter</code> maps types. Conversions are tried last-added first, so add the identity rule first.</li>
+<li>Materializations bridge old and new types mid-conversion. Leftover casts mean something was not converted.</li>
+<li>Function and block signatures need <code>populateFunctionOpInterfaceTypeConversionPattern</code> or <code>convertRegionTypes</code>.</li>
+<li>Use dynamic legality (<code>addDynamicallyLegalOp</code>, <code>isSignatureLegal</code>) when legality depends on types.</li>
+<li>One-to-many conversion uses <code>OneToNOpAdaptor</code> and <code>replaceOpWithMultiple</code>.</li>
+<li>Lower in stages to existing dialects, then reuse upstream patterns.</li>
+</ul>
+<nav class="pager" aria-label="Page navigation"><a class="prev" href="#ods-internals"><span>Previous</span><b>15 Interfaces, Traits and ODS Internals</b></a></nav></section>
     </main>
     <aside class="toc" id="toc" aria-label="On this page"><h2>On this page</h2><ul id="toc-list"></ul></aside>
   </div>
@@ -1244,7 +2312,7 @@ func.func @f(%x: i32) -&gt; i32 {
 </div>
 <script>
 (function () {
-  var NAV = [{"id": "overview", "num": "1", "title": "What Is MLIR? A Gentle Start"}, {"id": "reading-ir", "num": "2", "title": "Reading MLIR: Operations, Values, Types, Blocks and Regions"}, {"id": "dialects", "num": "3", "title": "Dialects: The Vocabulary of MLIR"}, {"id": "mlir-opt", "num": "4", "title": "Running mlir-opt: Passes and Pipelines"}, {"id": "lowering", "num": "5", "title": "Lowering to LLVM IR, Step by Step"}, {"id": "patterns", "num": "6", "title": "Your First Rewrite Pattern"}, {"id": "ods", "num": "7", "title": "Defining Your Own Dialect with ODS"}, {"id": "conversion", "num": "8", "title": "Dialect Conversion: Changing Types and Dialects Safely"}, {"id": "tensors", "num": "9", "title": "Tensors, linalg and Bufferization"}, {"id": "debugging", "num": "10", "title": "Debugging, Testing and Next Steps"}, {"id": "interview-qa", "num": "11", "title": "MLIR Interview Questions and Model Answers"}];
+  var NAV = [{"id": "overview", "num": "1", "title": "What Is MLIR? A Gentle Start"}, {"id": "reading-ir", "num": "2", "title": "Reading MLIR: Operations, Values, Types, Blocks and Regions"}, {"id": "dialects", "num": "3", "title": "Dialects: The Vocabulary of MLIR"}, {"id": "mlir-opt", "num": "4", "title": "Running mlir-opt: Passes and Pipelines"}, {"id": "lowering", "num": "5", "title": "Lowering to LLVM IR, Step by Step"}, {"id": "patterns", "num": "6", "title": "Your First Rewrite Pattern"}, {"id": "ods", "num": "7", "title": "Defining Your Own Dialect with ODS"}, {"id": "conversion", "num": "8", "title": "Dialect Conversion: Changing Types and Dialects Safely"}, {"id": "tensors", "num": "9", "title": "Tensors, linalg and Bufferization"}, {"id": "debugging", "num": "10", "title": "Debugging, Testing and Next Steps"}, {"id": "interview-qa", "num": "11", "title": "MLIR Interview Questions and Model Answers"}, {"id": "internals", "num": "12", "title": "MLIR Internals: How the IR Is Stored"}, {"id": "pass-infra", "num": "13", "title": "Pass Infrastructure in Depth"}, {"id": "rewriting", "num": "14", "title": "Advanced Pattern Rewriting"}, {"id": "ods-internals", "num": "15", "title": "Interfaces, Traits and ODS Internals"}, {"id": "advanced-conversion", "num": "16", "title": "Advanced Dialect Conversion"}];
   var tree = document.getElementById("tree");
   var sections = Array.prototype.slice.call(document.querySelectorAll("section.page"));
   var byId = {};
