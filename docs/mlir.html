@@ -265,6 +265,34 @@ details.relsrc li { margin: 2px 0; }
 <td>16</td>
 <td><a href="#advanced-conversion">Advanced dialect conversion</a>: type converters, materializations, signatures (Projects 5 and 6)</td>
 </tr>
+<tr>
+<td></td>
+<td><strong>Part III: Optimization</strong> (advanced)</td>
+</tr>
+<tr>
+<td>17</td>
+<td><a href="#optimization">Optimization infrastructure</a>: CSE, DCE, LICM, interchange, fusion, tiling, unrolling (Project 7: loop interchange)</td>
+</tr>
+<tr>
+<td>18</td>
+<td><a href="#linalg">Linalg and tensor compilers</a>: <code>linalg.generic</code>, DPS, <code>TilingInterface</code>, tile-and-fuse, GEMM and convolution (Projects 8 and 9)</td>
+</tr>
+<tr>
+<td></td>
+<td><strong>Part IV: Hardware</strong> (advanced)</td>
+</tr>
+<tr>
+<td>19</td>
+<td><a href="#vectorization">Vectorization and code generation</a>: <code>vector</code> dialect, masking, NEON and SVE, real <code>llc</code> output (Projects 10 and 11)</td>
+</tr>
+<tr>
+<td>20</td>
+<td><a href="#transform">Transform dialect</a>: handles, the interpreter, tiling and vectorization scripts, named sequences</td>
+</tr>
+<tr>
+<td>21</td>
+<td><a href="#gpu">GPU and accelerators</a>: <code>gpu</code> dialect, kernel outlining, thread mapping, memory spaces, NVVM and ROCDL</td>
+</tr>
 </tbody>
 </table></div>
 <blockquote>
@@ -1140,6 +1168,7 @@ def Calc_SquareOp : Op&lt;Calc_Dialect, "square",
 <li>Function arguments and results are only bufferized with <code>one-shot-bufferize="bufferize-function-boundaries"</code>.</li>
 <li><code>convert-linalg-to-loops</code> produces plain <code>scf.for</code> loops, which then follow the normal path to LLVM.</li>
 </ul>
+<p><strong>Going deeper:</strong> <a href="#linalg">page 18</a> opens <code>linalg.generic</code> (indexing maps, iterator types, reductions), destination-passing style, <code>TilingInterface</code>, tile-and-fuse, and GEMM and convolution strategies.</p>
 <nav class="pager" aria-label="Page navigation"><a class="prev" href="#conversion"><span>Previous</span><b>8 Dialect Conversion: Changing Types and Dialects Safely</b></a><a class="next" href="#debugging"><span>Next</span><b>10 Debugging, Testing and Next Steps</b></a></nav></section>
 <section class="page" id="debugging" data-id="debugging" data-num="10" hidden><h1>Debugging, Testing and Next Steps</h1>
 <details class="relsrc"><summary>Relevant source files</summary><ul>
@@ -2301,7 +2330,1475 @@ func.func @f(%a: i16) -&gt; i16 {
 <li>One-to-many conversion uses <code>OneToNOpAdaptor</code> and <code>replaceOpWithMultiple</code>.</li>
 <li>Lower in stages to existing dialects, then reuse upstream patterns.</li>
 </ul>
-<nav class="pager" aria-label="Page navigation"><a class="prev" href="#ods-internals"><span>Previous</span><b>15 Interfaces, Traits and ODS Internals</b></a></nav></section>
+<nav class="pager" aria-label="Page navigation"><a class="prev" href="#ods-internals"><span>Previous</span><b>15 Interfaces, Traits and ODS Internals</b></a><a class="next" href="#optimization"><span>Next</span><b>17 MLIR Optimization Infrastructure</b></a></nav></section>
+<section class="page" id="optimization" data-id="optimization" data-num="17" hidden><h1>MLIR Optimization Infrastructure</h1>
+<details class="relsrc"><summary>Relevant source files</summary><ul>
+<li><code>mlir/include/mlir/Transforms/Passes.td</code> (<code>cse</code>, <code>canonicalize</code>, <code>loop-invariant-code-motion</code>, <code>symbol-dce</code>, <code>remove-dead-values</code>)</li>
+<li><code>mlir/lib/Transforms/Utils/CSE.cpp</code> (the CSE driver: <code>ScopedHashTable</code> over the dominance tree)</li>
+<li><code>mlir/include/mlir/Transforms/RegionUtils.h</code> (<code>runRegionDCE</code>, <code>eraseUnreachableBlocks</code>, <code>simplifyRegions</code>)</li>
+<li><code>mlir/include/mlir/Transforms/LoopInvariantCodeMotionUtils.h</code> (<code>moveLoopInvariantCode</code>)</li>
+<li><code>mlir/include/mlir/Interfaces/SideEffectInterfaces.h</code> (<code>isOpTriviallyDead</code>)</li>
+<li><code>mlir/include/mlir/Dialect/Affine/Transforms/Passes.td</code> (<code>affine-loop-fusion</code>, <code>affine-loop-tile</code>, <code>affine-loop-unroll</code>, <code>affine-super-vectorize</code>, <code>affine-scalrep</code>, <code>affine-data-copy-generate</code>)</li>
+<li><code>mlir/include/mlir/Dialect/Affine/LoopUtils.h</code> (<code>interchangeLoops</code>, <code>permuteLoops</code>, <code>isValidLoopInterchangePermutation</code>, <code>tilePerfectlyNested</code>, <code>loopUnrollByFactor</code>, <code>loopUnrollJamByFactor</code>)</li>
+<li><code>mlir/include/mlir/Dialect/Affine/LoopFusionUtils.h</code> (<code>canFuseLoops</code>, <code>fuseLoops</code>)</li>
+</ul></details>
+<p>Part II showed how to build passes and patterns. Part III uses them: the generic cleanups every pipeline runs, then the loop transformations that decide performance.</p>
+<blockquote>
+<p><strong>Level: advanced.</strong> <em>MLIR and C++ are hand-written and were not run or compiled (<code>mlir-opt</code> is not built locally). Pass names, options and function names were checked at llvm/llvm-project commit <code>8af3a6feb8f9</code>.</em></p>
+</blockquote>
+<h2>Purpose and Scope</h2>
+<ul>
+<li>CSE and DCE: how they work</li>
+<li>Loop-invariant code motion (LICM)</li>
+<li>Loop interchange, fusion, tiling and unrolling</li>
+<li>Affine transformations and why affine makes them safe</li>
+<li>Vectorization preconditions</li>
+<li>Memory optimization: scalar replacement and data copies</li>
+<li><strong>Project 7:</strong> a loop-interchange pass</li>
+</ul>
+<h2>Two layers of optimization</h2>
+<pre class="mermaid">flowchart TB
+  G["generic cleanups&lt;br/&gt;cse, canonicalize, DCE, LICM"] --&gt; L["loop transformations&lt;br/&gt;interchange, fusion, tiling, unrolling"]
+  L --&gt; V["vectorization&lt;br/&gt;affine-super-vectorize or linalg vectorize"]
+  V --&gt; M["memory&lt;br/&gt;affine-scalrep, affine-data-copy-generate"]
+  M --&gt; G</pre>
+<p>Generic cleanups work on any dialect through interfaces. Loop transformations need a loop model; the <code>affine</code> dialect provides the most precise one.</p>
+<h2>CSE</h2>
+<p><code>cse</code> removes an op when an identical op already <strong>dominates</strong> it. "Identical" means same name, operands, attributes and result types. The pass walks the dominance tree and keeps a scoped hash table of ops it has seen; leaving a block's subtree pops that scope.</p>
+<p>Only ops without side effects, or with read effects and no write in between, are candidates:</p>
+<div class="hl"><div><pre><span></span><code>// hand-written, not run
+%a = arith.addi %x, %y : i32
+%b = arith.addi %x, %y : i32      // same as %a: replaced by %a, then erased
+%c = memref.load %m[%i] : memref&lt;8xi32&gt;
+memref.store %v, %m[%j] : memref&lt;8xi32&gt;
+%d = memref.load %m[%i] : memref&lt;8xi32&gt;   // NOT merged with %c: a write sits between them
+</code></pre></div>
+<h2>DCE</h2>
+<p>There is no separate <code>dce</code> pass. Dead code is removed by several tools:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Tool</th>
+<th>Removes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>isOpTriviallyDead</code></td>
+<td>an op with no uses and no side effects</td>
+</tr>
+<tr>
+<td>greedy driver (<a href="#rewriting">page 14</a>)</td>
+<td>trivially dead ops, while running patterns</td>
+</tr>
+<tr>
+<td><code>runRegionDCE</code></td>
+<td>dead values and block arguments across a region</td>
+</tr>
+<tr>
+<td><code>eraseUnreachableBlocks</code></td>
+<td>blocks no branch can reach</td>
+</tr>
+<tr>
+<td><code>symbol-dce</code></td>
+<td>private functions and globals nobody references</td>
+</tr>
+<tr>
+<td><code>remove-dead-values</code></td>
+<td>unused function arguments, results and op results, across calls</td>
+</tr>
+</tbody>
+</table></div>
+<p>The greedy pattern driver calls <code>simplifyRegions</code> between rounds of patterns, and <code>canonicalize</code> runs that driver. So most pipelines get region-level DCE for free.</p>
+<h2>Loop-invariant code motion</h2>
+<p><code>loop-invariant-code-motion</code> hoists ops whose operands are all defined outside the loop and which have no side effects. The work is done by <code>moveLoopInvariantCode</code>. It works on any loop op that describes its body and induction variables through the loop interface, so it applies to <code>scf.for</code>, <code>affine.for</code> and others.</p>
+<div class="hl"><div><pre><span></span><code>// hand-written, not run
+scf.for %i = %c0 to %n step %c1 {
+  %s = arith.muli %a, %b : index     // invariant: moved before the loop
+  %v = arith.addi %s, %i : index     // uses %i: stays
+}
+</code></pre></div>
+<p>Loads are not hoisted by the generic pass, because a store in the loop might change them. <code>affine-loop-invariant-code-motion</code> uses affine dependence analysis and can do more. For tensor subsets, see <code>loop-invariant-subset-hoisting</code>.</p>
+<h2>Loop interchange</h2>
+<p>Interchange swaps two loops so the inner loop walks memory with stride 1. There is <strong>no</strong> <code>affine-loop-interchange</code> pass at this commit. Use the C++ utilities:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Function</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>isValidLoopInterchangePermutation(loops, perm)</code></td>
+<td>checks dependences allow the new order</td>
+</tr>
+<tr>
+<td><code>interchangeLoops(forA, forB)</code></td>
+<td>swaps two perfectly nested <code>affine.for</code> ops</td>
+</tr>
+<tr>
+<td><code>permuteLoops(nest, perm)</code></td>
+<td>applies a whole permutation</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>affine-loop-tile</code> and Linalg tiling (<a href="#linalg">page 18</a>) can also reorder loops as part of tiling.</p>
+<h2>Loop fusion</h2>
+<p><code>affine-loop-fusion</code> merges a producer loop into its consumer, so a temporary array becomes a small buffer or disappears.</p>
+<pre class="mermaid">flowchart LR
+  P["for i: t[i] = a[i] * 2"] --&gt; C["for i: b[i] = t[i] + 1"]
+  P -.-&gt;|"affine-loop-fusion"| F["for i: b[i] = (a[i] * 2) + 1&lt;br/&gt;t shrinks to one element"]</pre>
+<p>Options checked in <code>Passes.td</code>: <code>mode</code> (<code>greedy</code>, the default, which does both; <code>producer</code> for producer-consumer only; or <code>sibling</code>), <code>maximal</code>, <code>compute-tolerance</code>, <code>fast-mem-space</code>, <code>local-buf-threshold</code>. Underneath are <code>canFuseLoops</code> and <code>fuseLoops</code>.</p>
+<h2>Tiling</h2>
+<p><code>affine-loop-tile</code> splits each loop into an outer loop over tiles and an inner loop within a tile, so a tile's data fits in cache.</p>
+<pre class="mermaid">flowchart TB
+  O["for i in 0..N step 32&lt;br/&gt;for j in 0..N step 32"] --&gt; I["for ii in i..i+32&lt;br/&gt;for jj in j..j+32"]
+  I --&gt; B["body: works on a 32x32 block"]</pre>
+<p>Options: <code>tile-size</code>, <code>tile-sizes</code>, <code>cache-size</code> (KiB, default 512, used when no size is given) and <code>separate</code>. The C++ entry point is <code>tilePerfectlyNested</code>. For tensors and <code>linalg</code>, tiling goes through <code>TilingInterface</code> instead (<a href="#linalg">page 18</a>).</p>
+<h2>Unrolling</h2>
+<p><code>affine-loop-unroll</code> copies the loop body several times to cut loop overhead and expose independent work. Options include <code>unroll-factor</code> (default 4), <code>unroll-up-to-factor</code>, <code>unroll-full-threshold</code> and <code>cleanup-unroll</code>. <code>affine-loop-unroll-jam</code> unrolls an outer loop and fuses the copies of the inner loop.</p>
+<p>C++: <code>loopUnrollByFactor</code> and <code>loopUnrollJamByFactor</code> exist for both <code>affine.for</code> and <code>scf.for</code>.</p>
+<h2>Why affine makes this safe</h2>
+<p>All these transforms must keep memory dependences. In <code>affine</code>, loop bounds and array indices are affine maps of loop variables and symbols. The compiler can then compute exactly which iterations touch the same element and decide legality. With an arbitrary <code>scf.for</code> and <code>memref.load %m[%f]</code>, it often cannot.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Question</th>
+<th>affine</th>
+<th>scf + memref</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Can these two loops be interchanged?</td>
+<td>dependence analysis answers</td>
+<td>usually unknown</td>
+</tr>
+<tr>
+<td>Which part of <code>A</code> does this tile read?</td>
+<td>computed from the maps</td>
+<td>unknown</td>
+</tr>
+<tr>
+<td>Is this access stride-1?</td>
+<td>read off the map</td>
+<td>unknown</td>
+</tr>
+</tbody>
+</table></div>
+<h2>Vectorization preconditions</h2>
+<p>Before vectorizing a loop (<code>affine-super-vectorize</code>, <a href="#vectorization">page 19</a>), check:</p>
+<ol>
+<li><strong>No loop-carried dependence</strong> on the vectorized dimension, except a recognised reduction (<code>vectorize-reductions</code>).</li>
+<li><strong>Contiguous access</strong> in that dimension. <code>affine-super-vectorize</code> uses <code>test-fastest-varying</code> to choose it.</li>
+<li><strong>Known or maskable trip count.</strong> A remainder needs masking or a scalar tail.</li>
+<li><strong>Vectorizable ops:</strong> arithmetic with vector forms, not calls.</li>
+</ol>
+<p>The <code>virtual-vector-size</code> option picks the vector shape. Later passes map it onto real registers.</p>
+<h2>Memory optimization</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Pass</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>affine-scalrep</code></td>
+<td>replaces a load with the value just stored to the same place, and removes redundant loads</td>
+</tr>
+<tr>
+<td><code>affine-data-copy-generate</code></td>
+<td>copies a tile into a faster memory space before use (<code>fast-mem-space</code>, <code>generate-dma</code>)</td>
+</tr>
+<tr>
+<td><code>affine-pipeline-data-transfer</code></td>
+<td>double-buffers those copies so transfer overlaps compute</td>
+</tr>
+</tbody>
+</table></div>
+<h2>Project 7: a loop-interchange pass</h2>
+<p><strong>Problem.</strong> Write <code>my-loop-interchange</code>. For each perfectly nested pair of <code>affine.for</code> ops, it swaps them when the innermost access to the result memref is not stride-1 in the inner loop, but would be after swapping.</p>
+<p><strong>Steps.</strong>
+1. Declare the pass in <code>Passes.td</code> on <code>func::FuncOp</code> (<a href="#pass-infra">page 13</a>).
+2. Collect the nest with <code>getPerfectlyNestedLoops</code>, which fills a vector in program order. Do not collect into an unordered map: output order must be stable for the test.
+3. Decide using the affine map of the store. If the last index depends only on the outer induction variable, swapping helps.
+4. Check legality with <code>isValidLoopInterchangePermutation(nest, {1, 0})</code>.
+5. Call <code>interchangeLoops(nest[0], nest[1])</code>.</p>
+<p><strong>Input / expected output</strong> (illustrative):</p>
+<div class="hl"><div><pre><span></span><code>// hand-written, not run
+affine.for %j = 0 to 64 {
+  affine.for %i = 0 to 64 {
+    %v = affine.load %A[%i, %j] : memref&lt;64x64xf32&gt;
+    affine.store %v, %B[%i, %j] : memref&lt;64x64xf32&gt;
+  }
+}
+// becomes: %i outer, %j inner, so %j (the last index) walks memory with stride 1
+</code></pre></div>
+<p><strong>Test.</strong> <code>CHECK: affine.for %[[I:.*]] = 0 to 64</code> then <code>CHECK-NEXT: affine.for %[[J:.*]] = 0 to 64</code> then <code>CHECK: affine.load %{{.*}}[%[[I]], %[[J]]]</code>. Add a negative test with a dependence such as <code>A[i][j] = A[i-1][j+1]</code>, which must stay unchanged.</p>
+<p><strong>Common errors.</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Cause</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>loops swapped, wrong results</td>
+<td>legality not checked</td>
+</tr>
+<tr>
+<td>nothing happens on a nest with an op between the loops</td>
+<td>nest is not perfect; <code>getPerfectlyNestedLoops</code> stops early</td>
+</tr>
+<tr>
+<td>test order changes between runs</td>
+<td>candidates collected in an unordered container</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Challenges.</strong> Generalise to depth 3 with <code>permuteLoops</code>. Then run <code>affine-loop-tile</code> after your pass and compare.</p>
+<h2>Key Points</h2>
+<ul>
+<li><code>cse</code> merges identical, dominating, side-effect-free ops using a scoped hash table over the dominance tree.</li>
+<li>DCE is spread over <code>isOpTriviallyDead</code>, the greedy driver, <code>runRegionDCE</code>, <code>symbol-dce</code> and <code>remove-dead-values</code>.</li>
+<li><code>loop-invariant-code-motion</code> hoists pure invariant ops through <code>moveLoopInvariantCode</code>.</li>
+<li>Interchange has no pass; use <code>isValidLoopInterchangePermutation</code> and <code>interchangeLoops</code>.</li>
+<li><code>affine-loop-fusion</code>, <code>affine-loop-tile</code> and <code>affine-loop-unroll</code> are the main loop passes; their legality comes from affine dependence analysis.</li>
+<li>Vectorize only loops with no carried dependence, contiguous access and a handled remainder.</li>
+</ul>
+<nav class="pager" aria-label="Page navigation"><a class="prev" href="#advanced-conversion"><span>Previous</span><b>16 Advanced Dialect Conversion</b></a><a class="next" href="#linalg"><span>Next</span><b>18 Linalg and Tensor Compiler Engineering</b></a></nav></section>
+<section class="page" id="linalg" data-id="linalg" data-num="18" hidden><h1>Linalg and Tensor Compiler Engineering</h1>
+<details class="relsrc"><summary>Relevant source files</summary><ul>
+<li><code>mlir/include/mlir/Dialect/Linalg/IR/LinalgStructuredOps.td</code> (<code>linalg.generic</code>, <code>linalg.matmul</code>)</li>
+<li><code>mlir/include/mlir/Dialect/Linalg/IR/LinalgNamedStructuredOps.yaml</code> (<code>fill</code>, <code>conv_2d_nhwc_hwcf</code> and other generated named ops)</li>
+<li><code>mlir/include/mlir/Dialect/Linalg/IR/LinalgInterfaces.td</code> (<code>LinalgStructuredInterface</code>: <code>getNumParallelLoops</code>, <code>getNumReductionLoops</code>, <code>getIndexingMapsArray</code>, <code>getRegionOutputArgs</code>)</li>
+<li><code>mlir/include/mlir/Interfaces/DestinationStyleOpInterface.td</code> (<code>DestinationStyleOpInterface</code>)</li>
+<li><code>mlir/include/mlir/Interfaces/TilingInterface.td</code> (<code>TilingInterface</code>)</li>
+<li><code>mlir/lib/Dialect/Linalg/Transforms/TilingInterfaceImpl.cpp</code> (<code>LinalgOpTilingInterfaceModel</code>, <code>registerTilingInterfaceExternalModels</code>)</li>
+<li><code>mlir/include/mlir/Dialect/SCF/Transforms/TileUsingInterface.h</code> (<code>SCFTilingOptions</code>, <code>tileUsingSCF</code>, <code>SCFTileAndFuseOptions</code>, <code>tileConsumerAndFuseProducersUsingSCF</code>)</li>
+<li><code>mlir/include/mlir/Dialect/Linalg/Transforms/Transforms.h</code> (<code>populateDecomposeConvolutionPatterns</code>, <code>populateConvertConv2DToImg2ColPatterns</code>, <code>vectorize</code>)</li>
+<li><code>mlir/include/mlir/Dialect/Bufferization/Transforms/Passes.td</code> (<code>one-shot-bufferize</code>)</li>
+</ul></details>
+<p><a href="#tensors">Page 9</a> introduced tensors, <code>linalg</code> and bufferization. This page opens <code>linalg.generic</code>, shows how tiling and fusion work through interfaces, and applies them to GEMM and convolution.</p>
+<blockquote>
+<p><strong>Level: advanced.</strong> <em>MLIR and C++ are hand-written and were not run or compiled (<code>mlir-opt</code> is not built locally). Op, interface, pass and function names were checked at llvm/llvm-project commit <code>8af3a6feb8f9</code>.</em></p>
+</blockquote>
+<h2>Purpose and Scope</h2>
+<ul>
+<li><code>linalg.generic</code> internals: indexing maps, iterator types, the body</li>
+<li>Reduction dimensions</li>
+<li>Destination-passing style (DPS)</li>
+<li><code>TilingInterface</code> and how <code>linalg</code> implements it</li>
+<li>Tile-and-fuse</li>
+<li>GEMM and convolution optimization</li>
+<li><strong>Project 8:</strong> tile a matmul</li>
+<li><strong>Project 9:</strong> bufferize the result</li>
+</ul>
+<h2>Anatomy of linalg.generic</h2>
+<p>Every structured op (<code>linalg.matmul</code>, <code>linalg.fill</code>, convolutions) can be written as a <code>linalg.generic</code>. The pass <code>linalg-generalize-named-ops</code> does that rewrite. Here is matmul as a generic:</p>
+<div class="hl"><div><pre><span></span><code>// hand-written, not run
+#mapA = affine_map&lt;(i, j, k) -&gt; (i, k)&gt;
+#mapB = affine_map&lt;(i, j, k) -&gt; (k, j)&gt;
+#mapC = affine_map&lt;(i, j, k) -&gt; (i, j)&gt;
+%r = linalg.generic
+       {indexing_maps = [#mapA, #mapB, #mapC],
+        iterator_types = ["parallel", "parallel", "reduction"]}
+       ins(%A, %B : tensor&lt;64x32xf32&gt;, tensor&lt;32x128xf32&gt;)
+       outs(%C : tensor&lt;64x128xf32&gt;) {
+^bb0(%a: f32, %b: f32, %c: f32):
+  %m = arith.mulf %a, %b : f32
+  %s = arith.addf %c, %m : f32
+  linalg.yield %s : f32
+} -&gt; tensor&lt;64x128xf32&gt;
+</code></pre></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>loop dims <code>(i, j, k)</code></td>
+<td>the iteration space, one loop each</td>
+</tr>
+<tr>
+<td><code>indexing_maps</code></td>
+<td>one affine map per operand: loop indices to element index</td>
+</tr>
+<tr>
+<td><code>iterator_types</code></td>
+<td><code>parallel</code> or <code>reduction</code>, one per loop dim</td>
+</tr>
+<tr>
+<td><code>ins</code> / <code>outs</code></td>
+<td>inputs, and the destinations (initial values)</td>
+</tr>
+<tr>
+<td>body block</td>
+<td>scalar code for <strong>one</strong> point; one block argument per operand, outputs last</td>
+</tr>
+<tr>
+<td><code>linalg.yield</code></td>
+<td>the new value of each output element</td>
+</tr>
+</tbody>
+</table></div>
+<p>The loop bounds are not written anywhere. They are derived from the operand shapes through the maps: <code>i</code> is dim 0 of <code>%A</code>, <code>k</code> is dim 1 of <code>%A</code>, and so on.</p>
+<pre class="mermaid">flowchart LR
+  L["loop point (i, j, k)"] --&gt; MA["#mapA gives A[i, k]"]
+  L --&gt; MB["#mapB gives B[k, j]"]
+  L --&gt; MC["#mapC gives C[i, j]"]
+  MA --&gt; BODY["body: c + a * b"]
+  MB --&gt; BODY
+  MC --&gt; BODY
+  BODY --&gt; Y["linalg.yield: new C[i, j]"]</pre>
+<h2>Reduction dimensions</h2>
+<p>A loop dim is a <strong>reduction</strong> when it does not appear in the output map. Here <code>k</code> is missing from <code>#mapC</code>, so many <code>k</code> values update the same <code>C[i, j]</code>. Consequences:</p>
+<ul>
+<li>Parallel dims can be split across threads freely. Reduction dims cannot, unless the partial results are combined afterwards.</li>
+<li>The output's initial value matters: it is the starting accumulator. That is why matmul is usually fed by <code>linalg.fill</code> with zero.</li>
+<li><code>getNumParallelLoops</code> and <code>getNumReductionLoops</code> on <code>LinalgStructuredInterface</code> count them. Transforms use these counts to choose what to tile and how to map loops.</li>
+</ul>
+<h2>Destination-passing style</h2>
+<p><code>linalg</code> ops on tensors take their result's starting value as an <code>outs</code> operand, and return a new tensor of the same type. This is <strong>destination-passing style</strong>, described by <code>DestinationStyleOpInterface</code>:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Returns</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>getDpsInits()</code></td>
+<td>the <code>outs</code> operands</td>
+</tr>
+<tr>
+<td><code>getDpsInputOperands()</code></td>
+<td>the <code>ins</code> operands</td>
+</tr>
+<tr>
+<td><code>isDpsInit(operand)</code></td>
+<td>whether an operand is a destination</td>
+</tr>
+<tr>
+<td><code>hasPureTensorSemantics()</code> / <code>hasPureBufferSemantics()</code></td>
+<td>whether it works on tensors or on memrefs</td>
+</tr>
+</tbody>
+</table></div>
+<p>DPS is what makes bufferization cheap: each result is tied to one <code>outs</code> operand. If that tensor has no other reader, the result can be written into its buffer in place (<a href="#tensors">page 9</a>). <code>tensor.empty</code> makes a destination with only a shape. It has no contents and needs no copy.</p>
+<h2>TilingInterface</h2>
+<p>Tiling is not specific to <code>linalg</code>. Any op that implements <code>TilingInterface</code> can be tiled by the same driver. Structured ops such as <code>linalg.matmul</code> and <code>linalg.generic</code> do <strong>not</strong> declare it in their ODS. They get it from an <strong>external model</strong>, <code>LinalgOpTilingInterfaceModel</code>, which <code>registerTilingInterfaceExternalModels</code> attaches when the dialect registry is set up. (Only a few ops, such as <code>linalg.softmax</code>, declare it directly in ODS.) The methods it implements are:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Answers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>getLoopIteratorTypes</code></td>
+<td>parallel or reduction, per loop</td>
+</tr>
+<tr>
+<td><code>getIterationDomain</code></td>
+<td>the loop bounds, as ranges</td>
+</tr>
+<tr>
+<td><code>getTiledImplementation</code></td>
+<td>"build this op for just this tile": takes offsets and sizes, returns the smaller op</td>
+</tr>
+<tr>
+<td><code>getResultTilePosition</code></td>
+<td>where that tile's result goes in the full result</td>
+</tr>
+<tr>
+<td><code>generateResultTileValue</code></td>
+<td>build only the producer code for one tile of a result (used by fusion)</td>
+</tr>
+</tbody>
+</table></div>
+<p>The driver is <code>scf::tileUsingSCF(rewriter, op, options)</code>. <code>SCFTilingOptions::setTileSizes</code> sets the sizes, and the loop kind is chosen with <code>LoopType::ForOp</code>, <code>LoopType::ForallOp</code> or <code>LoopType::CustomOp</code>.</p>
+<pre class="mermaid">flowchart TB
+  D["getIterationDomain:&lt;br/&gt;i in 0..64, j in 0..128, k in 0..32"] --&gt; S["tile sizes [8, 32, 0]&lt;br/&gt;0 means do not tile k"]
+  S --&gt; LOOP["build scf.forall over i, j tiles"]
+  LOOP --&gt; T["getTiledImplementation(offsets, sizes)&lt;br/&gt;on tensor.extract_slice of the operands"]
+  T --&gt; P["getResultTilePosition&lt;br/&gt;then tensor.parallel_insert_slice"]</pre>
+<h2>Tile-and-fuse</h2>
+<p>Tiling the consumer alone leaves the producer computing the whole tensor. <code>scf::tileConsumerAndFuseProducersUsingSCF</code> tiles the consumer and then pulls each producer inside the loop. A producer is fused when its result is read through a <code>tensor.extract_slice</code>. It calls the producer's <code>generateResultTileValue</code> for that slice. The ops it fused are listed in the result's <code>fusedProducers</code>.</p>
+<pre class="mermaid">flowchart LR
+  F["linalg.fill C = 0&lt;br/&gt;whole 64x128"] --&gt; MM["linalg.matmul"]
+  MM -.-&gt;|"tile matmul, fuse fill"| L["scf.forall over 8x32 tiles"]
+  L --&gt; F2["fill of the 8x32 tile"]
+  F2 --&gt; MM2["matmul on the 8x32 tile"]</pre>
+<p>The same is available as the transform op <code>transform.structured.fuse_into_containing_op</code> (<a href="#transform">page 20</a>).</p>
+<h2>GEMM optimization</h2>
+<p>A typical CPU matmul strategy, from outside in:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Purpose</th>
+<th>Tool</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>tile for cache (e.g. 64x64x64)</td>
+<td>keep blocks of A, B, C in L2</td>
+<td><code>tileUsingSCF</code> / <code>tile_using_for</code></td>
+</tr>
+<tr>
+<td>pack operands</td>
+<td>copy blocks into a contiguous, register-friendly layout</td>
+<td><code>linalg.pack</code>, <code>transform.structured.pack</code></td>
+</tr>
+<tr>
+<td>tile for registers (e.g. 8x8x1)</td>
+<td>one tile of C fits in vector registers</td>
+<td>second level of tiling</td>
+</tr>
+<tr>
+<td>vectorize</td>
+<td>turn the inner tile into <code>vector.contract</code></td>
+<td><code>linalg::vectorize</code>, <code>transform.structured.vectorize</code> (<a href="#vectorization">page 19</a>)</td>
+</tr>
+<tr>
+<td>hoist</td>
+<td>keep the C tile in registers across <code>k</code></td>
+<td><code>transform.structured.hoist_redundant_vector_transfers</code></td>
+</tr>
+</tbody>
+</table></div>
+<h2>Convolution optimization</h2>
+<p>There are two common routes:</p>
+<ol>
+<li><strong>img2col.</strong> Rewrite the convolution as a matmul over a rearranged input, then reuse the GEMM strategy. Use <code>populateConvertConv2DToImg2ColPatterns</code> or <code>transform.structured.convert_conv2d_to_img2col</code>. This costs extra memory for the rearranged copy.</li>
+<li><strong>Decompose.</strong> Tile the filter height and width to size 1. The 2-D convolution then becomes 1-D convolutions, and those vectorize directly. Use <code>populateDecomposeConvolutionPatterns</code> or <code>transform.structured.decompose</code>.</li>
+</ol>
+<p>Layout matters. <code>linalg.conv_2d_nhwc_hwcf</code> puts channels last, so the innermost loop is contiguous in memory.</p>
+<h2>Project 8: tile a matmul</h2>
+<p><strong>Problem.</strong> Write <code>my-tile-matmul</code>. It tiles every <code>linalg.matmul</code> with sizes <code>[8, 32, 0]</code> into an <code>scf.forall</code>, and fuses a <code>linalg.fill</code> producer into the loop.</p>
+<p><strong>Steps.</strong>
+1. Walk the function and collect matmuls into a <code>SmallVector</code> in program order.
+2. Build <code>SCFTileAndFuseOptions</code> holding an <code>SCFTilingOptions</code>. Set tile sizes <code>[8, 32, 0]</code> and the loop type <code>LoopType::ForallOp</code>.
+3. Call <code>tileConsumerAndFuseProducersUsingSCF(rewriter, matmul, options)</code>. On failure, emit <code>op-&gt;emitError()</code> with your own message, then signal failure.
+4. Replace the original results with the replacements the result struct provides.</p>
+<p><strong>Input / expected output</strong> (illustrative):</p>
+<div class="hl"><div><pre><span></span><code>// hand-written, not run
+%e = tensor.empty() : tensor&lt;64x128xf32&gt;
+%z = linalg.fill ins(%cst : f32) outs(%e : tensor&lt;64x128xf32&gt;) -&gt; tensor&lt;64x128xf32&gt;
+%r = linalg.matmul ins(%A, %B : tensor&lt;64x32xf32&gt;, tensor&lt;32x128xf32&gt;)
+                   outs(%z : tensor&lt;64x128xf32&gt;) -&gt; tensor&lt;64x128xf32&gt;
+// becomes, roughly:
+// scf.forall (%i, %j) in (8, 4) shared_outs(%o = %e) {
+//   %ze = tensor.extract_slice %o ... to tensor&lt;8x32xf32&gt;
+//   %zt = linalg.fill ... outs(%ze) -&gt; tensor&lt;8x32xf32&gt;
+//   %mt = linalg.matmul ins(&lt;8x32 slice of A&gt;, &lt;32x32 slice of B&gt;) outs(%zt) -&gt; tensor&lt;8x32xf32&gt;
+//   scf.forall.in_parallel { tensor.parallel_insert_slice %mt into %o ... }
+// }
+</code></pre></div>
+<p><strong>Test.</strong> <code>CHECK: scf.forall</code>, <code>CHECK: linalg.fill {{.*}} -&gt; tensor&lt;8x32xf32&gt;</code> inside it, <code>CHECK: linalg.matmul {{.*}} -&gt; tensor&lt;8x32xf32&gt;</code>, and <code>CHECK-NOT: tensor&lt;64x128xf32&gt;</code> on the matmul line.</p>
+<p><strong>Common errors.</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Cause</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>tiling fails: the op is not a <code>TilingInterface</code></td>
+<td>your tool did not call <code>registerTilingInterfaceExternalModels</code> (or <code>linalg::registerAllDialectInterfaceImplementations</code>) on its <code>DialectRegistry</code></td>
+</tr>
+<tr>
+<td>fill not fused, still full size</td>
+<td>its result is not read through <code>tensor.extract_slice</code>, or fusion was not requested</td>
+</tr>
+<tr>
+<td><code>k</code> got tiled and results are wrong</td>
+<td>tile size for the reduction dim was not 0, and partial sums were not combined</td>
+</tr>
+<tr>
+<td>uneven tiles break the test</td>
+<td>sizes do not divide the shape; check for <code>affine.min</code> in the bounds</td>
+</tr>
+</tbody>
+</table></div>
+<h2>Project 9: bufferize</h2>
+<p><strong>Problem.</strong> Take the output of Project 8 and bufferize it with no extra copies.</p>
+<p><strong>Pipeline</strong> (option names checked in <code>Passes.td</code>):</p>
+<div class="hl"><div><pre><span></span><code>--one-shot-bufferize="bufferize-function-boundaries"
+</code></pre></div>
+<p>Or as a transform op: <code>transform.bufferization.one_shot_bufferize</code> with <code>bufferize_function_boundaries = true</code> (<a href="#transform">page 20</a>).</p>
+<p><strong>Expected.</strong> <code>tensor.empty</code> becomes <code>memref.alloc</code>, or the function's output buffer. The <code>scf.forall</code> and tile ops now work on <code>memref.subview</code>. No <code>memref.copy</code> should appear for the matmul result.</p>
+<p><strong>Test.</strong> <code>CHECK-NOT: tensor&lt;</code>, <code>CHECK: memref.subview</code>, <code>CHECK-NOT: memref.copy</code>.</p>
+<p><strong>Common errors.</strong> A <code>memref.copy</code> appears when a tensor is read again after being written in place. One cause is reusing <code>%e</code> as both the <code>fill</code> destination and somewhere else. Make each destination single-use. Without <code>bufferize-function-boundaries</code>, the function arguments stay tensors and casts appear at the boundary.</p>
+<h2>Key Points</h2>
+<ul>
+<li><code>linalg.generic</code> = iteration space + one indexing map per operand + iterator types + a scalar body.</li>
+<li>A dim missing from the output map is a reduction; the output's initial value is the accumulator.</li>
+<li>DPS (<code>outs</code>, <code>DestinationStyleOpInterface</code>) ties each result to a buffer, which makes in-place bufferization possible.</li>
+<li><code>TilingInterface</code> (<code>getIterationDomain</code>, <code>getTiledImplementation</code>, <code>getResultTilePosition</code>, <code>generateResultTileValue</code>) lets one driver, <code>tileUsingSCF</code>, tile any op.</li>
+<li><code>tileConsumerAndFuseProducersUsingSCF</code> fuses producers through <code>tensor.extract_slice</code>.</li>
+<li>GEMM: tile for cache, pack, tile for registers, vectorize, hoist. Convolution: img2col or decompose.</li>
+</ul>
+<nav class="pager" aria-label="Page navigation"><a class="prev" href="#optimization"><span>Previous</span><b>17 MLIR Optimization Infrastructure</b></a><a class="next" href="#vectorization"><span>Next</span><b>19 Vectorization and Hardware Code Generation</b></a></nav></section>
+<section class="page" id="vectorization" data-id="vectorization" data-num="19" hidden><h1>Vectorization and Hardware Code Generation</h1>
+<details class="relsrc"><summary>Relevant source files</summary><ul>
+<li><code>mlir/include/mlir/Dialect/Vector/IR/VectorOps.td</code> (<code>vector.transfer_read</code>, <code>vector.transfer_write</code>, <code>vector.contract</code>, <code>vector.mask</code>, <code>vector.create_mask</code>, <code>vector.fma</code>, <code>vector.outerproduct</code>, <code>vector.reduction</code>, <code>vector.multi_reduction</code>, <code>vector.vscale</code>, <code>vector.step</code>)</li>
+<li><code>mlir/include/mlir/Dialect/Vector/Transforms/VectorTransformsBase.td</code> (contraction lowering kinds: <code>dot</code>, <code>llvmintr</code>, <code>outerproduct</code>, <code>parallelarith</code>)</li>
+<li><code>mlir/include/mlir/Dialect/Vector/Transforms/LoweringPatterns.h</code> (<code>populateVectorContractLoweringPatterns</code>, <code>populateVectorTransferLoweringPatterns</code>)</li>
+<li><code>mlir/include/mlir/Dialect/Vector/Transforms/VectorRewritePatterns.h</code> (<code>UnrollVectorOptions</code>, <code>populateVectorUnrollPatterns</code>)</li>
+<li><code>mlir/include/mlir/Conversion/Passes.td</code> (<code>convert-vector-to-llvm</code> and its <code>enable-arm-neon</code>, <code>enable-arm-sve</code>, <code>reassociate-fp-reductions</code> options)</li>
+<li><code>mlir/include/mlir/Conversion/VectorToLLVM/ConvertVectorToLLVM.h</code> (<code>populateVectorToLLVMConversionPatterns</code>)</li>
+<li><code>mlir/include/mlir/Dialect/ArmNeon/ArmNeon.td</code>, <code>mlir/include/mlir/Dialect/ArmSVE/IR/ArmSVE.td</code> (target-specific ops)</li>
+<li><code>mlir/lib/Target/LLVMIR/ConvertToLLVMIR.cpp</code> (<code>mlir-translate --mlir-to-llvmir</code>)</li>
+</ul></details>
+<p>Part IV is about hardware. This page takes vectorized MLIR down to real AArch64 instructions. The MLIR stages are illustrative. The last stage, LLVM IR to assembly, was <strong>run for real</strong> with <code>llc</code>.</p>
+<blockquote>
+<p><strong>Level: advanced.</strong> <em>MLIR is hand-written and was not run (<code>mlir-opt</code> is not built locally). Op, pass and option names were checked at llvm/llvm-project commit <code>8af3a6feb8f9</code>. The LLVM IR in Project 11 was compiled with <code>llc</code> built from that commit, and the assembly shown is its real output.</em></p>
+</blockquote>
+<h2>Purpose and Scope</h2>
+<ul>
+<li>The <code>vector</code> dialect and its levels</li>
+<li>Transfers and contractions</li>
+<li>Masking and unrolling</li>
+<li><code>convert-vector-to-llvm</code> and LLVM IR generation</li>
+<li>ARM NEON and SVE mapping</li>
+<li>FMA and hardware intrinsics</li>
+<li>Target-specific optimization</li>
+<li><strong>Project 10:</strong> lower vector ops to LLVM</li>
+<li><strong>Project 11:</strong> LLVM IR to ARM64 assembly (real output)</li>
+</ul>
+<h2>The vector dialect in levels</h2>
+<pre class="mermaid">flowchart TB
+  H["high level: vector.contract, vector.transfer_read/write&lt;br/&gt;n-D shapes, any size"] --&gt; M["mid level: vector.outerproduct, vector.fma,&lt;br/&gt;vector.load/store, vector.reduction"]
+  M --&gt; L["low level: 1-D vectors that match registers&lt;br/&gt;vector&amp;lt;4xf32&amp;gt;, vector&amp;lt;[4]xf32&amp;gt;"]
+  L --&gt; LL["llvm dialect: llvm.intr.fma, llvm.intr.masked.load"]</pre>
+<p><code>vector</code> values are n-D and immutable, like tensors but held in registers. High-level ops describe <strong>what</strong> to compute. Lowering patterns rewrite them into ops the hardware can run.</p>
+<h2>Transfers</h2>
+<p><code>vector.transfer_read</code> reads a vector out of a memref or tensor. It is how a vectorizer leaves memory behind. It has an indexing map, a padding value for out-of-bounds lanes, and <code>in_bounds</code> flags:</p>
+<div class="hl"><div><pre><span></span><code>// hand-written, not run
+%v = vector.transfer_read %A[%i, %j], %pad {in_bounds = [true]}
+       : memref&lt;64x64xf32&gt;, vector&lt;4xf32&gt;
+vector.transfer_write %v, %B[%i, %j] {in_bounds = [true]}
+       : vector&lt;4xf32&gt;, memref&lt;64x64xf32&gt;
+</code></pre></div>
+<p><code>populateVectorTransferLoweringPatterns</code> turns in-bounds, unit-stride transfers into <code>vector.load</code>/<code>vector.store</code>. Out-of-bounds ones become masked loads or are split.</p>
+<h2>Contractions</h2>
+<p><code>vector.contract</code> is the vector form of <code>linalg.generic</code> (<a href="#linalg">page 18</a>): indexing maps, iterator types and a combining kind. Vectorizing a matmul tile gives one <code>vector.contract</code>:</p>
+<div class="hl"><div><pre><span></span><code>// hand-written, not run
+%c2 = vector.contract {
+        indexing_maps = [affine_map&lt;(i, j, k) -&gt; (i, k)&gt;,
+                         affine_map&lt;(i, j, k) -&gt; (k, j)&gt;,
+                         affine_map&lt;(i, j, k) -&gt; (i, j)&gt;],
+        iterator_types = ["parallel", "parallel", "reduction"],
+        kind = #vector.kind&lt;add&gt;}
+      %a, %b, %c : vector&lt;4x8xf32&gt;, vector&lt;8x4xf32&gt; into vector&lt;4x4xf32&gt;
+</code></pre></div>
+<p><code>vector.contract</code> is lowered in one of four ways, chosen by the lowering kind. <code>populateVectorContractLoweringPatterns</code> handles three of them; <code>llvmintr</code> is handled during <code>convert-vector-to-llvm</code> instead:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Result</th>
+<th>Good for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>outerproduct</code></td>
+<td>a chain of <code>vector.outerproduct</code>, one per <code>k</code></td>
+<td>CPUs with FMA: each becomes broadcast + <code>fma</code></td>
+</tr>
+<tr>
+<td><code>dot</code></td>
+<td><code>vector.reduction</code> of elementwise products</td>
+<td>small dot products</td>
+</tr>
+<tr>
+<td><code>llvmintr</code></td>
+<td><code>llvm.intr.matrix.multiply</code>, built by <code>ContractionOpToMatmulOpLowering</code> in <code>ConvertVectorToLLVM.cpp</code></td>
+<td>when the backend handles matrix intrinsics</td>
+</tr>
+<tr>
+<td><code>parallelarith</code></td>
+<td>elementwise <code>arith</code> ops</td>
+<td>simple cases</td>
+</tr>
+</tbody>
+</table></div>
+<h2>Masking</h2>
+<p>When the trip count is not a multiple of the vector length, the last vector is partial. Masks avoid a scalar tail:</p>
+<div class="hl"><div><pre><span></span><code>// hand-written, not run
+%m = vector.create_mask %rem : vector&lt;4xi1&gt;
+%v = vector.mask %m { vector.transfer_read %A[%i], %pad : memref&lt;?xf32&gt;, vector&lt;4xf32&gt; }
+       : vector&lt;4xi1&gt; -&gt; vector&lt;4xf32&gt;
+</code></pre></div>
+<p><code>vector.mask</code> wraps one op and says which lanes are active. Lowering turns the masked transfer into <code>llvm.intr.masked.load</code>. That is exactly the shape you see in Project 11, where SVE has hardware predicates for it.</p>
+<h2>Unrolling</h2>
+<p>High-level vectors are often bigger than a register, for example <code>vector&lt;4x8xf32&gt;</code> against 128-bit NEON registers. <code>populateVectorUnrollPatterns</code> with <code>UnrollVectorOptions</code> splits them into native sizes, such as eight <code>vector&lt;4xf32&gt;</code> pieces. Choosing the native shape per op is the main target-specific decision at this level.</p>
+<h2>Scalable vectors</h2>
+<p><code>vector&lt;[4]xf32&gt;</code> means "4 × vscale floats", where vscale is fixed by the hardware at run time. On SVE with 256-bit registers vscale is 2. The same code runs on every SVE width. <code>vector.vscale</code> reads the value at run time. Scalable sizes appear in <code>transform.structured.vectorize ... vector_sizes [[4]]</code> (<a href="#transform">page 20</a>) and in tiling (<code>scalable_sizes</code>).</p>
+<h2>Lowering to LLVM</h2>
+<pre class="mermaid">flowchart LR
+  V["vector + arith + memref"] --&gt;|"convert-vector-to-llvm"| D["llvm dialect&lt;br/&gt;llvm.intr.fma, vector types"]
+  D --&gt;|"mlir-translate --mlir-to-llvmir"| IR["LLVM IR&lt;br/&gt;&amp;lt;4 x float&amp;gt;, @llvm.fma"]
+  IR --&gt;|"llc -mtriple=aarch64"| A["AArch64 assembly"]</pre>
+<p><code>convert-vector-to-llvm</code> maps 1-D vectors onto LLVM vector types: <code>vector&lt;4xf32&gt;</code> becomes <code>&lt;4 x float&gt;</code>, and <code>vector&lt;[4]xf32&gt;</code> becomes <code>&lt;vscale x 4 x float&gt;</code>. It also maps ops to LLVM intrinsics. Options checked in <code>Passes.td</code>:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>enable-arm-neon</code></td>
+<td>allow <code>arm_neon</code> ops (e.g. <code>arm_neon.intr.smmla</code>) to lower</td>
+</tr>
+<tr>
+<td><code>enable-arm-sve</code></td>
+<td>allow <code>arm_sve</code> ops to lower</td>
+</tr>
+<tr>
+<td><code>reassociate-fp-reductions</code></td>
+<td>let float reductions be reordered, which is faster but changes rounding</td>
+</tr>
+<tr>
+<td><code>force-32bit-vector-indices</code></td>
+<td>use 32-bit indices in vector code</td>
+</tr>
+</tbody>
+</table></div>
+<p>In C++, the patterns come from <code>populateVectorToLLVMConversionPatterns</code>.</p>
+<h2>FMA and contraction</h2>
+<p>A fused multiply-add computes <code>a * b + c</code> with <strong>one</strong> rounding. Separate <code>fmul</code> and <code>fadd</code> round twice. So LLVM may only fuse them when allowed:</p>
+<ul>
+<li>an explicit <code>llvm.fma</code> (what <code>vector.fma</code> lowers to), or</li>
+<li>the <code>contract</code> fast-math flag. In Project 11's real runs, <code>contract</code> on the <code>fadd</code> was enough to get <code>fmla</code>; <code>contract</code> on the <code>fmul</code> alone was not.</li>
+</ul>
+<p>Project 11 shows this difference in real output.</p>
+<h2>ARM NEON and SVE mapping</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>MLIR</th>
+<th>LLVM IR</th>
+<th>NEON</th>
+<th>SVE</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>vector&lt;4xf32&gt;</code></td>
+<td><code>&lt;4 x float&gt;</code></td>
+<td><code>v0.4s</code> (128-bit)</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>vector&lt;[4]xf32&gt;</code></td>
+<td><code>&lt;vscale x 4 x float&gt;</code></td>
+<td>—</td>
+<td><code>z0.s</code> (128 to 2048 bits)</td>
+</tr>
+<tr>
+<td><code>vector.fma</code></td>
+<td><code>@llvm.fma.*</code></td>
+<td><code>fmla</code></td>
+<td><code>fmla</code> / <code>fmad</code></td>
+</tr>
+<tr>
+<td>mask <code>vector&lt;[4]xi1&gt;</code></td>
+<td><code>@llvm.get.active.lane.mask</code></td>
+<td>—</td>
+<td><code>whilelo p1.s</code></td>
+</tr>
+<tr>
+<td>masked transfer</td>
+<td><code>@llvm.masked.load/store</code></td>
+<td>— (needs a tail)</td>
+<td><code>ld1w</code>/<code>st1w</code> with a predicate</td>
+</tr>
+<tr>
+<td><code>vector.vscale</code></td>
+<td><code>@llvm.vscale</code></td>
+<td>—</td>
+<td><code>cntw</code> / <code>rdvl</code></td>
+</tr>
+<tr>
+<td><code>arm_neon.intr.smmla</code>, <code>arm_sve.smmla</code></td>
+<td>target intrinsic</td>
+<td><code>smmla</code></td>
+<td><code>smmla</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>For more on these instructions and their intrinsics, see the ARMv8 guide's <a href="armv8.html#intrinsics">intrinsics page</a>.</p>
+<h2>Target-specific optimization</h2>
+<ul>
+<li><strong>Pick the native vector shape</strong> for unrolling: 4 x f32 for NEON, <code>[4]</code> x f32 for SVE.</li>
+<li><strong>Use <code>outerproduct</code> contraction lowering</strong> on FMA hardware. Each <code>k</code> step becomes a broadcast plus <code>fmla</code> into accumulators that stay in registers.</li>
+<li><strong>Keep accumulators in registers across <code>k</code></strong>: hoist transfers out of the loop (<code>transform.structured.hoist_redundant_vector_transfers</code>, <a href="#linalg">page 18</a>).</li>
+<li><strong>Use dot-product and matrix instructions</strong> for int8 (<code>sdot</code>, <code>smmla</code>) through <code>arm_neon</code>/<code>arm_sve</code> ops, enabled with <code>enable-arm-neon</code> or <code>enable-arm-sve</code>.</li>
+<li><strong>Prefer predication to tails</strong> on SVE; on NEON, peel the remainder.</li>
+</ul>
+<h2>Project 10: lower vector to LLVM</h2>
+<p><strong>Problem.</strong> Take a function with <code>vector.contract</code> on <code>vector&lt;4x4xf32&gt;</code> and lower it to the <code>llvm</code> dialect.</p>
+<p><strong>Pipeline</strong> (illustrative; pass names checked):</p>
+<div class="hl"><div><pre><span></span><code>--convert-vector-to-scf --convert-vector-to-llvm --convert-to-llvm --reconcile-unrealized-casts
+</code></pre></div>
+<p><strong>Steps.</strong> First lower the contraction itself. In a custom pass, call <code>populateVectorContractLoweringPatterns</code> with the <code>outerproduct</code> kind and <code>populateVectorUnrollPatterns</code> with native shape <code>[4]</code>. Then run the pipeline above.</p>
+<p><strong>Expected.</strong> No <code>vector.contract</code> is left. You should see four <code>llvm.intr.fma</code> (or <code>fmul</code>/<code>fadd</code>) on <code>vector&lt;4xf32&gt;</code>, then <code>mlir-translate --mlir-to-llvmir</code> gives <code>&lt;4 x float&gt;</code> code like Project 11's input.</p>
+<p><strong>Test.</strong> <code>CHECK-NOT: vector.contract</code>, <code>CHECK-COUNT-4: llvm.intr.fma</code>.</p>
+<p><strong>Common errors.</strong> <code>vector.contract</code> that reaches <code>convert-vector-to-llvm</code> unlowered stays illegal: lower it first. n-D vectors (<code>vector&lt;4x4xf32&gt;</code>) become LLVM arrays of 1-D vectors, which are slow; unroll to 1-D before lowering.</p>
+<h2>Project 11: LLVM IR to ARM64 assembly</h2>
+<p>This project uses real tools. The inputs are <code>mlir-tutorial/examples/neon.ll</code> and <code>mlir-tutorial/examples/sve.ll</code>, written in the shape that Project 10 produces. They are separate files because <code>llc</code> without <code>+sve</code> cannot compile the scalable code.</p>
+<div class="hl"><div><pre><span></span><code>llc<span class="w"> </span>-mtriple<span class="o">=</span>aarch64-linux-gnu<span class="w"> </span>-O2<span class="w">             </span>neon.ll<span class="w"> </span>-o<span class="w"> </span>-
+llc<span class="w"> </span>-mtriple<span class="o">=</span>aarch64-linux-gnu<span class="w"> </span>-O2<span class="w"> </span>-mattr<span class="o">=</span>+sve<span class="w"> </span>sve.ll<span class="w">  </span>-o<span class="w"> </span>-
+</code></pre></div>
+<p><strong>Part A: NEON, and when FMA is allowed.</strong></p>
+<div class="hl"><div><pre><span></span><code><span class="k">define</span><span class="w"> </span><span class="p">&lt;</span><span class="m">4</span><span class="w"> </span><span class="k">x</span><span class="w"> </span><span class="kt">float</span><span class="p">&gt;</span><span class="w"> </span><span class="vg">@mul_add</span><span class="p">(&lt;</span><span class="m">4</span><span class="w"> </span><span class="k">x</span><span class="w"> </span><span class="kt">float</span><span class="p">&gt;</span><span class="w"> </span><span class="nv">%a</span><span class="p">,</span><span class="w"> </span><span class="p">&lt;</span><span class="m">4</span><span class="w"> </span><span class="k">x</span><span class="w"> </span><span class="kt">float</span><span class="p">&gt;</span><span class="w"> </span><span class="nv">%x</span><span class="p">,</span><span class="w"> </span><span class="p">&lt;</span><span class="m">4</span><span class="w"> </span><span class="k">x</span><span class="w"> </span><span class="kt">float</span><span class="p">&gt;</span><span class="w"> </span><span class="nv">%y</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nv">%m</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="k">fmul</span><span class="w"> </span><span class="p">&lt;</span><span class="m">4</span><span class="w"> </span><span class="k">x</span><span class="w"> </span><span class="kt">float</span><span class="p">&gt;</span><span class="w"> </span><span class="nv">%a</span><span class="p">,</span><span class="w"> </span><span class="nv">%x</span>
+<span class="w">  </span><span class="nv">%r</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="k">fadd</span><span class="w"> </span><span class="p">&lt;</span><span class="m">4</span><span class="w"> </span><span class="k">x</span><span class="w"> </span><span class="kt">float</span><span class="p">&gt;</span><span class="w"> </span><span class="nv">%m</span><span class="p">,</span><span class="w"> </span><span class="nv">%y</span>
+<span class="w">  </span><span class="k">ret</span><span class="w"> </span><span class="p">&lt;</span><span class="m">4</span><span class="w"> </span><span class="k">x</span><span class="w"> </span><span class="kt">float</span><span class="p">&gt;</span><span class="w"> </span><span class="nv">%r</span>
+<span class="p">}</span>
+<span class="k">define</span><span class="w"> </span><span class="p">&lt;</span><span class="m">4</span><span class="w"> </span><span class="k">x</span><span class="w"> </span><span class="kt">float</span><span class="p">&gt;</span><span class="w"> </span><span class="vg">@mul_add_contract</span><span class="p">(&lt;</span><span class="m">4</span><span class="w"> </span><span class="k">x</span><span class="w"> </span><span class="kt">float</span><span class="p">&gt;</span><span class="w"> </span><span class="nv">%a</span><span class="p">,</span><span class="w"> </span><span class="p">&lt;</span><span class="m">4</span><span class="w"> </span><span class="k">x</span><span class="w"> </span><span class="kt">float</span><span class="p">&gt;</span><span class="w"> </span><span class="nv">%x</span><span class="p">,</span><span class="w"> </span><span class="p">&lt;</span><span class="m">4</span><span class="w"> </span><span class="k">x</span><span class="w"> </span><span class="kt">float</span><span class="p">&gt;</span><span class="w"> </span><span class="nv">%y</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nv">%m</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="k">fmul</span><span class="w"> </span><span class="k">contract</span><span class="w"> </span><span class="p">&lt;</span><span class="m">4</span><span class="w"> </span><span class="k">x</span><span class="w"> </span><span class="kt">float</span><span class="p">&gt;</span><span class="w"> </span><span class="nv">%a</span><span class="p">,</span><span class="w"> </span><span class="nv">%x</span>
+<span class="w">  </span><span class="nv">%r</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="k">fadd</span><span class="w"> </span><span class="k">contract</span><span class="w"> </span><span class="p">&lt;</span><span class="m">4</span><span class="w"> </span><span class="k">x</span><span class="w"> </span><span class="kt">float</span><span class="p">&gt;</span><span class="w"> </span><span class="nv">%m</span><span class="p">,</span><span class="w"> </span><span class="nv">%y</span>
+<span class="w">  </span><span class="k">ret</span><span class="w"> </span><span class="p">&lt;</span><span class="m">4</span><span class="w"> </span><span class="k">x</span><span class="w"> </span><span class="kt">float</span><span class="p">&gt;</span><span class="w"> </span><span class="nv">%r</span>
+<span class="p">}</span>
+<span class="k">define</span><span class="w"> </span><span class="p">&lt;</span><span class="m">4</span><span class="w"> </span><span class="k">x</span><span class="w"> </span><span class="kt">float</span><span class="p">&gt;</span><span class="w"> </span><span class="vg">@fma4</span><span class="p">(&lt;</span><span class="m">4</span><span class="w"> </span><span class="k">x</span><span class="w"> </span><span class="kt">float</span><span class="p">&gt;</span><span class="w"> </span><span class="nv">%a</span><span class="p">,</span><span class="w"> </span><span class="p">&lt;</span><span class="m">4</span><span class="w"> </span><span class="k">x</span><span class="w"> </span><span class="kt">float</span><span class="p">&gt;</span><span class="w"> </span><span class="nv">%x</span><span class="p">,</span><span class="w"> </span><span class="p">&lt;</span><span class="m">4</span><span class="w"> </span><span class="k">x</span><span class="w"> </span><span class="kt">float</span><span class="p">&gt;</span><span class="w"> </span><span class="nv">%y</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nv">%r</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="k">call</span><span class="w"> </span><span class="p">&lt;</span><span class="m">4</span><span class="w"> </span><span class="k">x</span><span class="w"> </span><span class="kt">float</span><span class="p">&gt;</span><span class="w"> </span><span class="vg">@llvm.fma.v4f32</span><span class="p">(&lt;</span><span class="m">4</span><span class="w"> </span><span class="k">x</span><span class="w"> </span><span class="kt">float</span><span class="p">&gt;</span><span class="w"> </span><span class="nv">%a</span><span class="p">,</span><span class="w"> </span><span class="p">&lt;</span><span class="m">4</span><span class="w"> </span><span class="k">x</span><span class="w"> </span><span class="kt">float</span><span class="p">&gt;</span><span class="w"> </span><span class="nv">%x</span><span class="p">,</span><span class="w"> </span><span class="p">&lt;</span><span class="m">4</span><span class="w"> </span><span class="k">x</span><span class="w"> </span><span class="kt">float</span><span class="p">&gt;</span><span class="w"> </span><span class="nv">%y</span><span class="p">)</span>
+<span class="w">  </span><span class="k">ret</span><span class="w"> </span><span class="p">&lt;</span><span class="m">4</span><span class="w"> </span><span class="k">x</span><span class="w"> </span><span class="kt">float</span><span class="p">&gt;</span><span class="w"> </span><span class="nv">%r</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>Real <code>llc</code> output (directives removed):</p>
+<div class="hl"><div><pre><span></span><code><span class="nl">mul_add:</span>
+<span class="w">	</span><span class="nf">fmul</span><span class="w">	</span><span class="no">v0.4s</span><span class="p">,</span><span class="w"> </span><span class="no">v0.4s</span><span class="p">,</span><span class="w"> </span><span class="no">v1.4s</span>
+<span class="w">	</span><span class="nf">fadd</span><span class="w">	</span><span class="no">v0.4s</span><span class="p">,</span><span class="w"> </span><span class="no">v0.4s</span><span class="p">,</span><span class="w"> </span><span class="no">v2.4s</span>
+<span class="w">	</span><span class="nf">ret</span>
+<span class="nl">mul_add_contract:</span>
+<span class="w">	</span><span class="nf">fmla</span><span class="w">	</span><span class="no">v2.4s</span><span class="p">,</span><span class="w"> </span><span class="no">v1.4s</span><span class="p">,</span><span class="w"> </span><span class="no">v0.4s</span>
+<span class="w">	</span><span class="nf">mov</span><span class="w">	</span><span class="no">v0.16b</span><span class="p">,</span><span class="w"> </span><span class="no">v2.16b</span>
+<span class="w">	</span><span class="nf">ret</span>
+<span class="nl">fma4:</span>
+<span class="w">	</span><span class="nf">fmla</span><span class="w">	</span><span class="no">v2.4s</span><span class="p">,</span><span class="w"> </span><span class="no">v1.4s</span><span class="p">,</span><span class="w"> </span><span class="no">v0.4s</span>
+<span class="w">	</span><span class="nf">mov</span><span class="w">	</span><span class="no">v0.16b</span><span class="p">,</span><span class="w"> </span><span class="no">v2.16b</span>
+<span class="w">	</span><span class="nf">ret</span>
+</code></pre></div>
+<p>Without flags, LLVM keeps two roundings: <code>fmul</code> then <code>fadd</code>. With <code>contract</code> or <code>llvm.fma</code>, both become one <code>fmla</code>. <code>fmla</code> accumulates into its destination register, here <code>v2</code>, which holds <code>%y</code>. The result must be returned in <code>v0</code>, so a <code>mov</code> follows.</p>
+<p>Which flag matters? Real runs on variants of <code>@mul_add_contract</code>:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th><code>contract</code> on</th>
+<th>Output</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>fmul</code> and <code>fadd</code></td>
+<td><code>fmla</code></td>
+</tr>
+<tr>
+<td><code>fadd</code> only</td>
+<td><code>fmla</code></td>
+</tr>
+<tr>
+<td><code>fmul</code> only</td>
+<td><code>fmul</code> + <code>fadd</code></td>
+</tr>
+<tr>
+<td>neither</td>
+<td><code>fmul</code> + <code>fadd</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Part B: an SVE loop with predication.</strong> The input computes <code>y[i] = a * x[i] + y[i]</code> on <code>&lt;vscale x 4 x float&gt;</code>. It uses <code>@llvm.get.active.lane.mask</code>, masked loads and stores, and <code>@llvm.fma.nxv4f32</code> (see <code>sve.ll</code> for the full IR). Real <code>llc -mattr=+sve</code> output for the function:</p>
+<div class="hl"><div><pre><span></span><code><span class="nl">saxpy_sve:</span>
+<span class="w">	</span><span class="nf">cmp</span><span class="w">	</span><span class="no">x2</span><span class="p">,</span><span class="w"> </span><span class="mi">#1</span>
+<span class="w">	</span><span class="nf">b.lt</span><span class="w">	</span><span class="no">.LBB0_3</span>
+<span class="w">	</span><span class="nf">mov</span><span class="w">	</span><span class="no">z0.s</span><span class="p">,</span><span class="w"> </span><span class="no">s0</span>
+<span class="w">	</span><span class="nf">ptrue</span><span class="w">	</span><span class="no">p0.s</span>
+<span class="w">	</span><span class="nf">mov</span><span class="w">	</span><span class="no">x8</span><span class="p">,</span><span class="w"> </span><span class="no">xzr</span>
+<span class="w">	</span><span class="nf">cntw</span><span class="w">	</span><span class="no">x9</span>
+<span class="nl">.LBB0_2:</span>
+<span class="w">	</span><span class="nf">whilelo</span><span class="w">	</span><span class="no">p1.s</span><span class="p">,</span><span class="w"> </span><span class="no">x8</span><span class="p">,</span><span class="w"> </span><span class="no">x2</span>
+<span class="w">	</span><span class="nf">ld1w</span><span class="w">	</span><span class="p">{</span><span class="w"> </span><span class="no">z1.s</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="no">p1</span><span class="err">/</span><span class="no">z</span><span class="p">,</span><span class="w"> </span><span class="p">[</span><span class="no">x0</span><span class="p">,</span><span class="w"> </span><span class="no">x8</span><span class="p">,</span><span class="w"> </span><span class="no">lsl</span><span class="w"> </span><span class="mi">#2</span><span class="p">]</span>
+<span class="w">	</span><span class="nf">ld1w</span><span class="w">	</span><span class="p">{</span><span class="w"> </span><span class="no">z2.s</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="no">p1</span><span class="err">/</span><span class="no">z</span><span class="p">,</span><span class="w"> </span><span class="p">[</span><span class="no">x1</span><span class="p">,</span><span class="w"> </span><span class="no">x8</span><span class="p">,</span><span class="w"> </span><span class="no">lsl</span><span class="w"> </span><span class="mi">#2</span><span class="p">]</span>
+<span class="w">	</span><span class="nf">fmad</span><span class="w">	</span><span class="no">z1.s</span><span class="p">,</span><span class="w"> </span><span class="no">p0</span><span class="err">/</span><span class="no">m</span><span class="p">,</span><span class="w"> </span><span class="no">z0.s</span><span class="p">,</span><span class="w"> </span><span class="no">z2.s</span>
+<span class="w">	</span><span class="nf">st1w</span><span class="w">	</span><span class="p">{</span><span class="w"> </span><span class="no">z1.s</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="no">p1</span><span class="p">,</span><span class="w"> </span><span class="p">[</span><span class="no">x1</span><span class="p">,</span><span class="w"> </span><span class="no">x8</span><span class="p">,</span><span class="w"> </span><span class="no">lsl</span><span class="w"> </span><span class="mi">#2</span><span class="p">]</span>
+<span class="w">	</span><span class="nf">add</span><span class="w">	</span><span class="no">x8</span><span class="p">,</span><span class="w"> </span><span class="no">x8</span><span class="p">,</span><span class="w"> </span><span class="no">x9</span>
+<span class="w">	</span><span class="nf">cmp</span><span class="w">	</span><span class="no">x8</span><span class="p">,</span><span class="w"> </span><span class="no">x2</span>
+<span class="w">	</span><span class="nf">b.lt</span><span class="w">	</span><span class="no">.LBB0_2</span>
+<span class="nl">.LBB0_3:</span>
+<span class="w">	</span><span class="nf">ret</span>
+</code></pre></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Instruction</th>
+<th>Comes from</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>mov z0.s, s0</code></td>
+<td>the splat of <code>%a</code></td>
+</tr>
+<tr>
+<td><code>cntw x9</code></td>
+<td><code>vscale * 4</code>: floats per register, the loop step</td>
+</tr>
+<tr>
+<td><code>whilelo p1.s, x8, x2</code></td>
+<td><code>get.active.lane.mask</code>: lanes where <code>i + lane &lt; n</code></td>
+</tr>
+<tr>
+<td><code>ld1w ... p1/z</code></td>
+<td>masked load; inactive lanes become zero</td>
+</tr>
+<tr>
+<td><code>fmad z1.s, p0/m, z0.s, z2.s</code></td>
+<td><code>llvm.fma</code>: <code>z1 = z1 * z0 + z2</code></td>
+</tr>
+<tr>
+<td><code>st1w ... p1</code></td>
+<td>masked store; inactive lanes are not written</td>
+</tr>
+</tbody>
+</table></div>
+<p>There is no scalar tail: on the last iteration <code>whilelo</code> simply turns off the lanes past <code>n</code>.</p>
+<p><strong>Exercises</strong> (each was run; the expected result is the real one).
+1. Remove <code>contract</code> from the <code>fadd</code> in <code>@mul_add_contract</code>: <code>fmla</code> disappears. Remove it from the <code>fmul</code> instead: <code>fmla</code> stays.
+2. Compile <code>sve.ll</code> without <code>-mattr=+sve</code>: <code>llc</code> stops with <code>LLVM ERROR: Don't know how to legalize this scalable vector type</code>.
+3. Change <code>sve.ll</code> to <code>&lt;vscale x 2 x double&gt;</code> (types, intrinsic suffixes <code>nxv2f64</code>/<code>nxv2i1</code>, alignment 8, step <code>vscale * 2</code>): the loop uses <code>cntd</code>, <code>ld1d</code> and <code>fmad z1.d</code>.</p>
+<h2>Key Points</h2>
+<ul>
+<li><code>vector</code> goes from n-D <code>contract</code>/<code>transfer</code> ops down to 1-D register-sized vectors, then to the <code>llvm</code> dialect.</li>
+<li><code>vector.contract</code> lowers by <code>outerproduct</code>, <code>dot</code>, <code>llvmintr</code> or <code>parallelarith</code>; <code>outerproduct</code> suits FMA hardware.</li>
+<li>Masks (<code>vector.create_mask</code>, <code>vector.mask</code>) become masked loads and stores, which SVE runs with predicates and no tail.</li>
+<li><code>vector&lt;[4]xf32&gt;</code> is scalable and becomes <code>&lt;vscale x 4 x float&gt;</code>, then SVE <code>z</code> registers.</li>
+<li>LLVM emits <code>fmla</code> from <code>llvm.fma</code>, or from <code>fmul</code>/<code>fadd</code> when the <code>fadd</code> has <code>contract</code>; plain ops keep two roundings.</li>
+<li><code>convert-vector-to-llvm</code> options (<code>enable-arm-neon</code>, <code>enable-arm-sve</code>) turn on target dialects.</li>
+</ul>
+<nav class="pager" aria-label="Page navigation"><a class="prev" href="#linalg"><span>Previous</span><b>18 Linalg and Tensor Compiler Engineering</b></a><a class="next" href="#transform"><span>Next</span><b>20 Transform Dialect and Programmable Optimization</b></a></nav></section>
+<section class="page" id="transform" data-id="transform" data-num="20" hidden><h1>Transform Dialect and Programmable Optimization</h1>
+<details class="relsrc"><summary>Relevant source files</summary><ul>
+<li><code>mlir/include/mlir/Dialect/Transform/IR/TransformDialect.td</code> (<code>__transform_main</code>, <code>transform.with_named_sequence</code>, <code>transform.consumed</code>, <code>transform.readonly</code>)</li>
+<li><code>mlir/include/mlir/Dialect/Transform/IR/TransformOps.td</code> (<code>named_sequence</code>, <code>sequence</code>, <code>include</code>, <code>foreach</code>, <code>foreach_match</code>, <code>alternatives</code>, <code>apply_patterns</code>, <code>apply_cse</code>, <code>merge_handles</code>, <code>split_handle</code>, <code>get_parent_op</code>, <code>annotate</code>, <code>print</code>, <code>yield</code>)</li>
+<li><code>mlir/include/mlir/Dialect/Transform/IR/TransformTypes.td</code> (<code>!transform.any_op</code>, <code>!transform.op&lt;"..."&gt;</code>, <code>!transform.any_value</code>)</li>
+<li><code>mlir/include/mlir/Dialect/Transform/Interfaces/TransformInterfaces.td</code> and <code>.h</code> (<code>TransformOpInterface::apply</code>, <code>TransformEachOpTrait</code>, <code>FunctionalStyleTransformOpTrait</code>)</li>
+<li><code>mlir/include/mlir/Dialect/Transform/IR/TransformDialect.h</code> (<code>TransformDialectExtension</code>)</li>
+<li><code>mlir/include/mlir/Dialect/Transform/Transforms/Passes.td</code> (<code>transform-interpreter</code> and its options)</li>
+<li><code>mlir/include/mlir/Dialect/Linalg/TransformOps/LinalgTransformOps.td</code> (<code>structured.match</code>, <code>tile_using_for</code>, <code>tile_using_forall</code>, <code>fuse_into_containing_op</code>, <code>vectorize</code>, <code>generalize</code>, <code>pad</code>, <code>pack</code>)</li>
+<li><code>mlir/include/mlir/Dialect/Vector/TransformOps/VectorTransformOps.td</code> (<code>apply_patterns.vector.lower_contraction</code>)</li>
+</ul></details>
+<p>Pages <a href="#optimization">17</a> to <a href="#vectorization">19</a> used C++ to decide what to tile, fuse and vectorize. The <strong>transform dialect</strong> moves those decisions into IR. A schedule written in MLIR drives the transformations on the program, so you can change a strategy without rebuilding the compiler.</p>
+<blockquote>
+<p><strong>Level: advanced.</strong> <em>MLIR is hand-written and was not run (<code>mlir-opt</code> is not built locally). Op names, types, attributes and syntax were checked against the ODS <code>assemblyFormat</code> at llvm/llvm-project commit <code>8af3a6feb8f9</code>.</em></p>
+</blockquote>
+<h2>Purpose and Scope</h2>
+<ul>
+<li>The architecture: transform IR and payload IR</li>
+<li>Handles, and what consuming a handle means</li>
+<li>The interpreter (<code>--transform-interpreter</code>)</li>
+<li>Extensions: adding your own transform ops</li>
+<li>Tiling and fusion scripts</li>
+<li>Vectorization scheduling</li>
+<li>Reusable sequences with <code>transform.named_sequence</code></li>
+<li><strong>Project:</strong> a full matmul schedule</li>
+</ul>
+<h2>Two kinds of IR in one module</h2>
+<pre class="mermaid">flowchart LR
+  subgraph T["transform IR (the script)"]
+    S["transform.named_sequence @__transform_main"]
+  end
+  subgraph P["payload IR (the program)"]
+    F["func.func @mm with linalg.matmul"]
+  end
+  I["transform-interpreter pass"] --&gt; S
+  S --&gt;|"handles point at"| F
+  S --&gt;|"each op rewrites"| F</pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Term</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>payload IR</strong></td>
+<td>the program being optimized</td>
+</tr>
+<tr>
+<td><strong>transform IR</strong></td>
+<td>ops in the <code>transform</code> dialect that describe how to optimize it</td>
+</tr>
+<tr>
+<td><strong>handle</strong></td>
+<td>an SSA value in transform IR that refers to a list of payload ops (or values, or parameters)</td>
+</tr>
+<tr>
+<td><strong>interpreter</strong></td>
+<td>the pass that walks the transform IR and applies each op to the payload</td>
+</tr>
+</tbody>
+</table></div>
+<h2>Handles and types</h2>
+<p>A handle's type says what it may point to:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Type</th>
+<th>Points to</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>!transform.any_op</code></td>
+<td>any payload ops</td>
+</tr>
+<tr>
+<td><code>!transform.op&lt;"linalg.matmul"&gt;</code></td>
+<td>only <code>linalg.matmul</code> ops (checked when the handle is set)</td>
+</tr>
+<tr>
+<td><code>!transform.any_value</code></td>
+<td>payload values</td>
+</tr>
+<tr>
+<td><code>!transform.param&lt;i64&gt;</code></td>
+<td>constant parameters, such as tile sizes</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Consumption.</strong> A transform op that rewrites or erases payload ops <strong>consumes</strong> its operand handle. Afterwards that handle is invalid, and using it again is an error. Ops return new handles to the results. Arguments of a named sequence say how they are used, through <code>{transform.readonly}</code> or <code>{transform.consumed}</code>.</p>
+<pre class="mermaid">flowchart LR
+  H0["%mm handle"] --&gt;|"tile_using_forall consumes it"| X["%mm invalid"]
+  H0 -.-&gt; R["returns %tiled and %forall&lt;br/&gt;new, valid handles"]</pre>
+<h2>The interpreter</h2>
+<p><code>--transform-interpreter</code> runs the sequence named <code>__transform_main</code> by default. The module that holds it needs the <code>transform.with_named_sequence</code> attribute. Options checked in <code>Passes.td</code>:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>entry-point</code></td>
+<td>run a sequence other than <code>__transform_main</code></td>
+</tr>
+<tr>
+<td><code>transform-library-paths</code></td>
+<td>load named sequences from other files</td>
+</tr>
+<tr>
+<td><code>debug-payload-root-tag</code></td>
+<td>apply to the op tagged <code>transform.target_tag = "..."</code> instead of the whole module</td>
+</tr>
+<tr>
+<td><code>disable-expensive-checks</code></td>
+<td>skip handle-invalidation checks for speed</td>
+</tr>
+</tbody>
+</table></div>
+<p>Each transform op implements <code>TransformOpInterface::apply</code>. It returns a <code>DiagnosedSilenceableFailure</code>: success, a <strong>definite</strong> failure that stops everything, or a <strong>silenceable</strong> failure that the enclosing op may ignore. <code>transform.alternatives</code> and the <code>failures(...)</code> mode of <code>transform.include</code> and <code>transform.sequence</code> use silenceable failures to try one strategy and fall back to another.</p>
+<h2>A first script: tile and fuse</h2>
+<div class="hl"><div><pre><span></span><code>// hand-written, not run
+module attributes {transform.with_named_sequence} {
+  transform.named_sequence @__transform_main(
+      %root: !transform.any_op {transform.readonly}) {
+    %mm = transform.structured.match ops{["linalg.matmul"]} in %root
+        : (!transform.any_op) -&gt; !transform.any_op
+    %fill = transform.structured.match ops{["linalg.fill"]} in %root
+        : (!transform.any_op) -&gt; !transform.any_op
+
+    %tiled, %forall = transform.structured.tile_using_forall %mm
+        tile_sizes [8, 32]
+        : (!transform.any_op) -&gt; (!transform.any_op, !transform.any_op)
+
+    %fused, %forall2 = transform.structured.fuse_into_containing_op
+        %fill into %forall
+        : (!transform.any_op, !transform.any_op) -&gt; (!transform.any_op, !transform.any_op)
+    transform.yield
+  }
+}
+</code></pre></div>
+<p>This is Project 8 (<a href="#linalg">page 18</a>) with no C++. <code>tile_using_forall</code> drives <code>TilingInterface</code>, and <code>fuse_into_containing_op</code> pulls the <code>fill</code> into the loop. <code>tile_sizes [8, 32]</code> leaves the third dimension, <code>k</code>, untiled.</p>
+<h2>Vectorization scheduling</h2>
+<p>After tiling, vectorize the tile, then lower the vector ops in an order you choose:</p>
+<div class="hl"><div><pre><span></span><code>// hand-written, not run
+transform.structured.vectorize %fused vector_sizes [8, 32] : !transform.any_op
+transform.structured.vectorize %tiled vector_sizes [8, 32, 32] : !transform.any_op
+
+%f = transform.structured.match ops{["func.func"]} in %root
+    : (!transform.any_op) -&gt; !transform.any_op
+transform.apply_patterns to %f {
+  transform.apply_patterns.vector.lower_contraction lowering_strategy = outerproduct
+  transform.apply_patterns.canonicalization
+} : !transform.any_op
+transform.apply_cse to %f : !transform.any_op
+</code></pre></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Page</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>structured.vectorize</code> turns a <code>linalg</code> op into <code>vector.transfer_read</code>, <code>vector.contract</code> and <code>vector.transfer_write</code></td>
+<td><a href="#vectorization">19</a></td>
+</tr>
+<tr>
+<td><code>apply_patterns.vector.lower_contraction</code> picks <code>outerproduct</code>, <code>dot</code>, <code>llvmintr</code> or <code>parallelarith</code></td>
+<td><a href="#vectorization">19</a></td>
+</tr>
+<tr>
+<td><code>apply_patterns.canonicalization</code>, <code>apply_cse</code> clean up between steps</td>
+<td><a href="#optimization">17</a></td>
+</tr>
+</tbody>
+</table></div>
+<p>For SVE, use scalable sizes, for example <code>vector_sizes [8, [32]]</code>, so the inner dimension follows the hardware vector length.</p>
+<h2>Reusable sequences</h2>
+<p><code>transform.named_sequence</code> defines a function in transform IR. <code>transform.include</code> calls it:</p>
+<div class="hl"><div><pre><span></span><code>// hand-written, not run
+transform.named_sequence @tile_and_vectorize(
+    %op: !transform.any_op {transform.consumed}) {
+  %t, %l = transform.structured.tile_using_forall %op tile_sizes [8, 32]
+      : (!transform.any_op) -&gt; (!transform.any_op, !transform.any_op)
+  transform.structured.vectorize %t vector_sizes [8, 32, 32] : !transform.any_op
+  transform.yield
+}
+
+transform.named_sequence @__transform_main(%root: !transform.any_op {transform.readonly}) {
+  %mm = transform.structured.match ops{["linalg.matmul"]} in %root
+      : (!transform.any_op) -&gt; !transform.any_op
+  transform.include @tile_and_vectorize failures(propagate) (%mm)
+      : (!transform.any_op) -&gt; ()
+  transform.yield
+}
+</code></pre></div>
+<p>Put shared sequences in their own file and load them with <code>transform-library-paths</code>. <code>transform.foreach_match</code> applies different sequences depending on which matcher sequence succeeds for each payload op. That lets one script hold a strategy per op kind.</p>
+<h2>Extensions: your own transform ops</h2>
+<p>A dialect adds transform ops through a <code>TransformDialectExtension</code>:</p>
+<div class="hl"><div><pre><span></span><code><span class="c1">// hand-written, not compiled</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">MyExtension</span>
+<span class="w">    </span><span class="o">:</span><span class="w"> </span><span class="k">public</span><span class="w"> </span><span class="n">transform</span><span class="o">::</span><span class="n">TransformDialectExtension</span><span class="o">&lt;</span><span class="n">MyExtension</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="k">public</span><span class="o">:</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="n">init</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">declareGeneratedDialect</span><span class="o">&lt;</span><span class="n">my</span><span class="o">::</span><span class="n">MyDialect</span><span class="o">&gt;</span><span class="p">();</span><span class="w">      </span><span class="c1">// dialects the ops may create</span>
+<span class="w">    </span><span class="n">registerTransformOps</span><span class="o">&lt;</span>
+<span class="cp">#define GET_OP_LIST</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"MyTransformOps.cpp.inc"</span>
+<span class="w">    </span><span class="o">&gt;</span><span class="p">();</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">};</span>
+<span class="c1">// at registration time:</span>
+<span class="n">registry</span><span class="p">.</span><span class="n">addExtensions</span><span class="o">&lt;</span><span class="n">MyExtension</span><span class="o">&gt;</span><span class="p">();</span>
+</code></pre></div>
+<p>The op itself is ODS with <code>TransformOpInterface</code>, plus usually <code>TransformEachOpTrait</code>, which makes <code>apply</code> run once per payload op the handle holds. You write one <code>applyToOne</code> method, and it returns <code>DiagnosedSilenceableFailure</code>. Use <code>emitSilenceableError()</code> when the op does not apply but the script should be allowed to continue.</p>
+<h2>Project: a full matmul schedule</h2>
+<p><strong>Problem.</strong> Write one transform script that takes the Project 8 input (<code>fill</code> + <code>matmul</code> on tensors) all the way to loops of vector FMAs.</p>
+<p><strong>Script outline</strong> (each step's op is shown above):
+1. <code>structured.match</code> the matmul and the fill.
+2. <code>tile_using_forall</code> the matmul <code>[8, 32]</code>, then <code>fuse_into_containing_op</code> the fill.
+3. <code>tile_using_for</code> the tiled matmul on <code>k</code> with <code>[0, 0, 4]</code> (register-level tiling).
+4. <code>structured.vectorize</code> the fill and the inner matmul.
+5. <code>apply_patterns</code> with <code>vector.lower_contraction lowering_strategy = outerproduct</code>, then canonicalization and <code>apply_cse</code>.
+6. <code>bufferization.one_shot_bufferize</code> with <code>bufferize_function_boundaries = true</code> (<a href="#linalg">page 18</a>, Project 9).</p>
+<p><strong>Run</strong> (illustrative): <code>mlir-opt mm.mlir --transform-interpreter</code>, then the lowering pipeline from Project 10 (<a href="#vectorization">page 19</a>).</p>
+<p><strong>Test.</strong> <code>CHECK: scf.forall</code>, <code>CHECK: scf.for</code>, <code>CHECK: vector.outerproduct</code> or <code>vector.fma</code>, <code>CHECK-NOT: linalg.matmul</code>.</p>
+<p><strong>Common errors.</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Cause</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>error about using an invalidated handle</td>
+<td>a handle was used after an op consumed it; use the op's result handle</td>
+</tr>
+<tr>
+<td>the script runs but nothing changes</td>
+<td><code>structured.match</code> matched nothing; check the op name, or print with <code>transform.print</code></td>
+</tr>
+<tr>
+<td>the interpreter finds no entry point</td>
+<td>the sequence is not named <code>__transform_main</code>, or <code>entry-point</code> is set wrongly</td>
+</tr>
+<tr>
+<td>the named sequence is not found</td>
+<td>the module lacks <code>transform.with_named_sequence</code>, or the library path is missing</td>
+</tr>
+<tr>
+<td>a step fails silently</td>
+<td>it is inside <code>failures(suppress)</code> or <code>transform.alternatives</code>; switch to <code>propagate</code> while debugging</td>
+</tr>
+</tbody>
+</table></div>
+<h2>Key Points</h2>
+<ul>
+<li>Transform IR describes <strong>how</strong> to optimize. Payload IR is <strong>what</strong> gets optimized. Handles connect them.</li>
+<li>Ops that rewrite payload ops consume their handles and return new ones.</li>
+<li><code>--transform-interpreter</code> runs <code>__transform_main</code> in a module marked <code>transform.with_named_sequence</code>.</li>
+<li>Tiling, fusion and vectorization each have transform ops that call the same C++ as pages 17 to 19.</li>
+<li><code>transform.named_sequence</code> plus <code>transform.include</code> give reusable strategies. <code>transform-library-paths</code> shares them between files.</li>
+<li>Extensions register new transform ops with <code>TransformDialectExtension</code> and <code>registerTransformOps</code>.</li>
+</ul>
+<nav class="pager" aria-label="Page navigation"><a class="prev" href="#vectorization"><span>Previous</span><b>19 Vectorization and Hardware Code Generation</b></a><a class="next" href="#gpu"><span>Next</span><b>21 GPU and Accelerator Compilation</b></a></nav></section>
+<section class="page" id="gpu" data-id="gpu" data-num="21" hidden><h1>GPU and Accelerator Compilation</h1>
+<details class="relsrc"><summary>Relevant source files</summary><ul>
+<li><code>mlir/include/mlir/Dialect/GPU/IR/GPUOps.td</code> (<code>gpu.module</code>, <code>gpu.func</code>, <code>gpu.launch</code>, <code>gpu.launch_func</code>, <code>gpu.thread_id</code>, <code>gpu.block_id</code>, <code>gpu.block_dim</code>, <code>gpu.grid_dim</code>, <code>gpu.global_id</code>, <code>gpu.lane_id</code>, <code>gpu.barrier</code>, <code>gpu.all_reduce</code>, <code>gpu.alloc</code>, <code>gpu.memcpy</code>, <code>gpu.wait</code>, <code>gpu.binary</code>, <code>gpu.subgroup_mma_compute</code>)</li>
+<li><code>mlir/include/mlir/Dialect/GPU/IR/GPUBase.td</code> (<code>#gpu.address_space&lt;workgroup&gt;</code>, <code>private</code>, <code>gpu.kernel</code>, <code>known_block_size</code>)</li>
+<li><code>mlir/include/mlir/Dialect/GPU/IR/GPUDeviceMappingAttr.td</code> (<code>#gpu.block</code>, <code>#gpu.warpgroup</code>, <code>#gpu.warp</code>, <code>#gpu.thread</code>, <code>#gpu.lane</code>)</li>
+<li><code>mlir/include/mlir/Dialect/GPU/Transforms/Passes.td</code> (<code>gpu-kernel-outlining</code>, <code>gpu-map-parallel-loops</code>, <code>gpu-launch-sink-index-computations</code>, <code>gpu-async-region</code>, <code>gpu-eliminate-barriers</code>, <code>gpu-module-to-binary</code>)</li>
+<li><code>mlir/include/mlir/Dialect/GPU/Transforms/NVVM/Passes.td</code>, <code>.../ROCDL/Passes.td</code> (<code>nvvm-attach-target</code>, <code>rocdl-attach-target</code>)</li>
+<li><code>mlir/include/mlir/Conversion/Passes.td</code> (<code>convert-parallel-loops-to-gpu</code>, <code>convert-affine-for-to-gpu</code>, <code>convert-gpu-to-nvvm</code>, <code>convert-gpu-to-rocdl</code>, <code>convert-gpu-to-spirv</code>, <code>convert-nvgpu-to-nvvm</code>, <code>convert-amdgpu-to-rocdl</code>, <code>gpu-to-llvm</code>)</li>
+<li><code>mlir/include/mlir/Dialect/LLVMIR/NVVMOps.td</code>, <code>ROCDLOps.td</code> (target ops)</li>
+<li><code>mlir/include/mlir/Dialect/GPU/TransformOps/GPUTransformOps.td</code> (<code>gpu.map_forall_to_blocks</code>, <code>gpu.map_nested_forall_to_threads</code>)</li>
+<li><code>mlir/lib/ExecutionEngine/CudaRuntimeWrappers.cpp</code>, <code>RocmRuntimeWrappers.cpp</code> (<code>mgpuModuleLoad</code>, <code>mgpuLaunchKernel</code>, <code>mgpuMemAlloc</code>)</li>
+</ul></details>
+<p>Page <a href="#vectorization">19</a> targeted one CPU core's vector unit. A GPU runs thousands of threads, organised in a hierarchy, with several kinds of memory. This page follows a loop nest from <code>scf.parallel</code> to a kernel binary and the host calls that launch it.</p>
+<blockquote>
+<p><strong>Level: advanced.</strong> <em>MLIR is hand-written and was not run (<code>mlir-opt</code> is not built locally, and no GPU toolchain was used). Op, attribute, pass and runtime-function names were checked at llvm/llvm-project commit <code>8af3a6feb8f9</code>.</em></p>
+</blockquote>
+<h2>Purpose and Scope</h2>
+<ul>
+<li>The <code>gpu</code> dialect: host side and device side</li>
+<li>Kernel outlining (<code>gpu-kernel-outlining</code>)</li>
+<li>Workgroups and thread mapping</li>
+<li>GPU memory spaces</li>
+<li>NVVM and ROCDL</li>
+<li>Accelerator dialects (<code>nvgpu</code>, <code>amdgpu</code>, <code>xegpu</code>)</li>
+<li>Hardware-specific lowering and binaries</li>
+<li>Runtime integration</li>
+<li><strong>Project:</strong> lower a vector add to a GPU kernel</li>
+</ul>
+<h2>The execution hierarchy</h2>
+<pre class="mermaid">flowchart TB
+  G["grid: gpu.grid_dim"] --&gt; B["block / workgroup: gpu.block_id, gpu.block_dim"]
+  B --&gt; W["subgroup / warp: gpu.subgroup_id, gpu.lane_id"]
+  W --&gt; T["thread: gpu.thread_id"]
+  B -.-&gt; SM["shares workgroup memory&lt;br/&gt;#gpu.address_space&amp;lt;workgroup&amp;gt;"]
+  T -.-&gt; PM["own private memory&lt;br/&gt;#gpu.address_space&amp;lt;private&amp;gt;"]</pre>
+<p>Each index op takes a dimension (<code>x</code>, <code>y</code> or <code>z</code>). <code>gpu.global_id x</code> is <code>block_id * block_dim + thread_id</code>. <code>gpu.barrier</code> waits for every thread in the block.</p>
+<h2>The gpu dialect: two sides</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Side</th>
+<th>Ops</th>
+<th>Lives in</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>host</td>
+<td><code>gpu.launch_func</code>, <code>gpu.alloc</code>, <code>gpu.memcpy</code>, <code>gpu.wait</code></td>
+<td>the normal <code>func.func</code></td>
+</tr>
+<tr>
+<td>device</td>
+<td><code>gpu.func</code> (marked <code>gpu.kernel</code>), index ops, <code>gpu.barrier</code>, <code>gpu.all_reduce</code>, <code>gpu.return</code></td>
+<td>a <code>gpu.module</code></td>
+</tr>
+<tr>
+<td>both, before outlining</td>
+<td><code>gpu.launch</code> with its body inline</td>
+<td>the host function</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>gpu.launch</code> is convenient to generate: the kernel body sits inline, so host values are visible in it. Code generation needs the body as a separate function, which is what outlining does.</p>
+<h2>Kernel outlining</h2>
+<div class="hl"><div><pre><span></span><code>// hand-written, not run
+// before: gpu.launch with an inline body
+gpu.launch blocks(%bx, %by, %bz) in (%gx = %nb, %gy = %c1, %gz = %c1)
+           threads(%tx, %ty, %tz) in (%sx = %c256, %sy = %c1, %sz = %c1) {
+  %i = ... %bx * %sx + %tx ...
+  %a = memref.load %A[%i] : memref&lt;?xf32&gt;
+  ...
+  gpu.terminator
+}
+
+// after --gpu-kernel-outlining:
+gpu.module @main_kernel {
+  gpu.func @main_kernel(%A: memref&lt;?xf32&gt;, ...) kernel {
+    %bx = gpu.block_id x
+    %tx = gpu.thread_id x
+    ...
+    gpu.return
+  }
+}
+// and in the host function:
+gpu.launch_func @main_kernel::@main_kernel blocks in (%nb, %c1, %c1)
+                threads in (%c256, %c1, %c1) args(%A : memref&lt;?xf32&gt;, ...)
+</code></pre></div>
+<p>The pass moves the body into a <code>gpu.func</code> inside a <code>gpu.module</code>. Values from outside become arguments, and the launch becomes <code>gpu.launch_func</code>. Run <code>gpu-launch-sink-index-computations</code> first, so constants and index arithmetic are copied into the kernel instead of being passed in.</p>
+<h2>Getting from loops to a launch</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Starting point</th>
+<th>Route</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>scf.parallel</code></td>
+<td><code>gpu-map-parallel-loops</code> adds mapping attributes, then <code>convert-parallel-loops-to-gpu</code> builds <code>gpu.launch</code></td>
+</tr>
+<tr>
+<td><code>affine.for</code> nest</td>
+<td><code>convert-affine-for-to-gpu</code></td>
+</tr>
+<tr>
+<td><code>scf.forall</code> (from tiling, <a href="#linalg">page 18</a>)</td>
+<td>transform ops <code>gpu.map_forall_to_blocks</code> and <code>gpu.map_nested_forall_to_threads</code> (<a href="#transform">page 20</a>)</td>
+</tr>
+</tbody>
+</table></div>
+<h2>Thread mapping</h2>
+<p><code>scf.forall</code> carries a mapping that says which hardware level each loop goes to:</p>
+<div class="hl"><div><pre><span></span><code>// hand-written, not run
+scf.forall (%i, %j) in (64, 16) { ... } {mapping = [#gpu.block&lt;y&gt;, #gpu.block&lt;x&gt;]}
+scf.forall (%ti, %tj) in (8, 32) { ... } {mapping = [#gpu.thread&lt;y&gt;, #gpu.thread&lt;x&gt;]}
+</code></pre></div>
+<p>The mapping attributes are <code>#gpu.block</code>, <code>#gpu.warpgroup</code>, <code>#gpu.warp</code>, <code>#gpu.thread</code> and <code>#gpu.lane</code>. A typical schedule tiles twice: the outer <code>forall</code> maps to blocks, and the inner one to threads, warps or lanes.</p>
+<p>Rules of thumb:
+- Map the dimension that is contiguous in memory to thread <code>x</code>, so neighbouring threads touch neighbouring addresses (coalesced access).
+- Keep the block size a multiple of the warp size (32 on NVIDIA, 32 or 64 on AMD).
+- Record the launch size with <code>known_block_size</code> when it is fixed. Lowering can then bound the index values.</p>
+<h2>GPU memory spaces</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Space</th>
+<th>Attribute</th>
+<th>Scope</th>
+<th>Typical use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>global</td>
+<td>default (no attribute)</td>
+<td>all threads, all blocks</td>
+<td>inputs and outputs</td>
+</tr>
+<tr>
+<td>workgroup</td>
+<td><code>#gpu.address_space&lt;workgroup&gt;</code></td>
+<td>one block</td>
+<td>tiles shared by the block (shared memory / LDS)</td>
+</tr>
+<tr>
+<td>private</td>
+<td><code>#gpu.address_space&lt;private&gt;</code></td>
+<td>one thread</td>
+<td>spills and small arrays</td>
+</tr>
+</tbody>
+</table></div>
+<p>Workgroup and private buffers are declared as attributions on <code>gpu.func</code>:</p>
+<div class="hl"><div><pre><span></span><code>// hand-written, not run
+gpu.func @k(%A: memref&lt;1024xf32&gt;) workgroup(%tile: memref&lt;256xf32, #gpu.address_space&lt;workgroup&gt;&gt;) kernel {
+  %tx = gpu.thread_id x
+  %v = memref.load %A[...] : memref&lt;1024xf32&gt;
+  memref.store %v, %tile[%tx] : memref&lt;256xf32, #gpu.address_space&lt;workgroup&gt;&gt;
+  gpu.barrier                         // every thread's store is visible after this
+  ...
+}
+</code></pre></div>
+<p>The classic optimization copies a tile from global to workgroup memory once, adds a barrier, then reuses it many times. On the transform side this is <code>transform.structured.promote</code>. <code>gpu-eliminate-barriers</code> removes barriers it can prove are not needed.</p>
+<h2>NVVM and ROCDL</h2>
+<pre class="mermaid">flowchart LR
+  G["gpu.module&lt;br/&gt;gpu.thread_id, gpu.barrier"] --&gt;|"convert-gpu-to-nvvm"| N["llvm + nvvm ops&lt;br/&gt;nvvm.read.ptx.sreg.tid.x, nvvm.barrier"]
+  G --&gt;|"convert-gpu-to-rocdl"| R["llvm + rocdl ops&lt;br/&gt;rocdl.workitem.id.x, rocdl.barrier"]
+  G --&gt;|"convert-gpu-to-spirv"| S["spirv dialect"]
+  N --&gt; PTX["PTX / cubin"]
+  R --&gt; HSA["AMDGPU code object"]</pre>
+<p><code>nvvm</code> and <code>rocdl</code> are LLVM-dialect extensions whose ops map one-to-one onto NVPTX and AMDGPU intrinsics:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th><code>gpu</code></th>
+<th><code>nvvm</code></th>
+<th><code>rocdl</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>gpu.thread_id x</code></td>
+<td><code>nvvm.read.ptx.sreg.tid.x</code></td>
+<td><code>rocdl.workitem.id.x</code></td>
+</tr>
+<tr>
+<td><code>gpu.block_id x</code></td>
+<td><code>nvvm.read.ptx.sreg.ctaid.x</code></td>
+<td><code>rocdl.workgroup.id.x</code></td>
+</tr>
+<tr>
+<td><code>gpu.barrier</code></td>
+<td><code>nvvm.barrier</code></td>
+<td><code>rocdl.barrier</code> (also <code>rocdl.s.barrier</code>)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Note: there is no <code>nvvm.barrier0</code> op at this commit. The op is <code>nvvm.barrier</code>.</p>
+<p>Both conversion passes run on <code>gpu.module</code>, so they are nested inside the module pipeline.</p>
+<h2>Accelerator dialects</h2>
+<p>For hardware features that <code>gpu</code> does not model, there are target dialects one level above <code>nvvm</code>/<code>rocdl</code>:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Dialect</th>
+<th>Examples (checked)</th>
+<th>Lowered by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>nvgpu</code></td>
+<td><code>nvgpu.ldmatrix</code>, <code>nvgpu.device_async_copy</code></td>
+<td><code>convert-nvgpu-to-nvvm</code></td>
+</tr>
+<tr>
+<td><code>amdgpu</code></td>
+<td><code>amdgpu.mfma</code>, <code>amdgpu.wmma</code>, <code>amdgpu.raw_buffer_load</code></td>
+<td><code>convert-amdgpu-to-rocdl</code></td>
+</tr>
+<tr>
+<td><code>xegpu</code></td>
+<td>Intel GPU block loads and DPAS</td>
+<td>XeVM path (<code>xevm-attach-target</code>)</td>
+</tr>
+<tr>
+<td><code>gpu</code> (portable)</td>
+<td><code>gpu.subgroup_mma_compute</code></td>
+<td>to <code>nvvm</code> or <code>rocdl</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>On the CPU side, <code>arm_sme</code> plays the same role for Arm's matrix extension. The pattern is the same everywhere: portable ops first, target ops only where needed.</p>
+<h2>Hardware-specific lowering and binaries</h2>
+<p>The modern flow attaches a <strong>target</strong> to each <code>gpu.module</code> and then serializes it:</p>
+<div class="hl"><div><pre><span></span><code>--nvvm-attach-target="chip=sm_90 O=3"     (or --rocdl-attach-target, chip=gfx90a)
+--convert-gpu-to-nvvm                       (nested on gpu.module)
+--gpu-to-llvm                               (host side: launch_func to runtime calls)
+--gpu-module-to-binary                      (gpu.module becomes gpu.binary)
+</code></pre></div>
+<p><code>nvvm-attach-target</code> options checked in <code>Passes.td</code>: <code>chip</code>, <code>features</code>, <code>O</code>. After it runs, the module looks like <code>gpu.module @k [#nvvm.target&lt;chip = "sm_90"&gt;]</code>. <code>gpu-module-to-binary</code> asks each target attribute to compile the module, and replaces it with <code>gpu.binary</code> holding <code>#gpu.object</code> entries. A ready-made NVIDIA pipeline is registered as <code>gpu-lower-to-nvvm-pipeline</code>.</p>
+<h2>Runtime integration</h2>
+<p><code>gpu-to-llvm</code> turns host-side GPU ops into calls to a small runtime wrapper library:</p>
+<pre class="mermaid">flowchart LR
+  L["gpu.launch_func"] --&gt;|"gpu-to-llvm"| C["llvm.call to mgpu* functions"]
+  C --&gt; CU["CudaRuntimeWrappers.cpp&lt;br/&gt;CUDA driver API"]
+  C --&gt; RO["RocmRuntimeWrappers.cpp&lt;br/&gt;HIP"]</pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Wrapper (checked in <code>CudaRuntimeWrappers.cpp</code>)</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>mgpuModuleLoad</code></td>
+<td>load the embedded binary</td>
+</tr>
+<tr>
+<td><code>mgpuMemAlloc</code></td>
+<td>allocate device memory (<code>gpu.alloc</code>)</td>
+</tr>
+<tr>
+<td><code>mgpuLaunchKernel</code></td>
+<td>launch with grid and block sizes</td>
+</tr>
+</tbody>
+</table></div>
+<p>Other wrappers exist for Level Zero, SYCL and Vulkan. <code>gpu-async-region</code> turns GPU ops into async ones linked by tokens, so copies and kernels can overlap. <code>gpu.wait</code> joins them.</p>
+<h2>Project: a vector add on the GPU</h2>
+<p><strong>Problem.</strong> Lower <code>C[i] = A[i] + B[i]</code> for 1M floats from <code>scf.parallel</code> to a GPU binary for NVIDIA.</p>
+<p><strong>Pipeline</strong> (illustrative; every pass name checked):</p>
+<div class="hl"><div><pre><span></span><code>--pass-pipeline="builtin.module(
+    func.func(gpu-map-parallel-loops, convert-parallel-loops-to-gpu),
+    gpu-launch-sink-index-computations,
+    gpu-kernel-outlining,
+    nvvm-attach-target{chip=sm_80},
+    gpu.module(convert-gpu-to-nvvm),
+    gpu-to-llvm,
+    gpu-module-to-binary)"
+</code></pre></div>
+<p>One <code>--pass-pipeline</code> string is used because <code>mlir-opt</code> does not accept it mixed with individual pass flags. Nesting matters: <code>gpu-map-parallel-loops</code> runs on <code>func.func</code>, and <code>convert-gpu-to-nvvm</code> runs on <code>gpu.module</code>.</p>
+<p>Tile the loop by 256 first (for example <code>scf.parallel</code> with step 256 and an inner loop of 256), so <code>gpu-map-parallel-loops</code> can map the outer loop to blocks and the inner one to threads.</p>
+<p><strong>Expected.</strong> After outlining: one <code>gpu.module</code> with a <code>gpu.func ... kernel</code>, and a <code>gpu.launch_func</code> with <code>threads in (%c256, ...)</code>. After lowering: <code>nvvm.read.ptx.sreg.tid.x</code> in the kernel, a <code>gpu.binary</code> in place of the module, and host code calling the runtime.</p>
+<p><strong>Test.</strong> <code>CHECK: gpu.launch_func</code>, <code>CHECK: gpu.func {{.*}} kernel</code>, then after NVVM: <code>CHECK: nvvm.read.ptx.sreg.tid.x</code>, <code>CHECK-NOT: gpu.thread_id</code>.</p>
+<p><strong>Common errors.</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Cause</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>gpu.launch</code> never appears</td>
+<td>loops lack the mapping attributes; run <code>gpu-map-parallel-loops</code> first</td>
+</tr>
+<tr>
+<td>kernel takes many index arguments</td>
+<td><code>gpu-launch-sink-index-computations</code> was not run before outlining</td>
+</tr>
+<tr>
+<td><code>convert-gpu-to-nvvm</code> seems to do nothing</td>
+<td>it was run at module level; it anchors on <code>gpu.module</code></td>
+</tr>
+<tr>
+<td><code>gpu-module-to-binary</code> has no target</td>
+<td><code>nvvm-attach-target</code> (or <code>rocdl-attach-target</code>) was not run</td>
+</tr>
+<tr>
+<td>binary built but launch fails at run time</td>
+<td>the runtime wrapper library was not linked</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Challenges.</strong> Add a workgroup-memory tile and a <code>gpu.barrier</code> for a 1-D stencil. Retarget to AMD with <code>rocdl-attach-target</code> and <code>convert-gpu-to-rocdl</code>, then compare the device ops.</p>
+<h2>Key Points</h2>
+<ul>
+<li>GPUs have a grid / block / subgroup / thread hierarchy. <code>gpu</code> index ops and mapping attributes name each level.</li>
+<li><code>gpu.launch</code> is easy to generate. <code>gpu-kernel-outlining</code> splits it into a <code>gpu.module</code> kernel and a host <code>gpu.launch_func</code>.</li>
+<li>Memory spaces: global, <code>#gpu.address_space&lt;workgroup&gt;</code> per block, <code>#gpu.address_space&lt;private&gt;</code> per thread. Use barriers around shared tiles.</li>
+<li><code>convert-gpu-to-nvvm</code> / <code>convert-gpu-to-rocdl</code> lower device code to <code>nvvm</code> / <code>rocdl</code>, which map onto LLVM intrinsics.</li>
+<li><code>nvgpu</code>, <code>amdgpu</code> and <code>xegpu</code> expose vendor features such as tensor-core loads and matrix instructions.</li>
+<li>Attach a target, serialize with <code>gpu-module-to-binary</code>, and lower the host side with <code>gpu-to-llvm</code> to <code>mgpu*</code> runtime calls.</li>
+</ul>
+<nav class="pager" aria-label="Page navigation"><a class="prev" href="#transform"><span>Previous</span><b>20 Transform Dialect and Programmable Optimization</b></a></nav></section>
     </main>
     <aside class="toc" id="toc" aria-label="On this page"><h2>On this page</h2><ul id="toc-list"></ul></aside>
   </div>
@@ -2312,7 +3809,7 @@ func.func @f(%a: i16) -&gt; i16 {
 </div>
 <script>
 (function () {
-  var NAV = [{"id": "overview", "num": "1", "title": "What Is MLIR? A Gentle Start"}, {"id": "reading-ir", "num": "2", "title": "Reading MLIR: Operations, Values, Types, Blocks and Regions"}, {"id": "dialects", "num": "3", "title": "Dialects: The Vocabulary of MLIR"}, {"id": "mlir-opt", "num": "4", "title": "Running mlir-opt: Passes and Pipelines"}, {"id": "lowering", "num": "5", "title": "Lowering to LLVM IR, Step by Step"}, {"id": "patterns", "num": "6", "title": "Your First Rewrite Pattern"}, {"id": "ods", "num": "7", "title": "Defining Your Own Dialect with ODS"}, {"id": "conversion", "num": "8", "title": "Dialect Conversion: Changing Types and Dialects Safely"}, {"id": "tensors", "num": "9", "title": "Tensors, linalg and Bufferization"}, {"id": "debugging", "num": "10", "title": "Debugging, Testing and Next Steps"}, {"id": "interview-qa", "num": "11", "title": "MLIR Interview Questions and Model Answers"}, {"id": "internals", "num": "12", "title": "MLIR Internals: How the IR Is Stored"}, {"id": "pass-infra", "num": "13", "title": "Pass Infrastructure in Depth"}, {"id": "rewriting", "num": "14", "title": "Advanced Pattern Rewriting"}, {"id": "ods-internals", "num": "15", "title": "Interfaces, Traits and ODS Internals"}, {"id": "advanced-conversion", "num": "16", "title": "Advanced Dialect Conversion"}];
+  var NAV = [{"id": "overview", "num": "1", "title": "What Is MLIR? A Gentle Start"}, {"id": "reading-ir", "num": "2", "title": "Reading MLIR: Operations, Values, Types, Blocks and Regions"}, {"id": "dialects", "num": "3", "title": "Dialects: The Vocabulary of MLIR"}, {"id": "mlir-opt", "num": "4", "title": "Running mlir-opt: Passes and Pipelines"}, {"id": "lowering", "num": "5", "title": "Lowering to LLVM IR, Step by Step"}, {"id": "patterns", "num": "6", "title": "Your First Rewrite Pattern"}, {"id": "ods", "num": "7", "title": "Defining Your Own Dialect with ODS"}, {"id": "conversion", "num": "8", "title": "Dialect Conversion: Changing Types and Dialects Safely"}, {"id": "tensors", "num": "9", "title": "Tensors, linalg and Bufferization"}, {"id": "debugging", "num": "10", "title": "Debugging, Testing and Next Steps"}, {"id": "interview-qa", "num": "11", "title": "MLIR Interview Questions and Model Answers"}, {"id": "internals", "num": "12", "title": "MLIR Internals: How the IR Is Stored"}, {"id": "pass-infra", "num": "13", "title": "Pass Infrastructure in Depth"}, {"id": "rewriting", "num": "14", "title": "Advanced Pattern Rewriting"}, {"id": "ods-internals", "num": "15", "title": "Interfaces, Traits and ODS Internals"}, {"id": "advanced-conversion", "num": "16", "title": "Advanced Dialect Conversion"}, {"id": "optimization", "num": "17", "title": "MLIR Optimization Infrastructure"}, {"id": "linalg", "num": "18", "title": "Linalg and Tensor Compiler Engineering"}, {"id": "vectorization", "num": "19", "title": "Vectorization and Hardware Code Generation"}, {"id": "transform", "num": "20", "title": "Transform Dialect and Programmable Optimization"}, {"id": "gpu", "num": "21", "title": "GPU and Accelerator Compilation"}];
   var tree = document.getElementById("tree");
   var sections = Array.prototype.slice.call(document.querySelectorAll("section.page"));
   var byId = {};
