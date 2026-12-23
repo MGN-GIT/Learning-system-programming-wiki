@@ -18,6 +18,7 @@ Wiki documentation for LLVM, computer architecture, operating systems and relate
 | MLIR Tutorial for Beginners | [mlir.html](https://mgn-git.github.io/Learning-system-programming-wiki/mlir.html) |
 | Linking and Object Files (ELF, COFF/PE, memory layout) | [linking.html](https://mgn-git.github.io/Learning-system-programming-wiki/linking.html) |
 | ARMv8-A AArch64 ISA (registers, exception levels, MMU, TrustZone, intrinsics) | [armv8.html](https://mgn-git.github.io/Learning-system-programming-wiki/armv8.html) |
+| Compiler Optimization Fundamentals (SSA, dataflow, alias analysis, UB/poison, loops, register allocation; interview prep) | [compiler-fundamentals.html](https://mgn-git.github.io/Learning-system-programming-wiki/compiler-fundamentals.html) |
 | **Toy Backend Wiki (project)** | [toy-wiki.html](https://mgn-git.github.io/Learning-system-programming-wiki/toy-wiki.html) |
 
 ## Toy LLVM backend (`toy-backend/`)
