@@ -15,7 +15,7 @@ Wiki documentation for LLVM, computer architecture, operating systems and relate
 | C++ for LLVM Development | [cpp-guide.html](https://mgn-git.github.io/Learning-system-programming-wiki/cpp-guide.html) |
 | LLVM IR | [llvm-ir.html](https://mgn-git.github.io/Learning-system-programming-wiki/llvm-ir.html) |
 | LLVM Backend | [llvm-backend-guide.html](https://mgn-git.github.io/Learning-system-programming-wiki/llvm-backend-guide.html) |
-| MLIR Tutorial for Beginners | [mlir.html](https://mgn-git.github.io/Learning-system-programming-wiki/mlir.html) |
+| MLIR: Theory and Hands-on Labs (concepts plus labs built on the Toy compiler) | [mlir.html](https://mgn-git.github.io/Learning-system-programming-wiki/mlir.html) |
 | Linking and Object Files (ELF, COFF/PE, memory layout) | [linking.html](https://mgn-git.github.io/Learning-system-programming-wiki/linking.html) |
 | ARMv8-A AArch64 ISA (registers, exception levels, MMU, TrustZone, intrinsics) | [armv8.html](https://mgn-git.github.io/Learning-system-programming-wiki/armv8.html) |
 | Compiler Optimization Fundamentals (SSA, dataflow, alias analysis, UB/poison, loops, register allocation; interview prep) | [compiler-fundamentals.html](https://mgn-git.github.io/Learning-system-programming-wiki/compiler-fundamentals.html) |
