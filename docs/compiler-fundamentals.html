@@ -161,6 +161,18 @@ details.relsrc li { margin: 2px 0; }
 }
 @media (prefers-reduced-motion: reduce) { .side { transition: none; } }
 </style>
+<style>
+.page .watch { margin: 0 0 18px; padding: 10px 14px; border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 0 9px 9px 0; background: var(--surface); }
+.page .watch ul { margin: 6px 0 0; padding-left: 20px; }
+.page .watch li { margin: 6px 0; }
+.page .watch .teach { color: var(--muted); font-size: 13.5px; }
+.page .dur { color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+.page a.vid { font-weight: 600; }
+.pri { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+.pri.pm { background: var(--accent-soft); color: var(--accent); }
+.pri.po { background: var(--surface-2); color: var(--muted); }
+.pri.ps { background: var(--warn-bg); color: var(--muted); }
+</style>
 </head>
 <body>
 <header class="top">
@@ -189,26 +201,27 @@ details.relsrc li { margin: 2px 0; }
 <div class="table-wrap"><table>
 <thead><tr><th>Page</th><th>Topic</th><th>Playlist modules</th></tr></thead>
 <tbody>
-<tr><td>2</td><td><a href="#ir-ssa">IR, three-address code and SSA</a></td><td>68 to 71, 124.3 to 124.7</td></tr>
-<tr><td>3</td><td><a href="#local-opts">Optimization overview and local optimizations</a></td><td>72 to 75</td></tr>
-<tr><td>4</td><td><a href="#dataflow">Dataflow analysis</a></td><td>76 to 84, 89 to 98, 100 to 104</td></tr>
-<tr><td>5</td><td><a href="#alias">Aliasing and pointer analysis</a></td><td>124.1, 124.8 to 124.13</td></tr>
-<tr><td>6</td><td><a href="#ub-poison">Undefined behaviour, poison, undef and freeze</a></td><td>166 to 174</td></tr>
-<tr><td>7</td><td><a href="#loops">Loops: dominators, natural loops, LICM, induction variables</a></td><td>110 to 114, 122, 123</td></tr>
-<tr><td>8</td><td><a href="#regalloc-pre">Register allocation and PRE</a></td><td>85 to 87, 105</td></tr>
-<tr><td>9</td><td><a href="#interview">Interview question bank, labs and study plan</a></td><td>all</td></tr>
+<tr><td>2</td><td><a href="#video-guide">Video Guide: every module, what it teaches, direct link</a></td><td>all</td></tr>
+<tr><td>3</td><td><a href="#ir-ssa">IR, three-address code and SSA</a></td><td>68 to 71, 124.3 to 124.7</td></tr>
+<tr><td>4</td><td><a href="#local-opts">Optimization overview and local optimizations</a></td><td>72 to 75</td></tr>
+<tr><td>5</td><td><a href="#dataflow">Dataflow analysis</a></td><td>76 to 84, 89 to 98, 100 to 104</td></tr>
+<tr><td>6</td><td><a href="#alias">Aliasing and pointer analysis</a></td><td>124.1, 124.8 to 124.13</td></tr>
+<tr><td>7</td><td><a href="#ub-poison">Undefined behaviour, poison, undef and freeze</a></td><td>166 to 174</td></tr>
+<tr><td>8</td><td><a href="#loops">Loops: dominators, natural loops, LICM, induction variables</a></td><td>110 to 114, 122, 123</td></tr>
+<tr><td>9</td><td><a href="#regalloc-pre">Register allocation and PRE</a></td><td>85 to 87, 105</td></tr>
+<tr><td>10</td><td><a href="#interview">Interview question bank, labs and study plan</a></td><td>all</td></tr>
 </tbody></table></div>
 <blockquote><p><strong>Note on examples.</strong> Every LLVM IR listing marked <em>real output</em> was produced with <code>clang 19.1.5</code> (<code>-S -emit-llvm</code>, with <code>-O2</code> or with <code>-Xclang -disable-llvm-passes</code> for the unoptimised form). Listings marked <em>hand-written</em> are simplified for teaching. The prose is original study notes, not a transcript of the lectures.</p></blockquote>
 <h2>The whole subject in one picture</h2>
 <pre class="mermaid">flowchart LR
-  SRC["Source"] --&gt; IR["IR in SSA form&lt;br/&gt;(page 2)"]
-  IR --&gt; CFG["CFG, dominators, loops&lt;br/&gt;(page 7)"]
-  CFG --&gt; DFA["Dataflow analyses&lt;br/&gt;(page 4)"]
-  IR --&gt; AA["Alias analysis&lt;br/&gt;(page 5)"]
+  SRC["Source"] --&gt; IR["IR in SSA form&lt;br/&gt;(page 3)"]
+  IR --&gt; CFG["CFG, dominators, loops&lt;br/&gt;(page 8)"]
+  CFG --&gt; DFA["Dataflow analyses&lt;br/&gt;(page 5)"]
+  IR --&gt; AA["Alias analysis&lt;br/&gt;(page 6)"]
   AA --&gt; OPT
   DFA --&gt; OPT["Transformations&lt;br/&gt;CSE, DCE, constprop, LICM, PRE&lt;br/&gt;(pages 3, 7, 8)"]
-  UB["UB / poison rules&lt;br/&gt;(page 6)"] -.-&gt;|"decide what is legal"| OPT
-  OPT --&gt; RA["Register allocation&lt;br/&gt;(page 8)"]
+  UB["UB / poison rules&lt;br/&gt;(page 7)"] -.-&gt;|"decide what is legal"| OPT
+  OPT --&gt; RA["Register allocation&lt;br/&gt;(page 9)"]
   RA --&gt; ASM["Machine code"]</pre>
 <p>Every optimization answers the same three questions: <strong>what do we know at this program point</strong> (analysis), <strong>is the rewrite still correct given aliasing and UB</strong> (legality), and <strong>is it worth it</strong> (profitability). The pages follow that split.</p>
 <h2>Watch order</h2>
@@ -222,43 +235,14 @@ details.relsrc li { margin: 2px 0; }
 <li>Modules <strong>85 to 87</strong>: register allocation.</li>
 <li>Module <strong>105</strong>: partial redundancy elimination.</li>
 </ol>
-<h2>Video checklist</h2>
-<h3>Tier 1: must watch (about 15 hours, about 10 at 1.5x)</h3>
-<div class="table-wrap"><table>
-<thead><tr><th>Modules</th><th>Title(s)</th><th>Wiki page</th></tr></thead>
-<tbody>
-<tr><td>68, 69</td><td>Intermediate Representation, Three Address Code</td><td><a href="#ir-ssa">2</a></td></tr>
-<tr><td>70, 71</td><td>Static Single Assignment IR, Phi Nodes</td><td><a href="#ir-ssa">2</a></td></tr>
-<tr><td>124.3 to 124.7</td><td>Translation to SSA, Dominance Frontiers, Computing DF, Placing phi nodes, Versioning variables</td><td><a href="#ir-ssa">2</a></td></tr>
-<tr><td>72, 73, 75</td><td>Optimization Overview, Local Optimizations, Global Optimization</td><td><a href="#local-opts">3</a></td></tr>
-<tr><td>76 to 84</td><td>DFA Values, Algorithm, Examples, Value Orderings, Liveness Property, Liveness DFA and examples</td><td><a href="#dataflow">4</a></td></tr>
-<tr><td>89, 90, 92, 93, 94</td><td>Gen and Kill Sets, Reaching Definitions, Live Variable Analysis, Must Reach Definitions, Worklist Algorithm</td><td><a href="#dataflow">4</a></td></tr>
-<tr><td>95, 98</td><td>Introduction to Semilattices, Semilattice Height</td><td><a href="#dataflow">4</a></td></tr>
-<tr><td>124.8 to 124.10, 124.13</td><td>Aliasing and Pointer Analysis, Abstract Objects, Andersen, Steensgaard</td><td><a href="#alias">5</a></td></tr>
-<tr><td>124.1</td><td>Flow insensitive vs flow sensitive analyses</td><td><a href="#alias">5</a></td></tr>
-<tr><td>166 to 174</td><td>UB semantics, UB in IR, Poison, Poison semantics, Immediate vs Deferred UB, Undef, Undef semantics, Why of Undef and Poison, Freeze</td><td><a href="#ub-poison">6</a></td></tr>
-<tr><td>111 to 114</td><td>Natural Loops and Dominators, Immediate Dominators, Natural Loop Definition, Computing Natural Loops</td><td><a href="#loops">7</a></td></tr>
-<tr><td>122, 123</td><td>Introduction to Induction Variables, Induction Variable Analysis</td><td><a href="#loops">7</a></td></tr>
-<tr><td>85, 86, 87</td><td>Register Allocation, Register Spilling, Limitations of Graph Colouring</td><td><a href="#regalloc-pre">8</a></td></tr>
-<tr><td>105</td><td>Partial Redundancy Elimination</td><td><a href="#regalloc-pre">8</a></td></tr>
-</tbody></table></div>
-<h3>Tier 2: if time remains</h3>
-<div class="table-wrap"><table>
-<thead><tr><th>Modules</th><th>Title(s)</th><th>Why optional</th></tr></thead>
-<tbody>
-<tr><td>74, 74.1</td><td>Peephole Optimizations</td><td>Quick and easy, rarely the focus of a question</td></tr>
-<tr><td>110</td><td>Loop Inversion</td><td>Useful for loop-opt roles</td></tr>
-<tr><td>100, 101, 103, 104</td><td>Monotonicity, Distributivity, MFP and MOP</td><td>Theory behind "why does the algorithm converge"</td></tr>
-<tr><td>46 to 48</td><td>Runtime organization, Activations, Activation Records</td><td>Relevant to backend and ABI roles</td></tr>
-<tr><td>124.11, 124.12, 124.14 to 124.19</td><td>Field, context and object sensitivity</td><td>Deep-dive material</td></tr>
-<tr><td>127, 155, 156</td><td>Blocking in matrix multiply, Loop Interchange, Loop Skewing</td><td>Intuition for tiling</td></tr>
-</tbody></table></div>
-<h3>Skip</h3>
+<h2>Which videos to watch</h2>
+<p>The <a href="#video-guide">Video Guide</a> (page&nbsp;2) lists <strong>every module worth watching</strong>, each with a direct link, its length, and what it teaches, marked <strong>Must</strong>, <strong>Optional</strong> or <strong>Skip</strong>. Every concept section on the later pages also has a <strong>Watch</strong> box linking to the matching videos.</p>
+<h3>Skip entirely</h3>
 <ul>
-<li><strong>Modules 1 to 67</strong>: lexing, parsing, type systems, runtime organization details, operational semantics.</li>
+<li><strong>Modules 1 to 67</strong>: lexing, parsing, type systems, runtime-organization details, operational semantics.</li>
 <li><strong>Modules 125 to 165</strong>: the polyhedral and affine framework, array dependence, space partitioning (research level).</li>
 <li><strong>Modules 175 to 190</strong>: Hoare logic and weakest preconditions (verification theory).</li>
-<li><strong>Modules 106 to 109 and 116 to 121</strong>: Lazy Code Motion details and region-based analysis. Page 8 gives you the one-paragraph version.</li>
+<li><strong>Modules 106 to 109 and 116 to 121</strong>: Lazy Code Motion details and region-based analysis. Page&nbsp;9 gives you the one-paragraph version.</li>
 </ul>
 <h2>Key Points</h2>
 <ul>
@@ -267,13 +251,275 @@ details.relsrc li { margin: 2px 0; }
 <li>After each video do one small exercise by hand. Watching without doing is the main reason people forget this material.</li>
 <li>Page 9 has the question bank and a 7-day plan.</li>
 </ul>
-<nav class="pager" aria-label="Page navigation"><span></span><a class="next" href="#ir-ssa"><span>Next</span><b>2 IR, Three-Address Code and SSA</b></a></nav></section>
-<section class="page" id="ir-ssa" data-id="ir-ssa" data-num="2" hidden><h1>IR, Three-Address Code and SSA</h1><details class="relsrc"><summary>Relevant source files</summary><ul>
+<nav class="pager" aria-label="Page navigation"><span></span><a class="next" href="#video-guide"><span>Next</span><b>2 Video Guide: Every Module, What It Teaches, Direct Link</b></a></nav></section>
+<section class="page" id="video-guide" data-id="video-guide" data-num="2" hidden><h1>Video Guide: Every Module, What It Teaches, Direct Link</h1><details class="relsrc"><summary>Relevant source files</summary><ul><li><a class="src" href="https://www.youtube.com/playlist?list=PLf3ZkSCyj1tf3rPAkOKY5hUzDrDoekAc7" target="_blank" rel="noopener">Compiler Design lecture playlist</a> (Prof. Sorav Bansal, IIT Delhi): every link on this page opens one video from it.</li></ul></details>
+<p>Every module in the study path, in the order to watch it. Each row has the <strong>direct link</strong>, the video length, and <strong>what the video teaches</strong>. Priority: <span class="pri pm">Must</span> = needed for interviews, <span class="pri po">Optional</span> = nice to have, <span class="pri ps">Skip</span> = not worth the time for interviews. Descriptions summarise each video's topic from its title and the course notes; open the video for the details.</p>
+<blockquote><p><strong>Time budget.</strong> Must-watch videos: about <strong>15.3 hours</strong> (about 10.2 hours at 1.5x). Optional: about 8.8 hours more.</p></blockquote>
+<h2>A. IR, three-address code and SSA</h2>
+<p>Read about it: <a href="#ir-ssa">wiki page</a></p>
+<div class="table-wrap"><table><thead><tr><th>Video</th><th>Length</th><th>What it teaches</th><th>Priority</th></tr></thead><tbody>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=Mcq5gNNDXTw" target="_blank" rel="noopener">Module 68: Intermediate Representation</a></td><td>15:25</td><td>Why compilers use an intermediate representation between source and machine code, and what makes an IR good for analysis and optimization.</td><td><span class="pri pm">Must</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=34_yFle5QI8" target="_blank" rel="noopener">Module 69: Three Address Code</a></td><td>16:53</td><td>Three-address code: instructions with at most one operator, temporaries for sub-expressions, and how expressions and control flow are lowered to it.</td><td><span class="pri pm">Must</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=uqTT3gI7KU8" target="_blank" rel="noopener">Module 70: Static Single Assignment IR</a></td><td>14:12</td><td>SSA form: the single-definition rule, renaming repeated assignments, and why SSA makes def-use information explicit. Introduces the problem at join points.</td><td><span class="pri pm">Must</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=m_LT1jv0ozQ" target="_blank" rel="noopener">Module 71: Phi Nodes</a></td><td>11:47</td><td>Phi nodes: how a phi picks a value by incoming edge, where it sits in a block, and what it means semantically.</td><td><span class="pri pm">Must</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=VKWUKC_ib2c" target="_blank" rel="noopener">Module 124.3: Translation to SSA</a></td><td>11:17</td><td>The overall recipe for converting a program to SSA: dominators and frontiers, then phi placement, then renaming.</td><td><span class="pri pm">Must</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=PpNSUf5AMoE" target="_blank" rel="noopener">Module 124.4: Dominance Frontiers</a></td><td>8:39</td><td>Dominance and dominance frontiers: definitions and the intuition for why a definition needs a phi exactly at its frontier.</td><td><span class="pri pm">Must</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=q3YexEYB_ko" target="_blank" rel="noopener">Module 124.5: Computing Dominance Frontiers</a></td><td>26:40</td><td>The algorithm for computing dominance frontiers from the dominator tree.</td><td><span class="pri pm">Must</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=E1afi4VsnzI" target="_blank" rel="noopener">Module 124.6: Placing phi nodes during SSA conversion</a></td><td>22:53</td><td>Phi placement: the iterated-frontier worklist that decides which blocks need a phi for which variable.</td><td><span class="pri pm">Must</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=dOdQSqL6qoQ" target="_blank" rel="noopener">Module 124.7: Versioning Variables and Running time of Conversion to SSA</a></td><td>17:19</td><td>Renaming (versioning) variables with a walk of the dominator tree, and the running time of SSA conversion.</td><td><span class="pri pm">Must</span></td></tr>
+</tbody></table></div>
+<h2>B. Optimization overview and local optimization</h2>
+<p>Read about it: <a href="#local-opts">wiki page</a></p>
+<div class="table-wrap"><table><thead><tr><th>Video</th><th>Length</th><th>What it teaches</th><th>Priority</th></tr></thead><tbody>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=dK8SjttPNG4" target="_blank" rel="noopener">Module 72: Optimization Overview</a></td><td>18:03</td><td>What an optimization is, the safety and profitability questions, kinds of optimization, and how passes fit together.</td><td><span class="pri pm">Must</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=bS5otSEVBRo" target="_blank" rel="noopener">Module 73: Local Optimizations</a></td><td>21:44</td><td>Optimizations inside one basic block: constant folding, algebraic simplification, common subexpression elimination, dead code elimination.</td><td><span class="pri pm">Must</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=lQ1tG9b8Kdk" target="_blank" rel="noopener">Module 74: Peephole Optimizations</a></td><td>12:11</td><td>Peephole optimization: a small window of instructions rewritten by pattern into cheaper ones.</td><td><span class="pri po">Optional</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=hJBaO9bTPqE" target="_blank" rel="noopener">Module 74.1: Examples of Peephole Optimizations</a></td><td>18:30</td><td>Concrete examples of peephole rewrites.</td><td><span class="pri po">Optional</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=EI56VONzCcc" target="_blank" rel="noopener">Module 75: Global Optimization</a></td><td>10:06</td><td>Why optimizing across basic blocks needs analysis, and the motivation for dataflow analysis.</td><td><span class="pri pm">Must</span></td></tr>
+</tbody></table></div>
+<h2>C. Dataflow analysis: the first treatment (constants and liveness)</h2>
+<p>Read about it: <a href="#dataflow">wiki page</a></p>
+<div class="table-wrap"><table><thead><tr><th>Video</th><th>Length</th><th>What it teaches</th><th>Priority</th></tr></thead><tbody>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=9ttcxCG1jcA" target="_blank" rel="noopener">Module 76: DFA Values</a></td><td>13:28</td><td>What a dataflow value is: the fact tracked per variable at each program point, and how values from different paths are combined.</td><td><span class="pri pm">Must</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=qDxLWXHDvBY" target="_blank" rel="noopener">Module 77: Dataflow Analysis Algorithm</a></td><td>26:47</td><td>The iterative dataflow algorithm, worked on constant propagation: initialise, apply transfer functions, merge at joins, repeat until nothing changes.</td><td><span class="pri pm">Must</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=7RNHaJRGwn8" target="_blank" rel="noopener">Module 78: DFA Example</a></td><td>11:14</td><td>A complete worked example of running the algorithm on a small program.</td><td><span class="pri pm">Must</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=hZhCq67DxJk" target="_blank" rel="noopener">Module 79: DFA Loop Example</a></td><td>7:22</td><td>A worked example with a loop: why the back edge forces extra iterations before the answer settles.</td><td><span class="pri pm">Must</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=UGqEqZsgxY8" target="_blank" rel="noopener">Module 80: DFA Value Orderings</a></td><td>19:19</td><td>Ordering of dataflow values (top, constants, bottom) and why moving only one way guarantees termination.</td><td><span class="pri pm">Must</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=T8MZJ5J-tLA" target="_blank" rel="noopener">Module 81: Liveness Property</a></td><td>16:48</td><td>What liveness is: when a variable is live, and why knowing this matters for dead code and registers.</td><td><span class="pri pm">Must</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=z7ZVVWRAKu4" target="_blank" rel="noopener">Module 82: Liveness DFA</a></td><td>10:02</td><td>Formulating liveness as a backward dataflow analysis with its transfer function.</td><td><span class="pri pm">Must</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=dTVq4gnbUYg" target="_blank" rel="noopener">Module 83: Liveness DFA Example</a></td><td>8:37</td><td>A worked liveness example on a CFG.</td><td><span class="pri pm">Must</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=g3msUTH45Hg" target="_blank" rel="noopener">Module 84: More DFA Examples</a></td><td>17:15</td><td>More dataflow examples for practice, reinforcing the pattern.</td><td><span class="pri pm">Must</span></td></tr>
+</tbody></table></div>
+<h2>D. Dataflow analysis: the general framework</h2>
+<p>Read about it: <a href="#dataflow">wiki page</a></p>
+<div class="table-wrap"><table><thead><tr><th>Video</th><th>Length</th><th>What it teaches</th><th>Priority</th></tr></thead><tbody>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=u7VhOh5sOzU" target="_blank" rel="noopener">Module 88: Alternate DFA Representation</a></td><td>21:35</td><td>An alternate bit-vector style of representing dataflow facts, leading into gen and kill sets.</td><td><span class="pri po">Optional</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=NRoF_6NN70M" target="_blank" rel="noopener">Module 89: Gen and Kill Sets</a></td><td>12:03</td><td>Gen and kill sets: how each block is summarised once, and the transfer function OUT = gen union (IN minus kill).</td><td><span class="pri pm">Must</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=xmj5shfHq4U" target="_blank" rel="noopener">Module 90: Reaching Definitions</a></td><td>14:40</td><td>Reaching definitions: which assignments may reach a point, equations and a worked example.</td><td><span class="pri pm">Must</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=TncFeaBTuR4" target="_blank" rel="noopener">Module 91: Introduction to DFA Framework</a></td><td>16:55</td><td>The general dataflow framework: domain, direction, meet and transfer functions in one picture.</td><td><span class="pri pm">Must</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=GNVg1Bctkkw" target="_blank" rel="noopener">Module 92: Live Variable Analysis</a></td><td>10:36</td><td>Live variable analysis written in the general framework (backward, union).</td><td><span class="pri pm">Must</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=yXOPzxNAGzM" target="_blank" rel="noopener">Module 93: Must Reach Definitions</a></td><td>6:52</td><td>Must-reach definitions: the must (intersection) version, and how may and must differ.</td><td><span class="pri pm">Must</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=5slyZmmtqkk" target="_blank" rel="noopener">Module 94: Worklist Algorithm</a></td><td>19:50</td><td>The worklist algorithm: only revisit blocks whose inputs changed, and in which order to process them.</td><td><span class="pri pm">Must</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=evK-aPeYA74" target="_blank" rel="noopener">Module 95: Introduction to Semilattices</a></td><td>19:44</td><td>Semilattices: the algebraic structure of dataflow values, meet, ordering, top and bottom.</td><td><span class="pri pm">Must</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=F0uvkORrTTg" target="_blank" rel="noopener">Module 96: Semilattice Representations</a></td><td>19:49</td><td>Different ways of drawing and representing semilattices.</td><td><span class="pri po">Optional</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=pbaceICaPrA" target="_blank" rel="noopener">Module 97: Product of Semilattices</a></td><td>11:41</td><td>Product of semilattices: combining per-variable lattices into one analysis state.</td><td><span class="pri po">Optional</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=m37kpTo21MU" target="_blank" rel="noopener">Module 98: Semilattice Height</a></td><td>12:46</td><td>Semilattice height and how finite height guarantees that iteration terminates.</td><td><span class="pri pm">Must</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=Gu0Mzm94op8" target="_blank" rel="noopener">Module 98.1: Range Analysis of Integers</a></td><td>22:25</td><td>Range analysis of integers: an analysis whose lattice is not finite height, and how that is handled.</td><td><span class="pri po">Optional</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=hNPqzwXXNrE" target="_blank" rel="noopener">Module 99: Family of Transfer Functions</a></td><td>11:17</td><td>Families of transfer functions and what properties they need.</td><td><span class="pri po">Optional</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=5H2t_uol4nk" target="_blank" rel="noopener">Module 99.1: Examples of Families of Transfer Functions</a></td><td>7:52</td><td>Examples of families of transfer functions.</td><td><span class="pri po">Optional</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=0xbOvctz-94" target="_blank" rel="noopener">Module 99.2: Examples of Transfer functions for Constant propagation</a></td><td>9:25</td><td>Transfer functions for constant propagation.</td><td><span class="pri po">Optional</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=3C-o8lSTAJ4" target="_blank" rel="noopener">Module 100: Monotonicity of a DFA Framework</a></td><td>20:59</td><td>Monotonicity of a framework and why it matters for convergence.</td><td><span class="pri po">Optional</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=7-93Iwn4sho" target="_blank" rel="noopener">Module 100.1: Example of Monotonicity of Constant Propagation DFA</a></td><td>7:45</td><td>Monotonicity worked through constant propagation.</td><td><span class="pri po">Optional</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=rkAA1ksJYPc" target="_blank" rel="noopener">Module 101: Distributivity of a DFA Framework</a></td><td>16:05</td><td>Distributivity of a framework and what it buys in precision.</td><td><span class="pri po">Optional</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=yf0n_ZJpmbQ" target="_blank" rel="noopener">Module 102: DFA Iteration Algorithm Properties</a></td><td>15:41</td><td>Properties of the iterative algorithm: termination and the solution it reaches.</td><td><span class="pri po">Optional</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=rTT5hjJUeTU" target="_blank" rel="noopener">Module 103: Understanding the MFP Solution</a></td><td>17:25</td><td>Understanding the maximal fixed point (MFP) solution.</td><td><span class="pri po">Optional</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=bmaHXgbPty4" target="_blank" rel="noopener">Module 104: MFP, MOP, and IDEAL Solutions</a></td><td>5:23</td><td>MFP, MOP (meet over all paths) and the ideal solution compared.</td><td><span class="pri po">Optional</span></td></tr>
+</tbody></table></div>
+<h2>E. Pointers, aliasing and memory</h2>
+<p>Read about it: <a href="#alias">wiki page</a></p>
+<div class="table-wrap"><table><thead><tr><th>Video</th><th>Length</th><th>What it teaches</th><th>Priority</th></tr></thead><tbody>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=fdu1rkDQcRE" target="_blank" rel="noopener">Module 124.1: Flow insensitive vs  Flow sensitive Dataflow Analyses</a></td><td>23:02</td><td>Flow-insensitive versus flow-sensitive analyses: what each ignores or tracks, and the precision tradeoff.</td><td><span class="pri pm">Must</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=_6sKeWRlB5Q" target="_blank" rel="noopener">Module 124.2: Running time of flow insensitive analysis vs  flow sensitive analysis</a></td><td>18:17</td><td>The running time of flow-insensitive versus flow-sensitive analysis.</td><td><span class="pri po">Optional</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=SYsKGmDK4qk" target="_blank" rel="noopener">Module 124.8: Aliasing and Pointer Analysis</a></td><td>21:55</td><td>What aliasing is and why it limits optimization; the idea of pointer (points-to) analysis.</td><td><span class="pri pm">Must</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=y5ryr1EgXcg" target="_blank" rel="noopener">Module 124.9: Abstract Objects for Pointer Analysis</a></td><td>28:38</td><td>Abstract objects: how stack variables, globals and allocation sites are named for the analysis.</td><td><span class="pri pm">Must</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=rfl5OqY7IPg" target="_blank" rel="noopener">Module 124.10: Andersen's algorithm for pointer analysis</a></td><td>19:28</td><td>Andersen's algorithm: inclusion constraints for the four pointer statement kinds and how they are solved.</td><td><span class="pri pm">Must</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=DkJt_Osfzbk" target="_blank" rel="noopener">Module 124.11: Field sensitive pointer analysis</a></td><td>11:12</td><td>Field-sensitive pointer analysis: treating struct fields separately.</td><td><span class="pri po">Optional</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=ARdBOLL2F10" target="_blank" rel="noopener">Module 124.12: Running time of Andersen's pointer analysis algorithm</a></td><td>10:43</td><td>Running time of Andersen's algorithm.</td><td><span class="pri po">Optional</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=UVVHWQSb6-k" target="_blank" rel="noopener">Module 124.13: Steensgaard's pointer analysis algorithm</a></td><td>12:30</td><td>Steensgaard's algorithm: unification with union-find, nearly linear time, lower precision.</td><td><span class="pri pm">Must</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=sllbh3zpHlE" target="_blank" rel="noopener">Module 124.14: Introduction to Call Context Sensitive Pointer Analysis</a></td><td>16:14</td><td>Introduction to call-context-sensitive pointer analysis.</td><td><span class="pri po">Optional</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=X-Pcb9sL0Pg" target="_blank" rel="noopener">Module 124.15: Context and Field Sensitive Pointer Analysis</a></td><td>27:58</td><td>Context- and field-sensitive pointer analysis together.</td><td><span class="pri po">Optional</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=_QKn-rrUAhc" target="_blank" rel="noopener">Module 124.16: Example of Context Sensitive Pointer Analysis</a></td><td>21:34</td><td>A worked example of context-sensitive analysis.</td><td><span class="pri po">Optional</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=vdxmmMo5H1s" target="_blank" rel="noopener">Module 124.17: Context sensitive pointer analysis with fields</a></td><td>19:17</td><td>Context-sensitive analysis with fields.</td><td><span class="pri po">Optional</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=jZCasUNk8Xc" target="_blank" rel="noopener">Module 124.18: Introduction to Object sensitive pointer analysis</a></td><td>22:14</td><td>Introduction to object-sensitive analysis.</td><td><span class="pri po">Optional</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=lMR6tI_Cmsw" target="_blank" rel="noopener">Module 124.19: Object sensitive pointer analysis formalization</a></td><td>17:05</td><td>Formalisation of object-sensitive analysis.</td><td><span class="pri po">Optional</span></td></tr>
+</tbody></table></div>
+<h2>F. Undefined behaviour, poison, undef and freeze</h2>
+<p>Read about it: <a href="#ub-poison">wiki page</a></p>
+<div class="table-wrap"><table><thead><tr><th>Video</th><th>Length</th><th>What it teaches</th><th>Priority</th></tr></thead><tbody>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=yK5kU7uV6Qg" target="_blank" rel="noopener">Module 166: Undefined Behaviour Semantics</a></td><td>26:13</td><td>What undefined behaviour is as a semantic notion, and why leaving behaviour undefined lets compilers optimize.</td><td><span class="pri pm">Must</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=Zh_mtwKEz0c" target="_blank" rel="noopener">Module 167: Undefined Behaviour In IR</a></td><td>19:35</td><td>How UB is represented in the IR and how an instruction's preconditions become UB.</td><td><span class="pri pm">Must</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=cIJ9pea8gSk" target="_blank" rel="noopener">Module 168: Introduction to Poison Values</a></td><td>23:00</td><td>Poison values: the deferred-error value and why it exists.</td><td><span class="pri pm">Must</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=xitEQJoAic4" target="_blank" rel="noopener">Module 169: Poison Value Operational Semantics</a></td><td>26:40</td><td>Operational semantics of poison: how it propagates through instructions.</td><td><span class="pri pm">Must</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=0YSXgoWKYxs" target="_blank" rel="noopener">Module 170: Immediate vs  Deferred UB</a></td><td>5:10</td><td>Immediate UB versus deferred UB (poison): when each applies.</td><td><span class="pri pm">Must</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=LbQ6OvehOao" target="_blank" rel="noopener">Module 171: Undefined Values</a></td><td>21:44</td><td>Undef values: an unspecified value, and how it differs from poison.</td><td><span class="pri pm">Must</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=_cqmCTWqCJg" target="_blank" rel="noopener">Module 172: Undef Value Operational Semantics</a></td><td>21:42</td><td>Operational semantics of undef, including independent values at each use.</td><td><span class="pri pm">Must</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=zP7ck5QF-Bk" target="_blank" rel="noopener">Module 173: WHYs of Undef and Poison Value Semantics</a></td><td>26:28</td><td>Why both undef and poison exist: the transformations each one enables or blocks.</td><td><span class="pri pm">Must</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=AReq0cHU7Kc" target="_blank" rel="noopener">Module 174: Freeze Opcode in LLVM</a></td><td>25:18</td><td>The freeze instruction in LLVM: what it does and where compilers need it.</td><td><span class="pri pm">Must</span></td></tr>
+</tbody></table></div>
+<h2>G. Loops</h2>
+<p>Read about it: <a href="#loops">wiki page</a></p>
+<div class="table-wrap"><table><thead><tr><th>Video</th><th>Length</th><th>What it teaches</th><th>Priority</th></tr></thead><tbody>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=Kio_nQxlYRk" target="_blank" rel="noopener">Module 110: Loop Inversion</a></td><td>20:29</td><td>Loop inversion: turning a while loop into a guarded do-while.</td><td><span class="pri po">Optional</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=XxTe5hTtnFQ" target="_blank" rel="noopener">Module 111: Introduction to Natural Loops and Dominators</a></td><td>12:49</td><td>Introduction to dominators and natural loops.</td><td><span class="pri pm">Must</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=EjI-O1RLRQI" target="_blank" rel="noopener">Module 112: Immediate Dominators</a></td><td>6:43</td><td>Immediate dominators and the dominator tree.</td><td><span class="pri pm">Must</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=ccU9c7kUwmQ" target="_blank" rel="noopener">Module 113: Natural Loop Definition</a></td><td>22:12</td><td>The formal definition of a natural loop via back edges.</td><td><span class="pri pm">Must</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=9VM-nJPwP-0" target="_blank" rel="noopener">Module 114: Computing Natural Loops</a></td><td>16:43</td><td>The algorithm for computing the natural loop of a back edge.</td><td><span class="pri pm">Must</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=xs_8omtT3Vo" target="_blank" rel="noopener">Module 115: Constructing Reducible Graphs</a></td><td>16:10</td><td>Constructing reducible graphs.</td><td><span class="pri ps">Skip</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=1-vB-pdrfss" target="_blank" rel="noopener">Module 116: Symbolic Analysis of Loops</a></td><td>28:52</td><td>Symbolic analysis of loops.</td><td><span class="pri ps">Skip</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=KbJd0M_6nog" target="_blank" rel="noopener">Module 122: Introduction to Induction Variables</a></td><td>13:07</td><td>Induction variables: basic and derived, and what they allow (strength reduction, trip counts).</td><td><span class="pri pm">Must</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=lmkI5GidsXc" target="_blank" rel="noopener">Module 123: Induction Variable Analysis</a></td><td>22:32</td><td>Induction variable analysis: how a compiler detects and classifies them.</td><td><span class="pri pm">Must</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=Uy4moXWJkzs" target="_blank" rel="noopener">Module 124: Non linear Recurrences</a></td><td>23:01</td><td>Non-linear recurrences in loops.</td><td><span class="pri po">Optional</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=EqkDgVkMjwI" target="_blank" rel="noopener">Module 127: Blocking in Matrix Multiplication</a></td><td>21:28</td><td>Blocking (tiling) in matrix multiplication, for intuition about locality.</td><td><span class="pri po">Optional</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=1oUjj-537Mk" target="_blank" rel="noopener">Module 155: Affine Transform #6   Loop Interchange</a></td><td>12:58</td><td>Loop interchange.</td><td><span class="pri po">Optional</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=gPAjUHeX0BI" target="_blank" rel="noopener">Module 156: Affine Transform #7   Loop Skewing</a></td><td>26:11</td><td>Loop skewing.</td><td><span class="pri po">Optional</span></td></tr>
+</tbody></table></div>
+<h2>H. Register allocation and partial redundancy elimination</h2>
+<p>Read about it: <a href="#regalloc-pre">wiki page</a></p>
+<div class="table-wrap"><table><thead><tr><th>Video</th><th>Length</th><th>What it teaches</th><th>Priority</th></tr></thead><tbody>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=8jPpJkm6HVE" target="_blank" rel="noopener">Module 85: Register Allocation</a></td><td>22:05</td><td>Register allocation as graph colouring: live ranges, the interference graph and K colours.</td><td><span class="pri pm">Must</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=eU0YUZo6k6c" target="_blank" rel="noopener">Module 86: Register Spilling</a></td><td>25:49</td><td>Register spilling: choosing what to spill and inserting load and store code.</td><td><span class="pri pm">Must</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=WcYgn1H47Hc" target="_blank" rel="noopener">Module 87: Limitations of Graph Colouring</a></td><td>12:23</td><td>Limits of graph colouring: why it is hard and where it falls short.</td><td><span class="pri pm">Must</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=bC83QnRcoeM" target="_blank" rel="noopener">Module 105: Partial Redundancy Elimination</a></td><td>24:07</td><td>Partial redundancy elimination: making a computation redundant by inserting it on the missing path.</td><td><span class="pri pm">Must</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=We3LEZklr8U" target="_blank" rel="noopener">Module 106: Lazy Code Motion Problem</a></td><td>28:03</td><td>The lazy code motion problem statement.</td><td><span class="pri ps">Skip</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=zPLbAOdIqRw" target="_blank" rel="noopener">Module 107: Lazy Code Motion Algorithm</a></td><td>28:51</td><td>The lazy code motion algorithm.</td><td><span class="pri ps">Skip</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=0YcUZ7SG66A" target="_blank" rel="noopener">Module 108: DFA Interaction Examples</a></td><td>12:53</td><td>How several dataflow analyses interact in LCM.</td><td><span class="pri ps">Skip</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=WV7D1ZzA_FA" target="_blank" rel="noopener">Module 109: Super Dataflow Analyses</a></td><td>11:44</td><td>Super dataflow analyses.</td><td><span class="pri ps">Skip</span></td></tr>
+</tbody></table></div>
+<h2>I. Runtime organization (for backend and ABI roles)</h2>
+<p>Read about it: <a href="#regalloc-pre">wiki page</a></p>
+<div class="table-wrap"><table><thead><tr><th>Video</th><th>Length</th><th>What it teaches</th><th>Priority</th></tr></thead><tbody>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=Q63Tdn2ZK8U" target="_blank" rel="noopener">Module 46: Runtime Organization</a></td><td>12:59</td><td>How a program's runtime memory is organised.</td><td><span class="pri po">Optional</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=XYHevw2EGlQ" target="_blank" rel="noopener">Module 47: Activations</a></td><td>16:42</td><td>Activations: one call of a function and how they nest.</td><td><span class="pri po">Optional</span></td></tr>
+<tr><td><a class="vid" href="https://www.youtube.com/watch?v=b_sTkqzpQFE" target="_blank" rel="noopener">Module 48: Activation Records</a></td><td>14:17</td><td>Activation records (stack frames): what is stored and how it is laid out.</td><td><span class="pri po">Optional</span></td></tr>
+</tbody></table></div>
+<h2>Everything else in the playlist (skip for interviews)</h2>
+<p>Linked so nothing is missing. These cover lexing, parsing, types, code generation details, semantics, the polyhedral framework, region analysis and verification.</p>
+<ul>
+<li><a class="vid" href="https://www.youtube.com/watch?v=x8klFfatAZg" target="_blank" rel="noopener">Module 1: Compilation is partial evaluation of the Interpreter</a> <span class="dur">(12:07)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=MfStbwbAwH8" target="_blank" rel="noopener">Module 2: Evolution of Compilers</a> <span class="dur">(21:08)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=oIxK9HMeuLE" target="_blank" rel="noopener">Module 3: Introduction to Optimizations</a> <span class="dur">(26:46)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=HzCAHoQyWpA" target="_blank" rel="noopener">Module 4: Outline of a Compiler</a> <span class="dur">(23:29)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=VLf_wGD5bBU" target="_blank" rel="noopener">Module 5: Introduction to Lexical Analysis</a> <span class="dur">(17:59)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=p1DlQp_6TgI" target="_blank" rel="noopener">Module 6: Regular Expressions</a> <span class="dur">(21:09)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=6GvdZDnS2r8" target="_blank" rel="noopener">Module 7: Lexical Analysis High level Algorithm</a> <span class="dur">(26:22)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=uKoPV5DoRYc" target="_blank" rel="noopener">Module 8: DFA and NFA</a> <span class="dur">(15:40)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=KFOYQkFIxPo" target="_blank" rel="noopener">Module 9: Software Implementation of DFA and NFA</a> <span class="dur">(5:45)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=sVt8awRXRqg" target="_blank" rel="noopener">Module 10: Regular Expression to NFA</a> <span class="dur">(8:47)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=F6MU5HBUjd4" target="_blank" rel="noopener">Module 11: Context Free Grammar</a> <span class="dur">(19:01)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=WQjBMjjY46Q" target="_blank" rel="noopener">Module 12: CFG Examples</a> <span class="dur">(7:58)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=sOs_POC9tvc" target="_blank" rel="noopener">Module 13: Derivation Tree and Order</a> <span class="dur">(13:45)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=42zrWMQQHtM" target="_blank" rel="noopener">Module 14: Ambiguity in CFG</a> <span class="dur">(20:34)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=RWrpQH-ORms" target="_blank" rel="noopener">Module 15: Error Handling</a> <span class="dur">(20:25)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=tdygrKkz28s" target="_blank" rel="noopener">Module 16: Abstract Syntax Tree</a> <span class="dur">(5:28)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=YioXoN9iO7w" target="_blank" rel="noopener">Module 17: Recursive Descent Parsing Introduction</a> <span class="dur">(9:27)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=kfGNwOYnYGc" target="_blank" rel="noopener">Module 18: Recursive Descent Parsing Algorithm</a> <span class="dur">(28:06)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=vy4qe4n7Nfg" target="_blank" rel="noopener">Module 19: Left Recursion</a> <span class="dur">(9:41)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=oebpjSLx1jo" target="_blank" rel="noopener">Module 20: Predictive Parsing</a> <span class="dur">(10:59)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=ukHwE__5tCU" target="_blank" rel="noopener">Module 21: LL1 Parsing</a> <span class="dur">(17:25)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=CLQ-Lv2o-Cg" target="_blank" rel="noopener">Module 22: Constructing First Sets</a> <span class="dur">(21:30)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=Qgn3DBCAVHM" target="_blank" rel="noopener">Module 23: Constructing Follow Sets</a> <span class="dur">(12:06)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=mIT4Cp6sW38" target="_blank" rel="noopener">Module 24: Constructing LL1 Parsing Table</a> <span class="dur">(7:08)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=UuhxSihoeC8" target="_blank" rel="noopener">Module 25: Introduction to Bottom up Parsing</a> <span class="dur">(10:02)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=U1o5mpsNuWs" target="_blank" rel="noopener">Module 26: Shift Reduce Parsing</a> <span class="dur">(15:45)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=dPByD1TpQ5Y" target="_blank" rel="noopener">Module 27: Handles</a> <span class="dur">(18:06)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=cSWnOP_4q4k" target="_blank" rel="noopener">Module 28: Viable Prefixes</a> <span class="dur">(29:54)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=kPuxx5ESSCk" target="_blank" rel="noopener">Module 29: Structure of Viable Prefixes</a> <span class="dur">(17:21)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=1VBvPFeqb-g" target="_blank" rel="noopener">Module 30: NFA for recognizing viable prefixes</a> <span class="dur">(18:30)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=3c2Zw7QuVMo" target="_blank" rel="noopener">Module 31: LR0 Algorithm</a> <span class="dur">(18:12)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=Q-CvYqWXCpo" target="_blank" rel="noopener">Module 32: SLR Implementation</a> <span class="dur">(15:09)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=oeiJSAFbGIs" target="_blank" rel="noopener">Module 33: SLR Examples</a> <span class="dur">(14:43)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=-OTt9IRBJKw" target="_blank" rel="noopener">Module 34: Semantic Analysis Introduction to Scope</a> <span class="dur">(20:31)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=PNS7nxSi608" target="_blank" rel="noopener">Module 35: Semantic Analysis as Recursive Descent over AST</a> <span class="dur">(17:03)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=FvGGwKut0pA" target="_blank" rel="noopener">Module 36: Types</a> <span class="dur">(27:51)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=0ZQAM2vSCbk" target="_blank" rel="noopener">Module 37: Type Formalism</a> <span class="dur">(17:27)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=osCx0cahxeY" target="_blank" rel="noopener">Module 37.1: Subtyping Relation</a> <span class="dur">(16:33)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=QHMdzUYhJH8" target="_blank" rel="noopener">Module 38: Soundness of a Typesystem</a> <span class="dur">(14:18)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=EJHgY_1yyGs" target="_blank" rel="noopener">Module 39: More Type Rules</a> <span class="dur">(22:26)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=n_V9oJ_wZMI" target="_blank" rel="noopener">Module 39.1: Type Rules Revised for Reference Types</a> <span class="dur">(17:35)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=-H1w-WiJyEo" target="_blank" rel="noopener">Module 40: Type Environments</a> <span class="dur">(13:26)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=vXT_vNDe0O8" target="_blank" rel="noopener">Module 41: Type Environment and Symbol Table</a> <span class="dur">(4:20)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=qzNDLRXjivM" target="_blank" rel="noopener">Module 42: Typing Methods</a> <span class="dur">(20:15)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=EplUYdZVk64" target="_blank" rel="noopener">Module 43: Typechecker Implementation</a> <span class="dur">(9:53)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=vCsm3I4Hep8" target="_blank" rel="noopener">Module 44: Static vs  Dynamic Types</a> <span class="dur">(24:02)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=D0bsseAJvs4" target="_blank" rel="noopener">Module 45: Recovering from Type Errors</a> <span class="dur">(6:21)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=IGN8pWzcIc0" target="_blank" rel="noopener">Module 49: Variables</a> <span class="dur">(12:10)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=8jkh68xSFx8" target="_blank" rel="noopener">Module 50: Alignment</a> <span class="dur">(12:40)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=eYk0EennUrA" target="_blank" rel="noopener">Module 51: Stack Machine</a> <span class="dur">(18:51)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=QXKe0_q71V8" target="_blank" rel="noopener">Module 52: Simulating a Stack Machine</a> <span class="dur">(12:39)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=OhoPmpoqeHs" target="_blank" rel="noopener">Module 53: Code Generation</a> <span class="dur">(18:37)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=B80TpNQY7KA" target="_blank" rel="noopener">Module 54: Code Generation for Function Calls</a> <span class="dur">(20:10)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=2jn6Ux2bQlQ" target="_blank" rel="noopener">Module 55: Code Generation for Variables</a> <span class="dur">(10:06)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=fVrkEkm1ZCM" target="_blank" rel="noopener">Module 56: Code Generation Example</a> <span class="dur">(12:23)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=hkQYMmVCPp0" target="_blank" rel="noopener">Module 57: Temporaries</a> <span class="dur">(27:06)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=-plAY9K9UhA" target="_blank" rel="noopener">Module 58: Code Generation for Objects</a> <span class="dur">(16:33)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=CC-tasLZjBE" target="_blank" rel="noopener">Module 59: Code Generation for Multiple Inheritance</a> <span class="dur">(22:29)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=XVLw3WM5AQ4" target="_blank" rel="noopener">Module 60: Code Generation for Diamond Shaped Inheritance Structure</a> <span class="dur">(8:55)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=dVWazbknvxY" target="_blank" rel="noopener">Module 61: Programming Language Semantics</a> <span class="dur">(8:13)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=CY3tTOt-b0s" target="_blank" rel="noopener">Module 62: Ways of Specifying Semantics</a> <span class="dur">(9:17)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=QzsLn_jzbfw" target="_blank" rel="noopener">Module 63: Operational Semantics Introduction</a> <span class="dur">(27:20)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=JMnk_KFiUSQ" target="_blank" rel="noopener">Module 64: Operational Semantics for Simple Operations</a> <span class="dur">(20:58)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=VPY0dA2PVAI" target="_blank" rel="noopener">Module 65: Operational Semantics for Control flow and Declarations</a> <span class="dur">(23:59)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=XllpLvpRceY" target="_blank" rel="noopener">Module 66: Operational Semantics of the Allocation Operation</a> <span class="dur">(18:58)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=cbjUZSAmK4Y" target="_blank" rel="noopener">Module 67: Operational Semantics for Function Call Dispatch</a> <span class="dur">(13:11)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=EVECYjwAtBQ" target="_blank" rel="noopener">Module 117: Region based Analysis</a> <span class="dur">(27:02)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=-Oo-5rdUOZI" target="_blank" rel="noopener">Module 118: Region Definition</a> <span class="dur">(13:28)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=aaV_ibG3qoU" target="_blank" rel="noopener">Module 119: Constructing the Region Hierarchy</a> <span class="dur">(17:32)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=UjS378OAj8c" target="_blank" rel="noopener">Module 120: Computational Structure of a Region based DFA</a> <span class="dur">(19:37)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=40wv3twEhe0" target="_blank" rel="noopener">Module 121: Composing Transfer Functions for Region based Analysis</a> <span class="dur">(15:48)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=qipy3PNWYTM" target="_blank" rel="noopener">Module 121.1: Examples of Region based Analysis</a> <span class="dur">(7:14)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=KiGHVWI2QfA" target="_blank" rel="noopener">Module 125: Need for Locality</a> <span class="dur">(12:06)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=_z1cNO4xUoQ" target="_blank" rel="noopener">Module 126: Introduction to Matrix Multiplication</a> <span class="dur">(24:31)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=BKcFoP6B4Rw" target="_blank" rel="noopener">Module 128: Introduction to the Polyhedral Framework</a> <span class="dur">(25:24)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=uA_JiuwQdWM" target="_blank" rel="noopener">Module 129: Affine Transform Theory</a> <span class="dur">(20:31)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=S8cLRfPXnhk" target="_blank" rel="noopener">Module 130: Fourier Motzkin Method for Polyhedron Projection</a> <span class="dur">(24:16)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=w1qVjnWnzi0" target="_blank" rel="noopener">Module 131: Changing Axes using Fourier Motzkin Method</a> <span class="dur">(14:33)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=G2imHbHT_wo" target="_blank" rel="noopener">Module 132: Affine Array Accesses</a> <span class="dur">(18:11)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=pEFqlL6If3E" target="_blank" rel="noopener">Module 133: Data Reuse</a> <span class="dur">(12:19)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=9KMZvgDdV5Y" target="_blank" rel="noopener">Module 134: Self Reuse</a> <span class="dur">(19:09)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=T9aY9FOJ9hc" target="_blank" rel="noopener">Module 135: Self Spatial ReUse</a> <span class="dur">(21:06)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=-5mUqO6S91A" target="_blank" rel="noopener">Module 136: Group Reuse</a> <span class="dur">(17:09)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=kU3wbAotAdA" target="_blank" rel="noopener">Module 137: Comparing Different Types of Reuse</a> <span class="dur">(5:46)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=Rxlb1p2s_Z4" target="_blank" rel="noopener">Module 138: Array Data Dependencies</a> <span class="dur">(22:44)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=VbLKIqSWs7M" target="_blank" rel="noopener">Module 139: Solving Data Dependence Constraints</a> <span class="dur">(16:08)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=oGuHyykAzZ0" target="_blank" rel="noopener">Module 140: Synchronization Free Parallelism Example</a> <span class="dur">(18:55)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=y1fw6gSo2w4" target="_blank" rel="noopener">Module 141: Affine Space Partitions</a> <span class="dur">(18:29)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=rKQP80V3OaA" target="_blank" rel="noopener">Module 142: Space Partition Constraints</a> <span class="dur">(20:52)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=rkHFZD1zJ8Q" target="_blank" rel="noopener">Module 143: Space Partitioning Example</a> <span class="dur">(26:08)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=K1kNF_FRZ5U" target="_blank" rel="noopener">Module 144: Space Partitioning Constraints Example</a> <span class="dur">(18:55)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=3CYkvL_3Pk4" target="_blank" rel="noopener">Module 145: Solving Space Partitioning Constraints Example</a> <span class="dur">(21:34)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=XCH5bAT_wTw" target="_blank" rel="noopener">Module 146: Solving Space Partitioning Constraints in General</a> <span class="dur">(28:49)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=T4LvxAmglvE" target="_blank" rel="noopener">Module 147: More on Solving Space Partitioning Constraints</a> <span class="dur">(19:26)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=aMT4XyJQJQM" target="_blank" rel="noopener">Module 148: Simple Code Generation Strategy for Synchronization Free Parallelism</a> <span class="dur">(24:11)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=guAjKaypwto" target="_blank" rel="noopener">Module 149: Tightening the Loop Bounds for Synchronization Free Parallelism</a> <span class="dur">(20:08)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=apbvyVVYPpA" target="_blank" rel="noopener">Module 150: Splitting Loops to Eliminate Tests for Synchronization Free Parallelis</a> <span class="dur">(25:32)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=xkMuK6RucS8" target="_blank" rel="noopener">Module 151: Primitive Affine Transforms</a> <span class="dur">(14:24)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=-m3MLxBwDLA" target="_blank" rel="noopener">Module 152: Affine Transform #3 - ReIndexing</a> <span class="dur">(9:30)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=VqEo2Vnhpes" target="_blank" rel="noopener">Module 153: Affine Transform #4 - Scaling</a> <span class="dur">(10:20)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=cgGVpFQ3qKQ" target="_blank" rel="noopener">Module 154: Affine Transform #5 - Loop Reversal</a> <span class="dur">(7:18)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=BHvsBQJmn5c" target="_blank" rel="noopener">Module 157: Parallelization with a Constant Amount of Synchronization</a> <span class="dur">(20:01)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=jz2_mHMLn20" target="_blank" rel="noopener">Module 158: Program Dependence Graphs</a> <span class="dur">(25:20)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=EHg7dHfNHQw" target="_blank" rel="noopener">Module 159: Hierarchical Time</a> <span class="dur">(26:11)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=SC8DqhbYAWc" target="_blank" rel="noopener">Module 160: Parallelization based on PDG</a> <span class="dur">(14:37)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=di_kFnEhSS4" target="_blank" rel="noopener">Module 161: Introduction to Pipelining</a> <span class="dur">(20:37)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=AYY13fbHwPw" target="_blank" rel="noopener">Module 162: SOR Example</a> <span class="dur">(13:52)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=vSp5rHBiXTk" target="_blank" rel="noopener">Module 163: Fully Permutable Loops</a> <span class="dur">(23:23)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=phZLtg_N1vw" target="_blank" rel="noopener">Module 164: Pipeline Code Generation</a> <span class="dur">(15:30)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=P9Go3Eb_3kw" target="_blank" rel="noopener">Module 165: Blocking for Fully Permutable Loops</a> <span class="dur">(24:51)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=W44YMeBIVKw" target="_blank" rel="noopener">Module 175: Introduction to Static Analysis Approaches</a> <span class="dur">(21:49)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=hEXT6a8ZqYg" target="_blank" rel="noopener">Module 176: Assertions</a> <span class="dur">(18:59)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=j24018p4nok" target="_blank" rel="noopener">Module 177: Invariants</a> <span class="dur">(15:09)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=YZ0MKwNGo3s" target="_blank" rel="noopener">Module 178: Verification Conditions</a> <span class="dur">(21:06)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=lvzVLVYh82M" target="_blank" rel="noopener">Module 179: Verification Conditions for If then else</a> <span class="dur">(17:08)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=BYTv-SiP0Mw" target="_blank" rel="noopener">Module 180: Verification Conditions for the Sequence Operator</a> <span class="dur">(11:06)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=lomyduiygyI" target="_blank" rel="noopener">Module 181: Sequencing with If Then Else</a> <span class="dur">(7:27)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=184BagkqU4I" target="_blank" rel="noopener">Module 182: Exponential Paths Problem</a> <span class="dur">(13:49)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=pjHEnzNVxQY" target="_blank" rel="noopener">Module 183: While Loop Verification Condition</a> <span class="dur">(12:27)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=6n8eL7Gz3Xk" target="_blank" rel="noopener">Module 184: Proof Method</a> <span class="dur">(3:57)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=RXmaFcKBYrc" target="_blank" rel="noopener">Module 185: Hoare Logic Rules</a> <span class="dur">(22:20)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=i_D5SDIvp60" target="_blank" rel="noopener">Module 186: Hoare Logic Rule for While</a> <span class="dur">(24:34)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=wFDJ0cjlN9A" target="_blank" rel="noopener">Module 187: Predicate Transformers</a> <span class="dur">(13:57)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=lM9FRe_J_y0" target="_blank" rel="noopener">Module 188: More Weakest Precondition Rules</a> <span class="dur">(11:46)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=oI1n1cBVhao" target="_blank" rel="noopener">Module 189: Weakest Liberal Precondition</a> <span class="dur">(12:46)</span></li>
+<li><a class="vid" href="https://www.youtube.com/watch?v=PDHzrEorXYs" target="_blank" rel="noopener">Module 190: Weakest Liberal Precondition for a While Loop</a> <span class="dur">(22:15)</span></li>
+</ul>
+<nav class="pager" aria-label="Page navigation"><a class="prev" href="#overview"><span>Previous</span><b>1 Compiler Fundamentals: Roadmap and Video Map</b></a><a class="next" href="#ir-ssa"><span>Next</span><b>3 IR, Three-Address Code and SSA</b></a></nav></section>
+<section class="page" id="ir-ssa" data-id="ir-ssa" data-num="3" hidden><h1>IR, Three-Address Code and SSA</h1><details class="relsrc"><summary>Relevant source files</summary><ul>
 <li>Playlist modules <strong>68, 69, 70, 71</strong> and <strong>124.3 to 124.7</strong> (<a class="src" href="https://www.youtube.com/playlist?list=PLf3ZkSCyj1tf3rPAkOKY5hUzDrDoekAc7" target="_blank" rel="noopener">playlist</a>)</li>
 <li>LLVM docs: <a class="src" href="https://llvm.org/docs/LangRef.html#phi-instruction" target="_blank" rel="noopener">LangRef: phi</a>, <a class="src" href="https://llvm.org/docs/Passes.html#mem2reg-promote-memory-to-register" target="_blank" rel="noopener">mem2reg</a></li>
 </ul></details>
 <p>Optimizations are much easier on a clean intermediate representation than on source code or machine code. This page covers the IR vocabulary, <strong>SSA form</strong> (the form LLVM IR uses), and how a compiler builds it. SSA and its construction are asked about in almost every compiler interview.</p>
 <h2>Three-address code, basic blocks and the CFG</h2>
+<div class="watch"><strong>Watch</strong><ul><li><a class="vid" href="https://www.youtube.com/watch?v=Mcq5gNNDXTw" target="_blank" rel="noopener">Module 68: Intermediate Representation</a> <span class="dur">(15:25)</span><br><span class="teach">Why compilers use an intermediate representation between source and machine code, and what makes an IR good for analysis and optimization.</span></li><li><a class="vid" href="https://www.youtube.com/watch?v=34_yFle5QI8" target="_blank" rel="noopener">Module 69: Three Address Code</a> <span class="dur">(16:53)</span><br><span class="teach">Three-address code: instructions with at most one operator, temporaries for sub-expressions, and how expressions and control flow are lowered to it.</span></li></ul></div>
 <p><strong>Three-address code</strong> has at most one operator per instruction: <code>t1 = a + b</code>, <code>t2 = t1 * c</code>. Complex expressions are broken into temporaries, which makes every intermediate value nameable and analysable.</p>
 <ul>
 <li>A <strong>basic block</strong> is a straight-line run of instructions with one entry (the first instruction) and one exit (the last). If the first instruction runs, they all run.</li>
@@ -281,9 +527,11 @@ details.relsrc li { margin: 2px 0; }
 <li>A <strong>leader</strong> is the first instruction of a block: the program entry, any jump target, and any instruction right after a jump.</li>
 </ul>
 <h2>What SSA means</h2>
+<div class="watch"><strong>Watch</strong><ul><li><a class="vid" href="https://www.youtube.com/watch?v=uqTT3gI7KU8" target="_blank" rel="noopener">Module 70: Static Single Assignment IR</a> <span class="dur">(14:12)</span><br><span class="teach">SSA form: the single-definition rule, renaming repeated assignments, and why SSA makes def-use information explicit. Introduces the problem at join points.</span></li></ul></div>
 <blockquote><p><strong>Static Single Assignment:</strong> every variable is assigned exactly <strong>once</strong> in the program text. Every use refers to exactly one definition.</p></blockquote>
 <p>"Static" means in the text, not at run time: a definition inside a loop still executes many times. Straight-line code is easy: rename each reassignment (<code>x1 = 1; x2 = x1 + 1</code>). Joins are the problem: after an <code>if</code>, which version of <code>x</code> do you mean? The answer is a <strong>phi node</strong>.</p>
 <h2>Phi nodes</h2>
+<div class="watch"><strong>Watch</strong><ul><li><a class="vid" href="https://www.youtube.com/watch?v=m_LT1jv0ozQ" target="_blank" rel="noopener">Module 71: Phi Nodes</a> <span class="dur">(11:47)</span><br><span class="teach">Phi nodes: how a phi picks a value by incoming edge, where it sits in a block, and what it means semantically.</span></li></ul></div>
 <p>A phi at the start of a join block picks a value according to <strong>which predecessor control came from</strong>. It is a notation, not a real machine instruction: it is removed before code generation, usually by inserting copies on the incoming edges.</p>
 <pre class="mermaid">flowchart TB
   E["entry: br c"] --&gt; T["then: x1 = a + 1"]
@@ -352,6 +600,7 @@ entry:
 <li><strong>Sparse analyses.</strong> Facts are attached to values, not to every program point, so analyses are faster and smaller.</li>
 </ul>
 <h2>Dominators and dominance frontiers</h2>
+<div class="watch"><strong>Watch</strong><ul><li><a class="vid" href="https://www.youtube.com/watch?v=PpNSUf5AMoE" target="_blank" rel="noopener">Module 124.4: Dominance Frontiers</a> <span class="dur">(8:39)</span><br><span class="teach">Dominance and dominance frontiers: definitions and the intuition for why a definition needs a phi exactly at its frontier.</span></li><li><a class="vid" href="https://www.youtube.com/watch?v=q3YexEYB_ko" target="_blank" rel="noopener">Module 124.5: Computing Dominance Frontiers</a> <span class="dur">(26:40)</span><br><span class="teach">The algorithm for computing dominance frontiers from the dominator tree.</span></li></ul></div>
 <ul>
 <li>Block <strong>A dominates B</strong> if every path from the entry to B goes through A. Every block dominates itself.</li>
 <li>The <strong>immediate dominator</strong> (idom) of B is the closest strict dominator. The idoms form the <strong>dominator tree</strong>.</li>
@@ -366,6 +615,7 @@ entry:
   J --&gt; X["exit"]</pre>
 <p>Here A dominates only itself. J has predecessor A (dominated by A) but A does not strictly dominate J, so <strong>DF(A) = {J}</strong> and J gets a phi for <code>x</code>.</p>
 <h2>Building SSA: the standard algorithm</h2>
+<div class="watch"><strong>Watch</strong><ul><li><a class="vid" href="https://www.youtube.com/watch?v=VKWUKC_ib2c" target="_blank" rel="noopener">Module 124.3: Translation to SSA</a> <span class="dur">(11:17)</span><br><span class="teach">The overall recipe for converting a program to SSA: dominators and frontiers, then phi placement, then renaming.</span></li><li><a class="vid" href="https://www.youtube.com/watch?v=E1afi4VsnzI" target="_blank" rel="noopener">Module 124.6: Placing phi nodes during SSA conversion</a> <span class="dur">(22:53)</span><br><span class="teach">Phi placement: the iterated-frontier worklist that decides which blocks need a phi for which variable.</span></li><li><a class="vid" href="https://www.youtube.com/watch?v=dOdQSqL6qoQ" target="_blank" rel="noopener">Module 124.7: Versioning Variables and Running time of Conversion to SSA</a> <span class="dur">(17:19)</span><br><span class="teach">Renaming (versioning) variables with a walk of the dominator tree, and the running time of SSA conversion.</span></li></ul></div>
 <ol>
 <li><strong>Compute the dominator tree</strong> and the <strong>dominance frontier</strong> of every block.</li>
 <li><strong>Place phis.</strong> For each variable <code>v</code>, take the set of blocks that define it. Repeat: for each block D in the worklist, add a phi for <code>v</code> at every block in DF(D) that does not have one yet; that new phi is itself a definition, so add its block to the worklist. Stop when nothing changes.</li>
@@ -383,13 +633,14 @@ entry:
 <li>mem2reg promotes allocas to SSA values; this is why clang emits allocas first and relies on mem2reg.</li>
 <li>Phis are not machine instructions: they are lowered to copies on edges before register allocation.</li>
 </ul>
-<nav class="pager" aria-label="Page navigation"><a class="prev" href="#overview"><span>Previous</span><b>1 Compiler Fundamentals: Roadmap and Video Map</b></a><a class="next" href="#local-opts"><span>Next</span><b>3 Optimization Overview and Local Optimizations</b></a></nav></section>
-<section class="page" id="local-opts" data-id="local-opts" data-num="3" hidden><h1>Optimization Overview and Local Optimizations</h1><details class="relsrc"><summary>Relevant source files</summary><ul>
+<nav class="pager" aria-label="Page navigation"><a class="prev" href="#video-guide"><span>Previous</span><b>2 Video Guide: Every Module, What It Teaches, Direct Link</b></a><a class="next" href="#local-opts"><span>Next</span><b>4 Optimization Overview and Local Optimizations</b></a></nav></section>
+<section class="page" id="local-opts" data-id="local-opts" data-num="4" hidden><h1>Optimization Overview and Local Optimizations</h1><details class="relsrc"><summary>Relevant source files</summary><ul>
 <li>Playlist modules <strong>72, 73, 74, 74.1, 75</strong> (<a class="src" href="https://www.youtube.com/playlist?list=PLf3ZkSCyj1tf3rPAkOKY5hUzDrDoekAc7" target="_blank" rel="noopener">playlist</a>)</li>
 <li>LLVM docs: <a class="src" href="https://llvm.org/docs/Passes.html" target="_blank" rel="noopener">Analysis and Transform Passes</a></li>
 </ul></details>
 <p>An optimization is a program transformation that keeps the observable behaviour the same and makes the program faster or smaller. This page covers the vocabulary and the <strong>local</strong> (single basic block) transformations that every compiler starts with.</p>
 <h2>The three questions</h2>
+<div class="watch"><strong>Watch</strong><ul><li><a class="vid" href="https://www.youtube.com/watch?v=dK8SjttPNG4" target="_blank" rel="noopener">Module 72: Optimization Overview</a> <span class="dur">(18:03)</span><br><span class="teach">What an optimization is, the safety and profitability questions, kinds of optimization, and how passes fit together.</span></li></ul></div>
 <div class="table-wrap"><table>
 <thead><tr><th>Question</th><th>Meaning</th><th>Example</th></tr></thead>
 <tbody>
@@ -400,11 +651,12 @@ entry:
 <h2>Scopes of optimization</h2>
 <ul>
 <li><strong>Local:</strong> within one basic block. Simple, no control flow.</li>
-<li><strong>Global (intraprocedural):</strong> across blocks of one function. Needs dataflow analysis (<a href="#dataflow">page 4</a>).</li>
+<li><strong>Global (intraprocedural):</strong> across blocks of one function. Needs dataflow analysis (<a href="#dataflow">page 5</a>).</li>
 <li><strong>Interprocedural:</strong> across functions (inlining, function summaries).</li>
 <li><strong>Peephole:</strong> a small sliding window over instructions, often on machine code.</li>
 </ul>
 <h2>Local optimizations</h2>
+<div class="watch"><strong>Watch</strong><ul><li><a class="vid" href="https://www.youtube.com/watch?v=bS5otSEVBRo" target="_blank" rel="noopener">Module 73: Local Optimizations</a> <span class="dur">(21:44)</span><br><span class="teach">Optimizations inside one basic block: constant folding, algebraic simplification, common subexpression elimination, dead code elimination.</span></li></ul></div>
 <div class="table-wrap"><table>
 <thead><tr><th>Optimization</th><th>Before</th><th>After</th></tr></thead>
 <tbody>
@@ -426,8 +678,10 @@ e = y + x        # commutative: normalise operand order -> value 3</code></pre><
 <h2>Dead code elimination</h2>
 <p>An instruction is dead if its result is unused <strong>and</strong> it has no side effects (no store, no call that may write, no volatile access, no trap that must happen). Removing one dead instruction can make its operands dead, so DCE iterates, or works backwards from the "live roots" (stores, returns, calls). In SSA, "no uses" is a trivial check on the use list.</p>
 <h2>Peephole optimization</h2>
+<div class="watch"><strong>Watch</strong><ul><li><a class="vid" href="https://www.youtube.com/watch?v=lQ1tG9b8Kdk" target="_blank" rel="noopener">Module 74: Peephole Optimizations</a> <span class="dur">(12:11)</span><br><span class="teach">Peephole optimization: a small window of instructions rewritten by pattern into cheaper ones.</span></li><li><a class="vid" href="https://www.youtube.com/watch?v=hJBaO9bTPqE" target="_blank" rel="noopener">Module 74.1: Examples of Peephole Optimizations</a> <span class="dur">(18:30)</span><br><span class="teach">Concrete examples of peephole rewrites.</span></li></ul></div>
 <p>Look at a small window of instructions and replace known patterns with better ones. Typical peepholes: <code>mov r1, r2; mov r2, r1</code> (second is redundant), <code>add r, r, #0</code> (delete), <code>jmp L; L:</code> (delete the jump), a multiply by a power of two turned into a shift, and <code>load; store</code> of the same slot. Peepholes are cheap and run late, after instruction selection, to clean up what other passes left behind.</p>
 <h2>Why global optimization is harder</h2>
+<div class="watch"><strong>Watch</strong><ul><li><a class="vid" href="https://www.youtube.com/watch?v=EI56VONzCcc" target="_blank" rel="noopener">Module 75: Global Optimization</a> <span class="dur">(10:06)</span><br><span class="teach">Why optimizing across basic blocks needs analysis, and the motivation for dataflow analysis.</span></li></ul></div>
 <p>Within a basic block, execution order is known, so "what is the value of <code>x</code> here?" is a forward walk. Across blocks, a point can be reached by many paths, so the compiler must reason about <strong>all</strong> paths at once and merge facts at joins. That is exactly what dataflow analysis formalises.</p>
 <h2>Phase ordering</h2>
 <p>Passes enable and disable one another: inlining exposes constants, constant propagation exposes dead branches, dead-branch removal simplifies loops. There is no best order for all programs, so production compilers run a fixed pipeline, often repeating the cheap cleanups (instcombine, simplifycfg, DCE) between bigger transformations.</p>
@@ -439,13 +693,14 @@ e = y + x        # commutative: normalise operand order -> value 3</code></pre><
 <li>Peepholes are small pattern rewrites run late on machine code.</li>
 <li>Global optimization needs dataflow analysis because of joins and loops.</li>
 </ul>
-<nav class="pager" aria-label="Page navigation"><a class="prev" href="#ir-ssa"><span>Previous</span><b>2 IR, Three-Address Code and SSA</b></a><a class="next" href="#dataflow"><span>Next</span><b>4 Dataflow Analysis</b></a></nav></section>
-<section class="page" id="dataflow" data-id="dataflow" data-num="4" hidden><h1>Dataflow Analysis</h1><details class="relsrc"><summary>Relevant source files</summary><ul>
+<nav class="pager" aria-label="Page navigation"><a class="prev" href="#ir-ssa"><span>Previous</span><b>3 IR, Three-Address Code and SSA</b></a><a class="next" href="#dataflow"><span>Next</span><b>5 Dataflow Analysis</b></a></nav></section>
+<section class="page" id="dataflow" data-id="dataflow" data-num="5" hidden><h1>Dataflow Analysis</h1><details class="relsrc"><summary>Relevant source files</summary><ul>
 <li>Playlist modules <strong>76 to 84, 89 to 98, 100 to 104</strong> (<a class="src" href="https://www.youtube.com/playlist?list=PLf3ZkSCyj1tf3rPAkOKY5hUzDrDoekAc7" target="_blank" rel="noopener">playlist</a>)</li>
 <li>LLVM docs: <a class="src" href="https://llvm.org/docs/ProgrammersManual.html" target="_blank" rel="noopener">Programmer's Manual</a> (BitVector, worklists), <a class="src" href="https://llvm.org/docs/WritingAnLLVMNewPMPass.html" target="_blank" rel="noopener">Writing a new-PM pass</a></li>
 </ul></details>
 <p>Dataflow analysis is the general machinery that lets a compiler compute facts about a program <strong>across all paths</strong>: which definitions reach a point, which variables will be read later, which expressions are already computed. Almost every global optimization is built on one of a handful of dataflow analyses.</p>
 <h2>The framework</h2>
+<div class="watch"><strong>Watch</strong><ul><li><a class="vid" href="https://www.youtube.com/watch?v=TncFeaBTuR4" target="_blank" rel="noopener">Module 91: Introduction to DFA Framework</a> <span class="dur">(16:55)</span><br><span class="teach">The general dataflow framework: domain, direction, meet and transfer functions in one picture.</span></li><li><a class="vid" href="https://www.youtube.com/watch?v=9ttcxCG1jcA" target="_blank" rel="noopener">Module 76: DFA Values</a> <span class="dur">(13:28)</span><br><span class="teach">What a dataflow value is: the fact tracked per variable at each program point, and how values from different paths are combined.</span></li></ul></div>
 <p>Every dataflow analysis is defined by five choices:</p>
 <div class="table-wrap"><table>
 <thead><tr><th>Choice</th><th>What it is</th></tr></thead>
@@ -457,6 +712,7 @@ e = y + x        # commutative: normalise operand order -> value 3</code></pre><
 <tr><td><strong>Initialisation</strong></td><td>Boundary value at entry (or exit) and the starting value everywhere else.</td></tr>
 </tbody></table></div>
 <h2>The four classic analyses</h2>
+<div class="watch"><strong>Watch</strong><ul><li><a class="vid" href="https://www.youtube.com/watch?v=xmj5shfHq4U" target="_blank" rel="noopener">Module 90: Reaching Definitions</a> <span class="dur">(14:40)</span><br><span class="teach">Reaching definitions: which assignments may reach a point, equations and a worked example.</span></li><li><a class="vid" href="https://www.youtube.com/watch?v=GNVg1Bctkkw" target="_blank" rel="noopener">Module 92: Live Variable Analysis</a> <span class="dur">(10:36)</span><br><span class="teach">Live variable analysis written in the general framework (backward, union).</span></li><li><a class="vid" href="https://www.youtube.com/watch?v=yXOPzxNAGzM" target="_blank" rel="noopener">Module 93: Must Reach Definitions</a> <span class="dur">(6:52)</span><br><span class="teach">Must-reach definitions: the must (intersection) version, and how may and must differ.</span></li></ul></div>
 <div class="table-wrap"><table>
 <thead><tr><th>Analysis</th><th>Direction</th><th>Meet</th><th>Question it answers</th><th>Used for</th></tr></thead>
 <tbody>
@@ -467,6 +723,7 @@ e = y + x        # commutative: normalise operand order -> value 3</code></pre><
 </tbody></table></div>
 <blockquote><p><strong>May vs must.</strong> A <em>may</em> analysis over-approximates ("could happen on some path"): safe for removal decisions like dead stores. A <em>must</em> analysis under-approximates ("happens on every path"): safe for reuse decisions like CSE. The meet operator is union for may, intersection for must.</p></blockquote>
 <h2>Gen and kill sets</h2>
+<div class="watch"><strong>Watch</strong><ul><li><a class="vid" href="https://www.youtube.com/watch?v=u7VhOh5sOzU" target="_blank" rel="noopener">Module 88: Alternate DFA Representation</a> <span class="dur">(21:35)</span><br><span class="teach">An alternate bit-vector style of representing dataflow facts, leading into gen and kill sets.</span></li><li><a class="vid" href="https://www.youtube.com/watch?v=NRoF_6NN70M" target="_blank" rel="noopener">Module 89: Gen and Kill Sets</a> <span class="dur">(12:03)</span><br><span class="teach">Gen and kill sets: how each block is summarised once, and the transfer function OUT = gen union (IN minus kill).</span></li></ul></div>
 <p>For each block B compute two sets once, by scanning it:</p>
 <ul>
 <li><strong>gen[B]</strong>: facts created in B and still true at the end of B.</li>
@@ -479,6 +736,7 @@ OUT[B] = gen[B] ∪ (IN[B] − kill[B])</code></pre></div></div>
 <div class="hl"><div><pre><code>OUT[B] = union of IN[S] for every successor S
 IN[B]  = use[B] ∪ (OUT[B] − def[B])</code></pre></div></div>
 <h2>The iterative worklist algorithm</h2>
+<div class="watch"><strong>Watch</strong><ul><li><a class="vid" href="https://www.youtube.com/watch?v=qDxLWXHDvBY" target="_blank" rel="noopener">Module 77: Dataflow Analysis Algorithm</a> <span class="dur">(26:47)</span><br><span class="teach">The iterative dataflow algorithm, worked on constant propagation: initialise, apply transfer functions, merge at joins, repeat until nothing changes.</span></li><li><a class="vid" href="https://www.youtube.com/watch?v=5slyZmmtqkk" target="_blank" rel="noopener">Module 94: Worklist Algorithm</a> <span class="dur">(19:50)</span><br><span class="teach">The worklist algorithm: only revisit blocks whose inputs changed, and in which order to process them.</span></li></ul></div>
 <div class="hl"><div><pre><code>initialise IN/OUT for every block (entry boundary, everything else = identity of meet)
 worklist = all blocks
 while worklist not empty:
@@ -490,6 +748,7 @@ while worklist not empty:
         push every successor of B onto worklist</code></pre></div></div>
 <p>A block is only revisited when one of its inputs changed. Processing blocks in <strong>reverse postorder</strong> (forward analyses) or postorder (backward) makes it converge in very few passes.</p>
 <h2>Worked example: liveness on a loop</h2>
+<div class="watch"><strong>Watch</strong><ul><li><a class="vid" href="https://www.youtube.com/watch?v=T8MZJ5J-tLA" target="_blank" rel="noopener">Module 81: Liveness Property</a> <span class="dur">(16:48)</span><br><span class="teach">What liveness is: when a variable is live, and why knowing this matters for dead code and registers.</span></li><li><a class="vid" href="https://www.youtube.com/watch?v=z7ZVVWRAKu4" target="_blank" rel="noopener">Module 82: Liveness DFA</a> <span class="dur">(10:02)</span><br><span class="teach">Formulating liveness as a backward dataflow analysis with its transfer function.</span></li><li><a class="vid" href="https://www.youtube.com/watch?v=dTVq4gnbUYg" target="_blank" rel="noopener">Module 83: Liveness DFA Example</a> <span class="dur">(8:37)</span><br><span class="teach">A worked liveness example on a CFG.</span></li><li><a class="vid" href="https://www.youtube.com/watch?v=hZhCq67DxJk" target="_blank" rel="noopener">Module 79: DFA Loop Example</a> <span class="dur">(7:22)</span><br><span class="teach">A worked example with a loop: why the back edge forces extra iterations before the answer settles.</span></li></ul></div>
 <div class="hl"><div><pre><code>B1: i = 0; s = 0
 B2: if (i &gt;= n) goto B4
 B3: s = s + i; i = i + 1; goto B2
@@ -518,8 +777,10 @@ B4: return s</code></pre></div></div>
 <p>Final: <code>n</code> is live all through the loop (it is read every iteration), <code>i</code> and <code>s</code> are live around the back edge, and the only variable live on entry to the function is <code>n</code> (it is the argument). Round 1 gave B3 an incomplete answer because the back edge B3 to B2 had not been propagated yet; round 2 fixes it. That is why loops need iteration.</p>
 <p><strong>Register allocation link:</strong> two variables that are live at the same time cannot share a register. Here <code>i</code>, <code>s</code> and <code>n</code> are all live together, so the loop needs three registers.</p>
 <h2>Constant propagation as a dataflow problem</h2>
+<div class="watch"><strong>Watch</strong><ul><li><a class="vid" href="https://www.youtube.com/watch?v=qDxLWXHDvBY" target="_blank" rel="noopener">Module 77: Dataflow Analysis Algorithm</a> <span class="dur">(26:47)</span><br><span class="teach">The iterative dataflow algorithm, worked on constant propagation: initialise, apply transfer functions, merge at joins, repeat until nothing changes.</span></li><li><a class="vid" href="https://www.youtube.com/watch?v=7RNHaJRGwn8" target="_blank" rel="noopener">Module 78: DFA Example</a> <span class="dur">(11:14)</span><br><span class="teach">A complete worked example of running the algorithm on a small program.</span></li><li><a class="vid" href="https://www.youtube.com/watch?v=UGqEqZsgxY8" target="_blank" rel="noopener">Module 80: DFA Value Orderings</a> <span class="dur">(19:19)</span><br><span class="teach">Ordering of dataflow values (top, constants, bottom) and why moving only one way guarantees termination.</span></li></ul></div>
 <p>Each variable maps to a value in a three-level lattice: <strong>⊤</strong> (not yet seen / undefined), a specific <strong>constant</strong>, or <strong>⊥</strong> (not a constant: conflicting values). The meet of two different constants is ⊥, the meet of a constant with itself is that constant. Transfer functions evaluate expressions over this lattice (<code>x = y + z</code> is constant only if both are constants). Unlike gen/kill problems it is <strong>not distributive</strong>, which is the standard example in the lectures of why MFP can be less precise than MOP.</p>
 <h2>Why it terminates and what it computes</h2>
+<div class="watch"><strong>Watch</strong><ul><li><a class="vid" href="https://www.youtube.com/watch?v=evK-aPeYA74" target="_blank" rel="noopener">Module 95: Introduction to Semilattices</a> <span class="dur">(19:44)</span><br><span class="teach">Semilattices: the algebraic structure of dataflow values, meet, ordering, top and bottom.</span></li><li><a class="vid" href="https://www.youtube.com/watch?v=m37kpTo21MU" target="_blank" rel="noopener">Module 98: Semilattice Height</a> <span class="dur">(12:46)</span><br><span class="teach">Semilattice height and how finite height guarantees that iteration terminates.</span></li><li><a class="vid" href="https://www.youtube.com/watch?v=3C-o8lSTAJ4" target="_blank" rel="noopener">Module 100: Monotonicity of a DFA Framework</a> <span class="dur">(20:59)</span><br><span class="teach">Monotonicity of a framework and why it matters for convergence.</span></li><li><a class="vid" href="https://www.youtube.com/watch?v=rkAA1ksJYPc" target="_blank" rel="noopener">Module 101: Distributivity of a DFA Framework</a> <span class="dur">(16:05)</span><br><span class="teach">Distributivity of a framework and what it buys in precision.</span></li><li><a class="vid" href="https://www.youtube.com/watch?v=rTT5hjJUeTU" target="_blank" rel="noopener">Module 103: Understanding the MFP Solution</a> <span class="dur">(17:25)</span><br><span class="teach">Understanding the maximal fixed point (MFP) solution.</span></li><li><a class="vid" href="https://www.youtube.com/watch?v=bmaHXgbPty4" target="_blank" rel="noopener">Module 104: MFP, MOP, and IDEAL Solutions</a> <span class="dur">(5:23)</span><br><span class="teach">MFP, MOP (meet over all paths) and the ideal solution compared.</span></li></ul></div>
 <ul>
 <li>Facts form a <strong>semilattice</strong>: a set with a meet operation that is commutative, associative and idempotent. Facts only move in one direction (monotonically) as iteration proceeds.</li>
 <li>If the transfer functions are <strong>monotone</strong> and the semilattice has <strong>finite height</strong>, each value can change only a bounded number of times, so the algorithm terminates.</li>
@@ -534,13 +795,14 @@ B4: return s</code></pre></div></div>
 <li>The worklist iterates to a <strong>fixed point</strong>; monotone functions plus a finite-height lattice guarantee it ends.</li>
 <li>Liveness feeds register allocation; reaching definitions feeds constant propagation; availability feeds CSE.</li>
 </ul>
-<nav class="pager" aria-label="Page navigation"><a class="prev" href="#local-opts"><span>Previous</span><b>3 Optimization Overview and Local Optimizations</b></a><a class="next" href="#alias"><span>Next</span><b>5 Aliasing and Pointer Analysis</b></a></nav></section>
-<section class="page" id="alias" data-id="alias" data-num="5" hidden><h1>Aliasing and Pointer Analysis</h1><details class="relsrc"><summary>Relevant source files</summary><ul>
+<nav class="pager" aria-label="Page navigation"><a class="prev" href="#local-opts"><span>Previous</span><b>4 Optimization Overview and Local Optimizations</b></a><a class="next" href="#alias"><span>Next</span><b>6 Aliasing and Pointer Analysis</b></a></nav></section>
+<section class="page" id="alias" data-id="alias" data-num="6" hidden><h1>Aliasing and Pointer Analysis</h1><details class="relsrc"><summary>Relevant source files</summary><ul>
 <li>Playlist modules <strong>124.1, 124.8, 124.9, 124.10, 124.11, 124.12, 124.13</strong> (<a class="src" href="https://www.youtube.com/playlist?list=PLf3ZkSCyj1tf3rPAkOKY5hUzDrDoekAc7" target="_blank" rel="noopener">playlist</a>)</li>
 <li>LLVM docs: <a class="src" href="https://llvm.org/docs/AliasAnalysis.html" target="_blank" rel="noopener">Alias Analysis in LLVM</a>, <a class="src" href="https://llvm.org/docs/MemorySSA.html" target="_blank" rel="noopener">MemorySSA</a>, <a class="src" href="https://llvm.org/docs/LangRef.html#tbaa-metadata" target="_blank" rel="noopener">TBAA metadata</a></li>
 </ul></details>
 <p>Two pointers <strong>alias</strong> if they can refer to the same memory location. Aliasing is the single biggest limit on what a compiler can do to code that touches memory: before moving, merging or deleting a load or store, the compiler must prove it cannot interfere with the others. This is the topic behind "why is this transformation invalid".</p>
 <h2>Alias query results</h2>
+<div class="watch"><strong>Watch</strong><ul><li><a class="vid" href="https://www.youtube.com/watch?v=SYsKGmDK4qk" target="_blank" rel="noopener">Module 124.8: Aliasing and Pointer Analysis</a> <span class="dur">(21:55)</span><br><span class="teach">What aliasing is and why it limits optimization; the idea of pointer (points-to) analysis.</span></li></ul></div>
 <div class="table-wrap"><table>
 <thead><tr><th>Answer</th><th>Meaning</th><th>Effect</th></tr></thead>
 <tbody>
@@ -576,6 +838,7 @@ void inc_r(int *restrict p, int *restrict q, int n) {
   br label %for.cond.cleanup</code></pre></div></div>
 <p>The loop-invariant memory access was hoisted and scalar-promoted (LICM), repeated stores became one, and the store loop became a library call. All of it was blocked by a single "maybe aliases".</p>
 <h2>Pointer analysis: what the compiler computes</h2>
+<div class="watch"><strong>Watch</strong><ul><li><a class="vid" href="https://www.youtube.com/watch?v=SYsKGmDK4qk" target="_blank" rel="noopener">Module 124.8: Aliasing and Pointer Analysis</a> <span class="dur">(21:55)</span><br><span class="teach">What aliasing is and why it limits optimization; the idea of pointer (points-to) analysis.</span></li><li><a class="vid" href="https://www.youtube.com/watch?v=y5ryr1EgXcg" target="_blank" rel="noopener">Module 124.9: Abstract Objects for Pointer Analysis</a> <span class="dur">(28:38)</span><br><span class="teach">Abstract objects: how stack variables, globals and allocation sites are named for the analysis.</span></li></ul></div>
 <p>A <strong>points-to analysis</strong> computes, for each pointer variable, the set of <strong>abstract objects</strong> it may point to (stack variables, globals, one object per allocation site). Two pointers may alias if their points-to sets intersect.</p>
 <p>Programs are reduced to four statement kinds, which become constraints:</p>
 <div class="table-wrap"><table>
@@ -587,6 +850,7 @@ void inc_r(int *restrict p, int *restrict q, int n) {
 <tr><td><code>*p = q</code></td><td>for every o ∈ pts(p): pts(q) ⊆ pts(o)</td></tr>
 </tbody></table></div>
 <h2>Andersen vs Steensgaard</h2>
+<div class="watch"><strong>Watch</strong><ul><li><a class="vid" href="https://www.youtube.com/watch?v=rfl5OqY7IPg" target="_blank" rel="noopener">Module 124.10: Andersen's algorithm for pointer analysis</a> <span class="dur">(19:28)</span><br><span class="teach">Andersen's algorithm: inclusion constraints for the four pointer statement kinds and how they are solved.</span></li><li><a class="vid" href="https://www.youtube.com/watch?v=UVVHWQSb6-k" target="_blank" rel="noopener">Module 124.13: Steensgaard's pointer analysis algorithm</a> <span class="dur">(12:30)</span><br><span class="teach">Steensgaard's algorithm: unification with union-find, nearly linear time, lower precision.</span></li></ul></div>
 <div class="table-wrap"><table>
 <thead><tr><th></th><th>Andersen (inclusion based)</th><th>Steensgaard (unification based)</th></tr></thead>
 <tbody>
@@ -606,6 +870,7 @@ r = q;</code></pre></div></div>
 <li><strong>Steensgaard:</strong> <code>r = p</code> unifies the targets of r and p; <code>r = q</code> unifies the targets of r and q. So <code>a</code> and <code>b</code> end up in one class, and <code>p</code> and <code>q</code> now point to the same class. Do they alias? <strong>Yes</strong>: a lost-precision false positive.</li>
 </ul>
 <h2>Sensitivity: the precision knobs</h2>
+<div class="watch"><strong>Watch</strong><ul><li><a class="vid" href="https://www.youtube.com/watch?v=fdu1rkDQcRE" target="_blank" rel="noopener">Module 124.1: Flow insensitive vs  Flow sensitive Dataflow Analyses</a> <span class="dur">(23:02)</span><br><span class="teach">Flow-insensitive versus flow-sensitive analyses: what each ignores or tracks, and the precision tradeoff.</span></li><li><a class="vid" href="https://www.youtube.com/watch?v=DkJt_Osfzbk" target="_blank" rel="noopener">Module 124.11: Field sensitive pointer analysis</a> <span class="dur">(11:12)</span><br><span class="teach">Field-sensitive pointer analysis: treating struct fields separately.</span></li><li><a class="vid" href="https://www.youtube.com/watch?v=sllbh3zpHlE" target="_blank" rel="noopener">Module 124.14: Introduction to Call Context Sensitive Pointer Analysis</a> <span class="dur">(16:14)</span><br><span class="teach">Introduction to call-context-sensitive pointer analysis.</span></li></ul></div>
 <div class="table-wrap"><table>
 <thead><tr><th>Kind</th><th>What it distinguishes</th><th>Cost</th></tr></thead>
 <tbody>
@@ -641,13 +906,14 @@ r = q;</code></pre></div></div>
 <li><code>restrict</code> / <code>noalias</code> and TBAA give the compiler facts it cannot prove itself.</li>
 <li>LLVM chains BasicAA, TBAA and ScopedNoAlias, and uses MemorySSA to find memory dependences.</li>
 </ul>
-<nav class="pager" aria-label="Page navigation"><a class="prev" href="#dataflow"><span>Previous</span><b>4 Dataflow Analysis</b></a><a class="next" href="#ub-poison"><span>Next</span><b>6 Undefined Behaviour, Poison, Undef and Freeze</b></a></nav></section>
-<section class="page" id="ub-poison" data-id="ub-poison" data-num="6" hidden><h1>Undefined Behaviour, Poison, Undef and Freeze</h1><details class="relsrc"><summary>Relevant source files</summary><ul>
+<nav class="pager" aria-label="Page navigation"><a class="prev" href="#dataflow"><span>Previous</span><b>5 Dataflow Analysis</b></a><a class="next" href="#ub-poison"><span>Next</span><b>7 Undefined Behaviour, Poison, Undef and Freeze</b></a></nav></section>
+<section class="page" id="ub-poison" data-id="ub-poison" data-num="7" hidden><h1>Undefined Behaviour, Poison, Undef and Freeze</h1><details class="relsrc"><summary>Relevant source files</summary><ul>
 <li>Playlist modules <strong>166 to 174</strong> (<a class="src" href="https://www.youtube.com/playlist?list=PLf3ZkSCyj1tf3rPAkOKY5hUzDrDoekAc7" target="_blank" rel="noopener">playlist</a>)</li>
 <li>LLVM docs: <a class="src" href="https://llvm.org/docs/LangRef.html#poisonvalues" target="_blank" rel="noopener">LangRef: poison values</a>, <a class="src" href="https://llvm.org/docs/LangRef.html#undefined-values" target="_blank" rel="noopener">undef</a>, <a class="src" href="https://llvm.org/docs/LangRef.html#freeze-instruction" target="_blank" rel="noopener">freeze</a>, <a class="src" href="https://llvm.org/docs/UndefinedBehavior.html" target="_blank" rel="noopener">Undefined Behavior in LLVM</a></li>
 </ul></details>
 <p>Compilers optimize only when they may assume the program obeys the language rules. <strong>Undefined behaviour (UB)</strong> is the set of things the program promises not to do. LLVM IR has three related notions: <strong>UB</strong>, <strong>poison</strong> and <strong>undef</strong>, plus the <strong>freeze</strong> instruction that tames the last two. This cluster is LLVM-specific and a favourite interview topic.</p>
 <h2>Why UB exists</h2>
+<div class="watch"><strong>Watch</strong><ul><li><a class="vid" href="https://www.youtube.com/watch?v=yK5kU7uV6Qg" target="_blank" rel="noopener">Module 166: Undefined Behaviour Semantics</a> <span class="dur">(26:13)</span><br><span class="teach">What undefined behaviour is as a semantic notion, and why leaving behaviour undefined lets compilers optimize.</span></li><li><a class="vid" href="https://www.youtube.com/watch?v=Zh_mtwKEz0c" target="_blank" rel="noopener">Module 167: Undefined Behaviour In IR</a> <span class="dur">(19:35)</span><br><span class="teach">How UB is represented in the IR and how an instruction's preconditions become UB.</span></li></ul></div>
 <p>If signed overflow, null dereference, or out-of-bounds access were defined to do something specific, the compiler would have to preserve that exact behaviour on every path. Declaring them undefined lets the compiler assume they never happen. That assumption enables real optimizations.</p>
 <h2>Real example: signed vs unsigned overflow</h2>
 <div class="hl"><div><pre><code>int      cmp_nsw(int x)      { return x + 1 &gt; x; }
@@ -666,6 +932,7 @@ entry:
 }</code></pre></div></div>
 <p>For <code>int</code> the compiler folded the whole function to <code>ret 1</code>, because it assumed <code>x + 1</code> never overflows. For <code>unsigned</code>, wraparound is defined, so the comparison must stay. The <code>nsw</code> flag ("no signed wrap") on the <code>add</code> is how the front end passes the language rule to the optimizer.</p>
 <h2>Three kinds of "bad" values</h2>
+<div class="watch"><strong>Watch</strong><ul><li><a class="vid" href="https://www.youtube.com/watch?v=cIJ9pea8gSk" target="_blank" rel="noopener">Module 168: Introduction to Poison Values</a> <span class="dur">(23:00)</span><br><span class="teach">Poison values: the deferred-error value and why it exists.</span></li><li><a class="vid" href="https://www.youtube.com/watch?v=xitEQJoAic4" target="_blank" rel="noopener">Module 169: Poison Value Operational Semantics</a> <span class="dur">(26:40)</span><br><span class="teach">Operational semantics of poison: how it propagates through instructions.</span></li><li><a class="vid" href="https://www.youtube.com/watch?v=0YSXgoWKYxs" target="_blank" rel="noopener">Module 170: Immediate vs  Deferred UB</a> <span class="dur">(5:10)</span><br><span class="teach">Immediate UB versus deferred UB (poison): when each applies.</span></li><li><a class="vid" href="https://www.youtube.com/watch?v=LbQ6OvehOao" target="_blank" rel="noopener">Module 171: Undefined Values</a> <span class="dur">(21:44)</span><br><span class="teach">Undef values: an unspecified value, and how it differs from poison.</span></li></ul></div>
 <div class="table-wrap"><table>
 <thead><tr><th></th><th>Immediate UB</th><th>Poison</th><th>Undef</th></tr></thead>
 <tbody>
@@ -675,13 +942,16 @@ entry:
 <tr><td>Becomes UB when…</td><td>(already)</td><td>It reaches something with a side effect: a <code>br</code> condition, a store address, a call that needs a defined argument, a division by it.</td><td>It reaches something that needs a defined value (for example a divisor, where undef can be zero).</td></tr>
 </tbody></table></div>
 <h2>Why poison instead of immediate UB?</h2>
+<div class="watch"><strong>Watch</strong><ul><li><a class="vid" href="https://www.youtube.com/watch?v=zP7ck5QF-Bk" target="_blank" rel="noopener">Module 173: WHYs of Undef and Poison Value Semantics</a> <span class="dur">(26:28)</span><br><span class="teach">Why both undef and poison exist: the transformations each one enables or blocks.</span></li></ul></div>
 <p>Because it allows <strong>speculation</strong>. If <code>add nsw</code> were immediate UB on overflow, the compiler could not hoist <code>a + b</code> above a branch that guards it, since the guarded path might never have run. With poison, the hoisted add is harmless: it only produces a poison value, which becomes a problem only if it is actually used on a path that executes. Divisions, loads and stores can trap or have side effects, so they remain immediate UB and cannot be speculated freely.</p>
 <h2>Undef: each use may differ</h2>
+<div class="watch"><strong>Watch</strong><ul><li><a class="vid" href="https://www.youtube.com/watch?v=_cqmCTWqCJg" target="_blank" rel="noopener">Module 172: Undef Value Operational Semantics</a> <span class="dur">(21:42)</span><br><span class="teach">Operational semantics of undef, including independent values at each use.</span></li></ul></div>
 <p>Each <em>use</em> of an <code>undef</code> may resolve to a different value. This makes some "obvious" rewrites wrong:</p>
 <div class="hl"><div><pre><code>%a = mul i32 %x, 2        ; if %x is undef, result is always EVEN
 %b = add i32 %x, %x       ; if %x is undef, the two uses can differ: result can be ODD</code></pre></div></div>
 <p>Replacing <code>x * 2</code> with <code>x + x</code> would enlarge the set of possible results, which is not a legal refinement. A transformation is legal only if every behaviour of the <em>new</em> code is allowed by the <em>old</em> code (the target refines the source).</p>
 <h2>freeze</h2>
+<div class="watch"><strong>Watch</strong><ul><li><a class="vid" href="https://www.youtube.com/watch?v=AReq0cHU7Kc" target="_blank" rel="noopener">Module 174: Freeze Opcode in LLVM</a> <span class="dur">(25:18)</span><br><span class="teach">The freeze instruction in LLVM: what it does and where compilers need it.</span></li></ul></div>
 <p><code>%y = freeze i32 %x</code> returns <code>%x</code> if it is a normal value; if <code>%x</code> is poison or undef it returns <strong>some arbitrary but fixed</strong> value (all uses of <code>%y</code> see the same value). It stops poison from spreading and stops branching on poison from being UB.</p>
 <p>Where it matters in practice:</p>
 <ul>
@@ -707,13 +977,14 @@ entry:
 <li><strong>freeze</strong> turns poison/undef into one fixed arbitrary value. Loop unswitching is the classic place it is needed.</li>
 <li>A transformation is correct only if it is a <strong>refinement</strong>: the new program's behaviours are a subset of the old one's.</li>
 </ul>
-<nav class="pager" aria-label="Page navigation"><a class="prev" href="#alias"><span>Previous</span><b>5 Aliasing and Pointer Analysis</b></a><a class="next" href="#loops"><span>Next</span><b>7 Loops: Dominators, Natural Loops, LICM and Induction Variables</b></a></nav></section>
-<section class="page" id="loops" data-id="loops" data-num="7" hidden><h1>Loops: Dominators, Natural Loops, LICM and Induction Variables</h1><details class="relsrc"><summary>Relevant source files</summary><ul>
+<nav class="pager" aria-label="Page navigation"><a class="prev" href="#alias"><span>Previous</span><b>6 Aliasing and Pointer Analysis</b></a><a class="next" href="#loops"><span>Next</span><b>8 Loops: Dominators, Natural Loops, LICM and Induction Variables</b></a></nav></section>
+<section class="page" id="loops" data-id="loops" data-num="8" hidden><h1>Loops: Dominators, Natural Loops, LICM and Induction Variables</h1><details class="relsrc"><summary>Relevant source files</summary><ul>
 <li>Playlist modules <strong>110, 111, 112, 113, 114, 122, 123</strong> (<a class="src" href="https://www.youtube.com/playlist?list=PLf3ZkSCyj1tf3rPAkOKY5hUzDrDoekAc7" target="_blank" rel="noopener">playlist</a>)</li>
 <li>LLVM docs: <a class="src" href="https://llvm.org/docs/LoopTerminology.html" target="_blank" rel="noopener">Loop Terminology</a>, <a class="src" href="https://llvm.org/docs/Passes.html#licm-loop-invariant-code-motion" target="_blank" rel="noopener">LICM</a>, <a class="src" href="https://llvm.org/docs/Passes.html#indvars-canonicalize-induction-variables" target="_blank" rel="noopener">indvars</a></li>
 </ul></details>
-<p>Programs spend most of their time in loops, so loop optimizations pay off most. Before any of them can run, the compiler must <strong>find</strong> the loops in the CFG. That needs dominators, which you met on <a href="#ir-ssa">page 2</a>.</p>
+<p>Programs spend most of their time in loops, so loop optimizations pay off most. Before any of them can run, the compiler must <strong>find</strong> the loops in the CFG. That needs dominators, which you met on <a href="#ir-ssa">page 3</a>.</p>
 <h2>Back edges and natural loops</h2>
+<div class="watch"><strong>Watch</strong><ul><li><a class="vid" href="https://www.youtube.com/watch?v=XxTe5hTtnFQ" target="_blank" rel="noopener">Module 111: Introduction to Natural Loops and Dominators</a> <span class="dur">(12:49)</span><br><span class="teach">Introduction to dominators and natural loops.</span></li><li><a class="vid" href="https://www.youtube.com/watch?v=EjI-O1RLRQI" target="_blank" rel="noopener">Module 112: Immediate Dominators</a> <span class="dur">(6:43)</span><br><span class="teach">Immediate dominators and the dominator tree.</span></li><li><a class="vid" href="https://www.youtube.com/watch?v=ccU9c7kUwmQ" target="_blank" rel="noopener">Module 113: Natural Loop Definition</a> <span class="dur">(22:12)</span><br><span class="teach">The formal definition of a natural loop via back edges.</span></li><li><a class="vid" href="https://www.youtube.com/watch?v=9VM-nJPwP-0" target="_blank" rel="noopener">Module 114: Computing Natural Loops</a> <span class="dur">(16:43)</span><br><span class="teach">The algorithm for computing the natural loop of a back edge.</span></li></ul></div>
 <ul>
 <li>A <strong>back edge</strong> is an edge <code>n -&gt; h</code> where <code>h</code> <strong>dominates</strong> <code>n</code>. The target <code>h</code> is the <strong>loop header</strong>.</li>
 <li>The <strong>natural loop</strong> of back edge <code>n -&gt; h</code> is <code>h</code> plus every node that can reach <code>n</code> without going through <code>h</code>.</li>
@@ -745,6 +1016,7 @@ for (i = 0; i &lt; n; i++)
 </ol>
 <p>LLVM's LICM also does <strong>scalar promotion</strong>: if a memory location is only accessed through a pointer that no other access in the loop may alias, the load and store inside the loop become a register value, with one load in the preheader and one store in the exit. That is exactly what happened to <code>*p</code> in the <code>inc_r</code> output.</p>
 <h2>Induction variables</h2>
+<div class="watch"><strong>Watch</strong><ul><li><a class="vid" href="https://www.youtube.com/watch?v=KbJd0M_6nog" target="_blank" rel="noopener">Module 122: Introduction to Induction Variables</a> <span class="dur">(13:07)</span><br><span class="teach">Induction variables: basic and derived, and what they allow (strength reduction, trip counts).</span></li><li><a class="vid" href="https://www.youtube.com/watch?v=lmkI5GidsXc" target="_blank" rel="noopener">Module 123: Induction Variable Analysis</a> <span class="dur">(22:32)</span><br><span class="teach">Induction variable analysis: how a compiler detects and classifies them.</span></li></ul></div>
 <p>An <strong>induction variable</strong> is a variable that changes by a constant amount each iteration.</p>
 <ul>
 <li><strong>Basic induction variable:</strong> <code>i = i + c</code> (the loop counter).</li>
@@ -754,10 +1026,11 @@ for (i = 0; i &lt; n; i++)
 <ul>
 <li><strong>Strength reduction:</strong> replace the multiply in <code>j = 4*i</code> by an add: keep <code>j</code> and do <code>j = j + 4</code> each iteration. Array indexing becomes pointer bumping.</li>
 <li><strong>Induction variable elimination / loop-test replacement:</strong> if the only remaining use of <code>i</code> is the exit test, compare the derived variable to a rewritten bound and drop <code>i</code>.</li>
-<li><strong>Widening:</strong> the loop counter is <code>int</code> but array indexing needs 64 bits. Because signed overflow is UB (<code>nsw</code>), the compiler can widen the counter to 64 bits once, instead of sign-extending every iteration. You can see this in the real output on <a href="#alias">page 5</a>: <code>%indvars.iv = phi i64 ...</code> and <code>zext nneg i32 %n to i64</code>.</li>
+<li><strong>Widening:</strong> the loop counter is <code>int</code> but array indexing needs 64 bits. Because signed overflow is UB (<code>nsw</code>), the compiler can widen the counter to 64 bits once, instead of sign-extending every iteration. You can see this in the real output on <a href="#alias">page 6</a>: <code>%indvars.iv = phi i64 ...</code> and <code>zext nneg i32 %n to i64</code>.</li>
 <li><strong>Trip count:</strong> knowing <code>i</code> goes from 0 to <code>n</code> in steps of 1 gives the iteration count, which unrolling, vectorization and LICM profitability all need. LLVM computes this with <strong>scalar evolution</strong> (SCEV), which models each value as a recurrence like <code>{0,+,4}</code>.</li>
 </ul>
 <h2>Loop inversion</h2>
+<div class="watch"><strong>Watch</strong><ul><li><a class="vid" href="https://www.youtube.com/watch?v=Kio_nQxlYRk" target="_blank" rel="noopener">Module 110: Loop Inversion</a> <span class="dur">(20:29)</span><br><span class="teach">Loop inversion: turning a while loop into a guarded do-while.</span></li></ul></div>
 <p>A <code>while</code> loop tests at the top. Rewriting it as an <code>if</code> guard followed by a <code>do-while</code> removes one branch per iteration and creates a natural place (the guarded preheader) for hoisted code:</p>
 <div class="hl"><div><pre><code>while (c) { body; }          →     if (c) { do { body; } while (c); }</code></pre></div></div>
 <p>You see this in the real output as the <code>icmp sgt i32 %n, 0</code> guard before <code>for.body.preheader</code>.</p>
@@ -780,14 +1053,15 @@ for (i = 0; i &lt; n; i++)
 <li>Loop inversion turns <code>while</code> into guarded <code>do-while</code>.</li>
 <li>Irreducible loops (goto into a loop) defeat most loop passes.</li>
 </ul>
-<nav class="pager" aria-label="Page navigation"><a class="prev" href="#ub-poison"><span>Previous</span><b>6 Undefined Behaviour, Poison, Undef and Freeze</b></a><a class="next" href="#regalloc-pre"><span>Next</span><b>8 Register Allocation and Partial Redundancy Elimination</b></a></nav></section>
-<section class="page" id="regalloc-pre" data-id="regalloc-pre" data-num="8" hidden><h1>Register Allocation and Partial Redundancy Elimination</h1><details class="relsrc"><summary>Relevant source files</summary><ul>
+<nav class="pager" aria-label="Page navigation"><a class="prev" href="#ub-poison"><span>Previous</span><b>7 Undefined Behaviour, Poison, Undef and Freeze</b></a><a class="next" href="#regalloc-pre"><span>Next</span><b>9 Register Allocation and Partial Redundancy Elimination</b></a></nav></section>
+<section class="page" id="regalloc-pre" data-id="regalloc-pre" data-num="9" hidden><h1>Register Allocation and Partial Redundancy Elimination</h1><details class="relsrc"><summary>Relevant source files</summary><ul>
 <li>Playlist modules <strong>85, 86, 87</strong> and <strong>105</strong> (<a class="src" href="https://www.youtube.com/playlist?list=PLf3ZkSCyj1tf3rPAkOKY5hUzDrDoekAc7" target="_blank" rel="noopener">playlist</a>)</li>
 <li>LLVM docs: <a class="src" href="https://llvm.org/docs/CodeGenerator.html#register-allocator" target="_blank" rel="noopener">Code Generator: register allocation</a></li>
 </ul></details>
-<p>Two topics that sit at opposite ends of the pipeline but share one trick: both are built on dataflow results from <a href="#dataflow">page 4</a>.</p>
+<p>Two topics that sit at opposite ends of the pipeline but share one trick: both are built on dataflow results from <a href="#dataflow">page 5</a>.</p>
 
 <h2>Part 1: Register allocation</h2>
+<div class="watch"><strong>Watch</strong><ul><li><a class="vid" href="https://www.youtube.com/watch?v=8jPpJkm6HVE" target="_blank" rel="noopener">Module 85: Register Allocation</a> <span class="dur">(22:05)</span><br><span class="teach">Register allocation as graph colouring: live ranges, the interference graph and K colours.</span></li><li><a class="vid" href="https://www.youtube.com/watch?v=eU0YUZo6k6c" target="_blank" rel="noopener">Module 86: Register Spilling</a> <span class="dur">(25:49)</span><br><span class="teach">Register spilling: choosing what to spill and inserting load and store code.</span></li><li><a class="vid" href="https://www.youtube.com/watch?v=WcYgn1H47Hc" target="_blank" rel="noopener">Module 87: Limitations of Graph Colouring</a> <span class="dur">(12:23)</span><br><span class="teach">Limits of graph colouring: why it is hard and where it falls short.</span></li></ul></div>
 <p>The IR has unlimited virtual values; the machine has a few registers (AArch64 has 31 general-purpose, x86-64 has 16). Register allocation decides which values live in registers at each point and which are <strong>spilled</strong> to the stack.</p>
 <h3>Step 1: liveness and live ranges</h3>
 <p>A value is <strong>live</strong> from its definition to its last use. Two values that are live at the same time <strong>interfere</strong>: they need different registers. Live ranges come straight from liveness analysis.</p>
@@ -819,6 +1093,7 @@ for (i = 0; i &lt; n; i++)
 <p>LLVM's default allocator at <code>-O1</code> and above is the <strong>greedy</strong> allocator (live-range splitting, eviction by priority and spill cost, region splitting). There is also a fast allocator used at <code>-O0</code>, and the older <strong>linear scan</strong> approach: one pass over live intervals sorted by start, much faster than colouring but typically slightly worse code. Phis are removed (<code>PHIElimination</code>) and two-address instructions are handled before allocation.</p>
 
 <h2>Part 2: Partial redundancy elimination (PRE)</h2>
+<div class="watch"><strong>Watch</strong><ul><li><a class="vid" href="https://www.youtube.com/watch?v=bC83QnRcoeM" target="_blank" rel="noopener">Module 105: Partial Redundancy Elimination</a> <span class="dur">(24:07)</span><br><span class="teach">Partial redundancy elimination: making a computation redundant by inserting it on the missing path.</span></li></ul></div>
 <p>An expression is <strong>fully redundant</strong> if it has already been computed on every path to this point (available expressions: CSE removes it). It is <strong>partially redundant</strong> if it has been computed on <em>some</em> paths but not others.</p>
 <div class="hl"><div><pre><code>if (c) { x = a + b; }
 ...
@@ -845,8 +1120,8 @@ join:  y = t                      // no recomputation</code></pre></div></div>
 <li>PRE turns a partially redundant computation into a fully redundant one by inserting it on the missing path.</li>
 <li>LICM is a special case of PRE; lazy code motion also minimises register pressure.</li>
 </ul>
-<nav class="pager" aria-label="Page navigation"><a class="prev" href="#loops"><span>Previous</span><b>7 Loops: Dominators, Natural Loops, LICM and Induction Variables</b></a><a class="next" href="#interview"><span>Next</span><b>9 Interview Question Bank, Labs and Study Plan</b></a></nav></section>
-<section class="page" id="interview" data-id="interview" data-num="9" hidden><h1>Interview Question Bank, Labs and Study Plan</h1><details class="relsrc"><summary>Relevant source files</summary><ul>
+<nav class="pager" aria-label="Page navigation"><a class="prev" href="#loops"><span>Previous</span><b>8 Loops: Dominators, Natural Loops, LICM and Induction Variables</b></a><a class="next" href="#interview"><span>Next</span><b>10 Interview Question Bank, Labs and Study Plan</b></a></nav></section>
+<section class="page" id="interview" data-id="interview" data-num="10" hidden><h1>Interview Question Bank, Labs and Study Plan</h1><details class="relsrc"><summary>Relevant source files</summary><ul>
 <li>Playlist: <a class="src" href="https://www.youtube.com/playlist?list=PLf3ZkSCyj1tf3rPAkOKY5hUzDrDoekAc7" target="_blank" rel="noopener">Compiler Design lecture playlist</a>, modules 68 and onward</li>
 <li>All earlier pages of this wiki</li>
 </ul></details>
@@ -900,7 +1175,7 @@ details.qa > div{padding:0 16px 8px}
 <details class="qa"><summary>What is partial redundancy elimination?</summary><div><p>An expression computed on some but not all paths to a point is partially redundant. PRE inserts the computation on the paths that lack it so the later use becomes fully redundant, then removes it. LICM is a special case. Lazy code motion picks the latest safe placement to keep register pressure low.</p></div></details>
 <h2>Whiteboard drills</h2>
 <ol>
-<li>Compute liveness for the loop on <a href="#dataflow">page 4</a> from memory, then change the loop and redo it.</li>
+<li>Compute liveness for the loop on <a href="#dataflow">page 5</a> from memory, then change the loop and redo it.</li>
 <li>Draw a CFG with a loop containing an <code>if</code>. Compute dominators, dominance frontiers, phi placement and renaming.</li>
 <li>Write the points-to sets for <code>p = &amp;a; q = &amp;b; r = p; r = q;</code> under Andersen and under Steensgaard, and explain the difference.</li>
 <li>Write five loops where hoisting a load is illegal because of aliasing, and one fix for each (<code>restrict</code>, a runtime check, a local copy).</li>
@@ -953,7 +1228,7 @@ clang -O2 -mllvm -print-after-all -S -emit-llvm f.c 2&gt; passes.log</code></pre
 <li>Practise out loud; reading answers silently feels like knowing but is not.</li>
 <li>Every claim should come with a tiny example you can write on a whiteboard.</li>
 </ul>
-<nav class="pager" aria-label="Page navigation"><a class="prev" href="#regalloc-pre"><span>Previous</span><b>8 Register Allocation and Partial Redundancy Elimination</b></a></nav></section>
+<nav class="pager" aria-label="Page navigation"><a class="prev" href="#regalloc-pre"><span>Previous</span><b>9 Register Allocation and Partial Redundancy Elimination</b></a></nav></section>
     </main>
     <aside class="toc" id="toc" aria-label="On this page"><h2>On this page</h2><ul id="toc-list"></ul></aside>
   </div>
@@ -963,7 +1238,7 @@ clang -O2 -mllvm -print-after-all -S -emit-llvm f.c 2&gt; passes.log</code></pre
 </div>
 <script>
 (function () {
-  var NAV = [{"id": "overview", "num": "1", "title": "Compiler Fundamentals: Roadmap and Video Map"}, {"id": "ir-ssa", "num": "2", "title": "IR, Three-Address Code and SSA"}, {"id": "local-opts", "num": "3", "title": "Optimization Overview and Local Optimizations"}, {"id": "dataflow", "num": "4", "title": "Dataflow Analysis"}, {"id": "alias", "num": "5", "title": "Aliasing and Pointer Analysis"}, {"id": "ub-poison", "num": "6", "title": "Undefined Behaviour, Poison, Undef and Freeze"}, {"id": "loops", "num": "7", "title": "Loops: Dominators, Natural Loops, LICM and Induction Variables"}, {"id": "regalloc-pre", "num": "8", "title": "Register Allocation and Partial Redundancy Elimination"}, {"id": "interview", "num": "9", "title": "Interview Question Bank, Labs and Study Plan"}];
+  var NAV = [{"id": "overview", "num": "1", "title": "Compiler Fundamentals: Roadmap and Video Map"}, {"id": "video-guide", "num": "2", "title": "Video Guide: Every Module, What It Teaches, Direct Link"}, {"id": "ir-ssa", "num": "3", "title": "IR, Three-Address Code and SSA"}, {"id": "local-opts", "num": "4", "title": "Optimization Overview and Local Optimizations"}, {"id": "dataflow", "num": "5", "title": "Dataflow Analysis"}, {"id": "alias", "num": "6", "title": "Aliasing and Pointer Analysis"}, {"id": "ub-poison", "num": "7", "title": "Undefined Behaviour, Poison, Undef and Freeze"}, {"id": "loops", "num": "8", "title": "Loops: Dominators, Natural Loops, LICM and Induction Variables"}, {"id": "regalloc-pre", "num": "9", "title": "Register Allocation and Partial Redundancy Elimination"}, {"id": "interview", "num": "10", "title": "Interview Question Bank, Labs and Study Plan"}];
   var tree = document.getElementById("tree");
   var sections = Array.prototype.slice.call(document.querySelectorAll("section.page"));
   var byId = {};
