@@ -287,16 +287,16 @@ details.qa > div { padding: 0 16px 8px; }
 <h2>The pipeline</h2>
 <pre class="mermaid">flowchart TB
   subgraph FRONT["Front end (language specific)"]
-    L["1. Lexer&lt;br/&gt;characters to tokens"] --&gt; P["2. Parser&lt;br/&gt;tokens to syntax tree (AST)"]
-    P --&gt; S["3. Semantic analysis&lt;br/&gt;names, types, rules"]
-    S --&gt; G["4. IR generation&lt;br/&gt;AST to IR"]
+    L["Stage 1: Lexer&lt;br/&gt;characters to tokens"] --&gt; P["Stage 2: Parser&lt;br/&gt;tokens to syntax tree (AST)"]
+    P --&gt; S["Stage 3: Semantic analysis&lt;br/&gt;names, types, rules"]
+    S --&gt; G["Stage 4: IR generation&lt;br/&gt;AST to IR"]
   end
   subgraph MID["Middle end (language and machine neutral)"]
-    O["5. Optimizer&lt;br/&gt;analysis + transformation passes"]
+    O["Stage 5: Optimizer&lt;br/&gt;analysis + transformation passes"]
   end
   subgraph BACK["Back end (machine specific)"]
-    I["6. Instruction selection"] --&gt; R["7. Register allocation"]
-    R --&gt; SC["8. Scheduling, emission"]
+    I["Stage 6: Instruction selection"] --&gt; R["Stage 7: Register allocation"]
+    R --&gt; SC["Stage 8: Scheduling, emission"]
   end
   G --&gt; O --&gt; I</pre>
 <p>The split into three parts is the reason one compiler can support many languages and many CPUs: <em>N</em> front ends and <em>M</em> back ends share one optimizer, instead of writing <em>N &times; M</em> compilers.</p>
